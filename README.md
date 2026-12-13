@@ -6,7 +6,8 @@
 <p align="center">
   <a href="https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe"><strong>Скачать установщик</strong></a>
   · <a href="https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z">Скачать Portable</a>
-  · <a href="https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview">О версии 0.5.16-preview</a>
+  · <a href="https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview">Релиз 0.5.16</a>
+  · <a href="docs/appearance/README.md">Галерея тем</a>
 </p>
 
 ## ShareY и ShareX в трее
@@ -16,6 +17,20 @@
 [![В покое у ShareY и ShareX соответственно 14,74 и 204,19 МиБ ОЗУ, из них 1,83 и 80,10 МиБ принадлежат только процессу. Время до первого ожидания ввода составляет 37,0 и 214,7 мс.](docs/performance/tray.png)](docs/performance/README.md)
 
 Показаны медианы шести запусков на одном ПК с Windows 11. Пиковый расход ОЗУ и скорость создания снимка в этот тест не входили. [Условия теста, исходные данные и скрипты](docs/performance/README.md)
+
+## Шесть вариантов оформления
+
+В ShareY можно сочетать палитры, шрифты, значки и форму кнопок. Сравните компактную панель Gruvbox с пиксельными значками и Rosé Pine Dawn с тонкими линиями и круглыми кнопками. Нажмите на любой пример, чтобы увидеть всё окно.
+
+| Тёмные темы | Светлые темы |
+| --- | --- |
+| **Gruvbox** · Ubuntu Mono · Retro 16<br>[![Предпросмотр ShareY в теме Gruvbox со значками «Retro 16»](docs/appearance/gruvbox.png)](docs/appearance/gruvbox-window.png) | **Rosé Pine Dawn** · Inter · Линейные<br>[![Предпросмотр ShareY в теме Rosé Pine Dawn со значками «Линейные»](docs/appearance/rose-pine-dawn.png)](docs/appearance/rose-pine-dawn-window.png) |
+| **Catppuccin** · Inter · Классические<br>[![Предпросмотр ShareY в теме Catppuccin со значками «Классические»](docs/appearance/catppuccin.png)](docs/appearance/catppuccin-window.png) | **Solarized** · Inter · Pixelarticons<br>[![Предпросмотр ShareY в теме Solarized со значками «Pixelarticons»](docs/appearance/solarized.png)](docs/appearance/solarized-window.png) |
+| **Prism** · IBM Plex Sans · Оптика<br>[![Предпросмотр ShareY в теме Prism со значками «Оптика»](docs/appearance/prism.png)](docs/appearance/prism-window.png) | **Everforest** · IBM Plex Sans · HackerNoon<br>[![Предпросмотр ShareY в теме Everforest со значками «HackerNoon»](docs/appearance/everforest.png)](docs/appearance/everforest-window.png) |
+
+[Скачать шесть тем в ZIP](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Themes.zip) · [Окна настроек, панели редактора и параметры каждой темы](docs/appearance/README.md)
+
+Распакуйте архив. В разделе **«Внешний вид»** сохраните своё оформление через **«Экспорт темы»**, затем нажмите **«Импорт темы»** и откройте выбранный файл `.ini`. Набор значков из подписи к снимку выберите отдельно в разделе **«Значки и боковая панель»**.
 
 ## Как отметить место на снимке
 
@@ -68,7 +83,7 @@
 
 Обе версии используют настройки из `%LOCALAPPDATA%\ShareY`. Контрольные суммы файлов можно сверить с [SHA-256](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-SHA256.txt).
 
-В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и ограничения предварительной версии.
+У релиза 0.5.16 сохранился исходный тег `v0.5.16-preview`. В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и известные ограничения.
 
 ## Сборка из исходников
 
