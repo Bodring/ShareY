@@ -1,0 +1,76 @@
+HackerNoon · ShareY icon pack
+
+Pixel Icon Library by HackerNoon
+Copyright (c) 2023 HackerNoon
+MIT license included in LICENSE.txt
+https://github.com/hackernoon/pixel-icon-library
+https://pixeliconlibrary.com/
+
+Independent ShareY adaptation. No endorsement by HackerNoon is implied.
+Original solid SVGs were regridded from 24 to 16 pixels. Small openings,
+stems, edges and counters were adjusted for legibility. New companion
+glyphs cover missing tools and window controls. Every icon uses currentColor
+and a transparent background. The application logo and tray remain unchanged.
+
+Source map (ShareY role on the left, upstream file or new drawing on the right)
+common/appearance                 icons/SVG/solid/themes-solid.svg
+common/back                       icons/SVG/solid/arrow-left-solid.svg
+common/check                      icons/SVG/solid/check-solid.svg
+common/close                      icons/SVG/solid/times-solid.svg
+common/copy-path                  icons/SVG/solid/link-solid.svg
+common/copy                       icons/SVG/solid/copy-solid.svg
+common/dropdown                   icons/SVG/solid/angle-down-solid.svg
+common/exit                       icons/SVG/solid/logout-solid.svg
+common/folder-settings            icons/SVG/solid/folder-solid.svg
+common/forward                    icons/SVG/solid/arrow-right-solid.svg
+common/maximize                   ShareY companion glyph
+common/minimize                   icons/SVG/solid/minus-solid.svg
+common/open-folder                icons/SVG/solid/folder-open-solid.svg
+common/refresh                    icons/SVG/solid/refresh-solid.svg
+common/restore                    icons/SVG/solid/window-restore-solid.svg
+common/save                       icons/SVG/solid/save-solid.svg
+common/settings                   icons/SVG/solid/cog-solid.svg
+common/shortcuts                  icons/SVG/solid/command-solid.svg
+common/submenu                    icons/SVG/solid/angle-right-solid.svg
+common/toggle-sidebar             icons/SVG/solid/side-nav-collapse-solid.svg
+sharey/after-capture              icons/SVG/solid/check-list-solid.svg
+sharey/capture-monitor            ShareY companion glyph
+sharey/capture-window             ShareY companion glyph
+sharey/capture                    icons/SVG/solid/camera-solid.svg
+sharey/eyedropper                 ShareY companion glyph
+sharey/format                     ShareY companion glyph
+sharey/hdr                        icons/SVG/solid/brightness-high-solid.svg
+sharey/recent                     icons/SVG/solid/grid-solid.svg
+sharey/record-gif                 ShareY companion glyph
+sharey/record-stop                ShareY companion glyph
+sharey/record                     icons/SVG/solid/video-camera-solid.svg
+sharey/region                     icons/SVG/solid/expand-solid.svg
+sharey/tool-arrow                 ShareY companion glyph
+sharey/tool-blur                  ShareY companion glyph
+sharey/tool-clone                 ShareY companion glyph
+sharey/tool-cursor                ShareY companion glyph
+sharey/tool-ellipse               ShareY companion glyph
+sharey/tool-emoji                 icons/SVG/solid/face-grin-solid.svg
+sharey/tool-freehand              icons/SVG/solid/pencil-solid.svg
+sharey/tool-highlight             icons/SVG/solid/highlight-solid.svg
+sharey/tool-image                 icons/SVG/solid/image-solid.svg
+sharey/tool-line                  ShareY companion glyph
+sharey/tool-magnify               icons/SVG/solid/search-solid.svg
+sharey/tool-pixelate              ShareY companion glyph
+sharey/tool-rectangle             ShareY companion glyph
+sharey/tool-region-ellipse        ShareY companion glyph
+sharey/tool-region-freehand       ShareY companion glyph
+sharey/tool-region-rectangle      ShareY companion glyph
+sharey/tool-select                ShareY companion glyph
+sharey/tool-smart-eraser          ShareY companion glyph
+sharey/tool-speech-balloon        icons/SVG/solid/comment-quote-solid.svg
+sharey/tool-spotlight             icons/SVG/solid/lightbulb-solid.svg
+sharey/tool-step                  ShareY companion glyph
+sharey/tool-text                  ShareY companion glyph
+sharey/window                     icons/SVG/solid/home-solid.svg
+common/menu                       icons/SVG/solid/bars-solid.svg
+common/open                       icons/SVG/solid/external-link-solid.svg
+common/info                       icons/SVG/solid/info-circle-solid.svg
+common/undo                       ShareY companion glyph
+common/redo                       ShareY companion glyph
+common/delete                     icons/SVG/solid/trash-solid.svg

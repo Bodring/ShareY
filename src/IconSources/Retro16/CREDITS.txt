@@ -1,0 +1,51 @@
+Retro 16 for ShareY
+
+1. Pixel-Art Icons by tstamborski, CC0 1.0 Universal
+https://github.com/tstamborski/pixelart-icons
+Original dedication in LICENSE-CC0.txt. Icons from the png folder have
+been remapped to ShareY commands and adapted on a 16-pixel grid.
+Changes include palette substitutions, highlights, shadows, outlines,
+status badges and redrawn keycaps, tools and details.
+
+common/appearance   <-   palette16.png
+common/back   <-   arrow-left16.png
+common/check   <-   check16.png
+common/close   <-   cross-red-small16.png
+common/copy   <-   copy16.png
+common/exit   <-   exit16.png
+common/folder-settings   <-   folder-blue16.png
+common/forward   <-   arrow-right16.png
+common/open-folder   <-   folder-yellow16.png
+common/refresh   <-   refresh16.png
+common/save   <-   savefile16.png
+common/settings   <-   tools16.png
+common/shortcuts   <-   keyboard16.png
+sharey/tool-clone   <-   stamp16.png
+sharey/tool-emoji   <-   happy16.png
+sharey/tool-freehand   <-   pencil16.png
+sharey/tool-image   <-   picture16.png
+sharey/tool-magnify   <-   find16.png
+sharey/tool-smart-eraser   <-   rubber16.png
+sharey/tool-spotlight   <-   lightbulb16.png
+sharey/tool-text   <-   text16.png
+common/open   <-   openfile16.png
+common/info   <-   info16.png
+common/undo   <-   undo16.png
+common/redo   <-   redo16.png
+common/delete   <-   bin16.png
+
+2. Raster by Gerrit Halfmann, MIT
+https://github.com/halfmage/raster
+The following pixel shapes are based on Raster via ShareY PixelIcons.h.
+The MIT notice is reproduced in LICENSE-Raster.txt.
+
+sharey/capture           <- core/camera.svg
+sharey/after-capture     <- file/file-check.svg
+sharey/format            <- file/file.svg
+
+3. Additional designs and adaptation
+The remaining pictograms were drawn for ShareY or adapted from its own
+16-pixel tool masks. They use fixed colour ramps, dark keylines and
+hand-placed light and shadow pixels. Each PNG is stored at 3x native
+size for exact alignment with the 48-pixel ShareY import plane.
+No ShareY logo or tray artwork is included.

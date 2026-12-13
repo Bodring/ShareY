@@ -1,0 +1,16 @@
+﻿ShareY Sample
+
+Open “Карта значков - Icon map.png” for the illustrated list of filenames.
+Copy this folder next to the original and rename the copy. Replace as many
+icons as you want, keeping their base names. Only one file is needed per
+icon. SVG takes priority over PNG. Select the copy under Appearance →
+Icon pack. Select your pack again after editing the files to refresh the preview.
+
+The 56 line icons are from the built-in ShareY Mono pack.
+Lucide 1.8.0, https://github.com/lucide-icons/lucide
+Copyright (c) 2026 Lucide Icons and Contributors (ISC).
+Feather-derived icons, Copyright (c) 2013-present Cole Bemis (MIT).
+See LICENSE.txt for full terms and notices.
+
+The two color marks sharey/logo.svg and sharey/tray.png are from ShareY.
+The icon map illustrates this example folder. It is ignored during import.

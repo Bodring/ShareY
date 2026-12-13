@@ -1,0 +1,271 @@
+#pragma once
+static struct {
+    RECT box,key[LB_BODY],tip,desktop,work;
+    int radius,step,gap,icon,hover,press,prior,tipScale;
+    BOOL visible,drag,contrast,raised;
+    BOOL inspect,inspectDrag,escHeld;
+    POINT copyStart,copyEnd;
+    POINT grab;
+    HFONT font,zoomFont;
+    WCHAR heading[160];LPCWSTR detail;int lineHeight;BOOL swatch;
+    int order[LB_TOOLS],count;
+    ULONGLONG clickTime;
+    POINT click;
+} lb;
+static void endLaunchBar(void){
+    if(shot.early&&lb.visible)KillTimer(shot.early,BAR_TOOLTIP);
+    if(lb.font)DeleteObject(lb.font);
+    if(lb.zoomFont)DeleteObject(lb.zoomFont);
+    ZeroMemory(&lb,sizeof(lb));
+}
+static void readBarLayout(void){
+    BarPrefs p;barRead(&p);lb.raised=cfg.raised&&!highContrast();lb.radius=p.radius;lb.contrast=p.contrast;lb.count=0;
+    for(int i=0;i<LB_TOOLS;i++)if(p.on[p.order[i]])lb.order[lb.count++]=p.order[i];
+}
+static void arrangeLaunchBar(RECT bounds,int scale){
+    int compact=cfg.v[COMPACT],step=MulDiv(compact?28:40,scale,100);
+    int maxWidth=bounds.right-bounds.left-4;
+    int gap=max(2,MulDiv(4,scale,100));
+    if(step<16)step=16;
+    if(maxWidth<88||bounds.bottom-bounds.top<32)return;
+    // Prefer the user's requested size. Wrap rather than cutting off a tool.
+    step=min(step,(maxWidth-2*gap)/4);
+    gap=min(gap,step/4);
+    int actions=cfg.v[FRAME_BUTTONS];
+    BOOL scaling=shot.decision!=NULL;
+    int wanted=renderSource?(compact?76:88):(compact?88:100);
+    int extra=scaling?min(maxWidth-2*gap-2*step,max(0,MulDiv(wanted,scale,100)-step)):0;
+    int count=lb.count+1+scaling+!!(actions&1)+!!(actions&2);
+    int cols=min(count,(maxWidth-2*gap-extra)/step);
+    if(cols<1)return;
+    int rows=(count+cols-1)/cols;
+    if(rows>1)cols=(count+rows-1)/rows;
+    int width=cols*step+extra+2*gap,height=rows*step+2*gap;
+    if(height>bounds.bottom-bounds.top)return;
+    int x=bounds.left+(bounds.right-bounds.left-width)/2,y=bounds.top;
+    lb.box=(RECT){x,y,x+width,y+height};lb.step=step;lb.gap=gap;
+    lb.icon=min(128,MulDiv(step,compact?16:20,compact?28:40));
+    lb.radius=min(step/2,MulDiv(lb.radius,scale,100));
+    lb.tipScale=max(75,min(240,scale));lb.work=bounds;
+    int inset=max(1,gap/3);
+    for(int j=0;j<count;j++){
+        int slot=lb.count+1;
+        int id=j==0?LB_MOVE:j<=lb.count?lb.order[j-1]:scaling&&j==slot?LB_SCALE:
+               j==count-1&&(actions&2)?LB_CANCEL:LB_OK;
+        int line=j/cols,items=min(cols,count-line*cols);
+        BOOL wide=scaling&&line==slot/cols;
+        int left=x+gap+(cols*step+extra-items*step-(wide?extra:0))/2;
+        int tx=left+(j%cols)*step+(wide&&j>slot?extra:0),ty=y+gap+line*step;
+        lb.key[id]=(RECT){tx+inset,ty+inset,tx+step+(id==LB_SCALE?extra:0)-inset,ty+step-inset};
+    }
+    lb.visible=TRUE;
+}
+static void beginLaunchBar(void){
+    endLaunchBar();readBarLayout();
+    Session *s=shot.ctl;
+    if(shot.decision&&!s->tool&&!shot.down){
+        int region=0;
+        for(int i=0;i<lb.count;i++)if(lb.order[i]<=3&&(!region||lb.order[i]==1))region=lb.order[i];
+        if(region>1)s->tool=region;
+    }
+    RECT bounds={0,0,s->width,s->height};lb.desktop=bounds;
+    UINT dx=96,dy=96;
+    if(!testing){
+        POINT p;GetCursorPos(&p);
+        HMONITOR monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
+        MONITORINFO info={.cbSize=sizeof(info)};
+        if(GetMonitorInfoW(monitor,&info)){
+            OffsetRect(&info.rcMonitor,-s->left,-s->top);
+            RECT visible;
+            if(IntersectRect(&visible,&info.rcMonitor,&bounds))bounds=visible;
+            if(FAILED(GetDpiForMonitor(monitor,MDT_EFFECTIVE_DPI,&dx,&dy)))dx=96;
+        }
+    }
+    int scale=cfg.v[cfg.v[TOOLBAR_LINKED]?SCALE:TOOLBAR];
+    arrangeLaunchBar(bounds,MulDiv(max(75,scale),dx,96));
+}
+static void barRedraw(HWND w,RECT rect){
+    if(w&&!IsRectEmpty(&rect))InvalidateRect(w,&rect,FALSE);
+}
+static void redrawBarConfirm(HWND w){barRedraw(w,lb.key[LB_OK]);}
+static int barHit(POINT p){
+    if(!lb.visible||!PtInRect(&lb.box,p))return 0;
+    for(int id=1;id<LB_BODY;id++)if(PtInRect(&lb.key[id],p))return id;
+    return LB_BODY;
+}
+static BOOL barCursor(void){
+    if(!lb.visible)return FALSE;
+    POINT p;if(!GetCursorPos(&p))return FALSE;
+    int i=lb.drag?LB_MOVE:barHit(framePoint(p));
+    if(!i)return FALSE;
+    SetCursor(LoadCursorW(NULL,i==LB_MOVE?IDC_SIZEALL:i==LB_BODY?IDC_ARROW:IDC_HAND));return TRUE;
+}
+static LPCWSTR scaleTip(void);
+static LPCWSTR barLabel(int id){
+    if(id==LB_SCALE)return scaleTip();
+    if(id>0&&id<=LB_TOOLS)return roleText(35+id);
+    if(id==LB_MOVE)return currentLanguage?L"Right-click to customize":L"Правая кнопка — настроить панель";
+    if(id==LB_OK)return L"Enter";
+    if(id==LB_CANCEL)return L"Esc";
+    return L"";
+}
+static void barBox(HDC,RECT,int,COLORREF,COLORREF);
+#include "ToolExamples.h"
+static void hoverBar(HWND w,int hit){
+    if(lb.hover==hit)return;
+    if(w)KillTimer(w,BAR_TOOLTIP);
+    barRedraw(w,lb.tip);SetRectEmpty(&lb.tip);
+    if(lb.hover>0&&lb.hover<LB_BODY)barRedraw(w,lb.key[lb.hover]);
+    lb.hover=hit;
+    if(hit>0&&hit<LB_BODY)barRedraw(w,lb.key[hit]);
+    if(w&&barLabel(hit)[0])SetTimer(w,BAR_TOOLTIP,350,NULL);
+}
+static void barMove(HWND w,POINT p){
+    RECT r=lb.box;
+    int dx=max(lb.work.left-r.left,min(p.x-lb.grab.x-r.left,lb.work.right-r.right));
+    int dy=max(lb.work.top-r.top,min(p.y-lb.grab.y-r.top,lb.work.bottom-r.bottom));
+    if(!dx&&!dy)return;
+    barRedraw(w,r);OffsetRect(&lb.box,dx,dy);
+    for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],dx,dy);
+    barRedraw(w,lb.box);
+}
+static void barSymbol(HDC dc,int id,RECT k,COLORREF ink){
+    int cx=(k.left+k.right)/2,cy=(k.top+k.bottom)/2,n=lb.icon;
+    if(id<=LB_TOOLS){
+        if(!packBlit(dc,35+id,-1,cx-n/2,cy-n/2,n,ink,255))
+            packBlit(dc,35+id,1,cx-n/2,cy-n/2,n,ink,255);
+        return;
+    }
+    if(id==LB_MOVE){
+        int g=max(2,n/5);
+        for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y++)
+            smoothBox(dc,cx+x*g/2-g/4,cy+y*g-g/4,max(2,g/2),max(2,g/2),g/3,ink,ink);
+        return;
+    }
+    // The classic set does not supply all shell controls.
+    LPCWSTR role=id==LB_OK?L"common/check":L"common/close";
+    if(!packDraw(dc,role,cx-n/2,cy-n/2,n,ink))
+        packBlit(dc,roleIndex(role),1,cx-n/2,cy-n/2,n,ink,255);
+}
+static void barBox(HDC dc,RECT b,int radius,COLORREF bg,COLORREF edge){
+    smoothBoxStep(dc,b.left,b.top,b.right-b.left,b.bottom-b.top,radius,bg,noOutline()?bg:edge,MulDiv(pixelStep,lb.tipScale,100));
+}
+static int barPixelStep(void){return pixelStep?max(1,MulDiv(pixelStep,lb.tipScale,100)):0;}
+static void barButton(HDC dc,RECT r,int radius,COLORREF face,COLORREF edge,BOOL down){
+    if(!lb.raised||!relief(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,radius,barPixelStep(),face,edge,down))
+        barBox(dc,r,radius,face,edge);
+}
+// Rasterize the common surface once per paint, even with every tool enabled.
+static void barRestingKeys(HDC dc,COLORREF face,COLORREF edge,int active){
+    POINT pos[LB_BODY];int count=0,side=0;
+    for(int i=1;i<LB_BODY;i++){
+        if(i==LB_SCALE||i==LB_MOVE||i==active||i==lb.hover||i==lb.press)continue;
+        RECT r=lb.key[i];if(IsRectEmpty(&r)||!RectVisible(dc,&r))continue;
+        side=r.right-r.left;pos[count++]=(POINT){r.left,r.top};
+    }
+    if(count&&!reliefRun(dc,pos,count,side,side,lb.radius,barPixelStep(),face,edge,FALSE))
+        for(int i=0;i<count;i++)smoothBoxStep(dc,pos[i].x,pos[i].y,side,side,lb.radius,face,noOutline()?face:edge,barPixelStep());
+}
+static void barContrast(HDC dc,int i,RECT k,COLORREF ink,COLORREF bg){
+    if(!lb.contrast||i>LB_TOOLS)return;
+    COLORREF plate=barPlate(i,lb.icon,ink,bg);if(plate==CLR_INVALID)return;
+    int cx=(k.left+k.right)/2,cy=(k.top+k.bottom)/2,sz=min(lb.icon+4,lb.step-3);
+    smoothBoxStep(dc,cx-sz/2,cy-sz/2,sz,sz,min(sz/2,lb.radius),plate,plate,MulDiv(pixelStep,lb.tipScale,100));
+}
+static void scaleButtonPaint(HDC dc,RECT r,COLORREF bg);
+static void scaleOpen(HWND w);
+static void paintLaunchBar(HDC dc,RECT clip){
+    if(!lb.visible||!shot.haveFrame||!shot.ctl)return;
+    COLORREF bg=mix(shot.paper,shot.ink,3),line=mix(bg,shot.ink,17);
+    RECT overlap;
+    if(IntersectRect(&overlap,&clip,&lb.box)&&RectVisible(dc,&lb.box)){
+        barBox(dc,lb.box,min(lb.radius+lb.gap,lb.step/2),bg,line);
+        int active=shot.ctl->tool?shot.ctl->tool:1;
+        COLORREF rest=lb.raised?mix(bg,shot.ink,4):bg;
+        if(lb.raised)barRestingKeys(dc,rest,mix(bg,shot.ink,11),active);
+        for(int i=1;i<LB_BODY;i++){
+            RECT k=lb.key[i];
+            if(IsRectEmpty(&k)||!RectVisible(dc,&k))continue;
+            if(i==LB_SCALE){scaleButtonPaint(dc,k,bg);continue;}
+            BOOL selected=i==active,hot=i==lb.hover||i==lb.press;
+            COLORREF ink=shot.ink,button=i==LB_MOVE?bg:rest;
+            if(selected||hot){
+                COLORREF fill=i==LB_CANCEL?RGB(198,51,47):selected?shot.accent:mix(bg,ink,13);
+                if(i==LB_CANCEL)ink=RGB(255,255,255);
+                else if(selected)ink=(GetRValue(fill)*299+GetGValue(fill)*587+GetBValue(fill)*114>150000)?RGB(20,24,31):RGB(250,251,252);
+                button=fill;
+                if(selected&&lb.raised){
+                    fill=mix(bg,shot.accent,19);ink=abs(cdLum(shot.accent)-cdLum(fill))>78?shot.accent:shot.ink;
+                    button=fill;
+                }
+                barButton(dc,k,lb.radius,fill,selected&&lb.raised?shot.accent:fill,i==lb.press);
+            }else if(i==LB_OK)ink=shot.mark.review?shot.accent:mix(bg,ink,32);
+            barContrast(dc,i,k,ink,button);barSymbol(dc,i,k,ink);
+        }
+    }
+    if(!IsRectEmpty(&lb.tip)&&RectVisible(dc,&lb.tip)){
+        paintToolTip(dc,bg,line);
+    }
+}
+
+static void barResume(int phase){
+    InterlockedExchange(&shot.ctl->phase,phase);
+}
+static void studioChoose(HWND w,int id);
+static BOOL inStudio(void);
+static void barChoose(HWND w,int i){
+    if(i==LB_SCALE&&inStudio()){barResume(lb.prior);scaleOpen(w);return;}
+    if(i==LB_CANCEL){cancelEarly();return;}
+    if(i==LB_OK&&shot.review){dragDone();return;}
+    if(i>=1&&i<=LB_TOOLS){
+        if(inStudio()){barResume(shot.review?DRAGGING:PRESENTED);studioChoose(w,i);return;}
+    }
+    barResume(lb.prior);
+    barRedraw(w,lb.box);
+}
+static BOOL barKey(HWND w,WPARAM key){
+    if(!lb.visible||lb.press)return FALSE;
+    if(key==VK_RETURN&&shot.review){dragDone();return TRUE;}
+    if(key==VK_TAB){
+        int next=0,count=lb.count+!!inStudio();
+        for(int i=0;i<count;i++)if((i==lb.count?LB_SCALE:lb.order[i])==lb.hover)
+            next=(i+(GetKeyState(VK_SHIFT)<0?count-1:1))%count;
+        hoverBar(w,next==lb.count?LB_SCALE:lb.order[next]);if(w)barTip(w);return TRUE;
+    }
+    if((key==VK_SPACE||key==VK_RETURN)&&((lb.hover>=1&&lb.hover<=LB_TOOLS)||lb.hover==LB_SCALE)&&(!shot.down||shot.review)){
+        lb.prior=shot.ctl->phase;barChoose(w,lb.hover);return TRUE;
+    }
+    return FALSE;
+}
+static BOOL launchInput(HWND w,UINT msg,POINT p){
+    if(!lb.visible||!shot.ctl||shot.grip||(shot.down&&!shot.review))return FALSE;
+    Session *s=shot.ctl;
+    int hit=barHit(p);
+    if(lb.press){
+        if(lb.drag)barMove(w,p);
+        if(msg==WM_LBUTTONUP){
+            int was=lb.press;lb.press=0;lb.drag=FALSE;
+            barChoose(w,was==hit?was:0);
+        }
+        return TRUE;
+    }
+    if(msg==WM_MOUSEMOVE)hoverBar(w,hit);
+    if(msg==WM_LBUTTONDOWN)hoverBar(w,0);
+    if(hit){
+        if(msg==WM_LBUTTONDOWN){
+            lb.press=hit;lb.prior=InterlockedExchange(&s->phase,DRAGGING);
+            lb.drag=hit==LB_MOVE;
+            lb.grab=(POINT){p.x-lb.box.left,p.y-lb.box.top};
+            barRedraw(w,lb.box);
+        }
+        return TRUE;
+    }
+    if(msg==WM_LBUTTONDOWN&&shot.review&&(!inStudio()||s->tool<=3)&&gripAt(selectionRect(),p)==GRIP_MOVE){
+        ULONGLONG now=GetTickCount64();
+        if(lb.clickTime&&now-lb.clickTime<=GetDoubleClickTime()&&
+           abs(p.x-lb.click.x)<=GetSystemMetrics(SM_CXDOUBLECLK)&&
+           abs(p.y-lb.click.y)<=GetSystemMetrics(SM_CYDOUBLECLK)){dragDone();return TRUE;}
+        lb.clickTime=now;lb.click=p;
+    }
+    return FALSE;
+}

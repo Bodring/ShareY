@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "ShareY Render",
+  "version": "0.5.0",
+  "description": "Render the selected part of a page at higher resolution using the browser and the local ShareY editor.",
+  "icons": {
+    "128": "icon.png"
+  },
+  "action": {
+    "default_title": "ShareY Render · Alt+Shift+Y",
+    "default_icon": "icon.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y"
+      }
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "nativeMessaging",
+    "debugger"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv5dSVQ28aB97lt0n4OUA634RNxqWWCyL9HVKUIZCmTYdeRzyBctyBLdKS5Q+29AdJ8H8iYe7ayyisaeFK9RR0YEIWiC0GEEDJX1fKnHafrzeM05Mon8hfnTpVKrMlFvTMKZKol6ZwS33Z3tpYRwINLjnQPDOXTLuJO3GeQQ5pKjui5izUW6HOrUz7pCuHTjLw7oEWuq1s5kmna1qvel3b+LwPiAV7m38mB+Cez7hfEcsvX8Ct5uqdIWlfIqXMbBUmyqHqygngSl7ZZuwjTyYTCH5+oxLuNBxxNmYe1Pus0PQrRZasYTICI1VRipU/Y6clktF5BitTqRFxKAPM91O+wIDAQAB"
+}

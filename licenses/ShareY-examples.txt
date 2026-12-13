@@ -1,0 +1,26 @@
+ShareY 0.5.7 · Example photographs and typefaces
+
+engine/Sunrise.jpg · Sunrise, Moraine Lake, Garrett Parker
+https://commons.wikimedia.org/wiki/File:Sunrise_(Unsplash_DlkF4-dbCOU).jpg
+CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+Commons 1280 px thumbnail. The application crops the view and simulates overexposure for the left side of the HDR comparison.
+
+engine/Example.jpg · Aurora Borealis activity on top of the Kirkjufell mountain in September 2018, vaidyanathan
+https://commons.wikimedia.org/wiki/File:Aurora_Borealis_activity_on_top_of_the_Kirkjufell_mountain_in_September_2018.jpg
+CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+Commons 1280 px thumbnail. The application displays crops and compression previews. These adaptations of the photo, including photo regions in example screenshots, are shared under CC BY-SA 4.0.
+No endorsement by either photographer is implied.
+
+Fonts distributed in Fonts/ with accompanying notices
+Inter 4.1 · Rasmus Andersson · https://rsms.me/inter/ · SIL OFL 1.1
+IBM Plex Sans · IBM · https://github.com/IBM/plex · SIL OFL 1.1
+JetBrains Mono · JetBrains · https://www.jetbrains.com/lp/mono/ · SIL OFL 1.1
+Ubuntu Mono · Canonical · https://github.com/google/fonts/tree/main/ufl/ubuntumono · Ubuntu Font Licence 1.0
+
+GNF · Nytrock · embedded in ShareY.exe only
+https://www.1001fonts.com/gnf-font.html
+1001Fonts Free For Commercial Use License (FFC), section 6
+https://www.1001fonts.com/licenses/ffc.html
+Optional build input from the official download https://www.1001fonts.com/download/gnf.zip
+GNF.ttf SHA256 F4271EB1996D5009D3270562F7146D99137FBE61F6E24A89A32B57CE2B62D8EE
+The standalone font is not included. System fonts such as Comic Sans MS are referenced by name and are not redistributed.

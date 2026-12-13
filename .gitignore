@@ -1,0 +1,44 @@
+# Compiled binaries and generated icon packs
+*.exe
+*.dll
+*.o
+*.obj
+*.pdb
+*.syi
+*.res
+*.zip
+*.7z
+bin/
+obj/
+dist/
+GNF.ttf
+
+# Local settings, captures and upload queue
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+settings.ini
+editor.json
+tools.json
+upload.bin
+upload.status
+uploads/
+profile/
+history/
+screenshots/
+test-profile/
+tray-test-profile/
+*.log
+*.tmp
+*.bak
+*.dmp
+
+# Local editor and Windows files
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

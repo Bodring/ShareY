@@ -1,0 +1,31 @@
+101 ICON "ShareY.ico"
+102 RCDATA "glyphs.bin"
+#ifdef GNF_EMBED
+103 RCDATA "GNF.ttf"
+#endif
+1 VERSIONINFO
+ FILEVERSION 0,5,16,0
+ PRODUCTVERSION 0,5,16,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x2L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "FileDescription", "ShareY\0"
+   VALUE "FileVersion", "0.5.16-preview\0"
+   VALUE "InternalName", "ShareY\0"
+   VALUE "OriginalFilename", "ShareY.exe\0"
+   VALUE "ProductName", "ShareY\0"
+   VALUE "ProductVersion", "0.5.16-preview\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END
+

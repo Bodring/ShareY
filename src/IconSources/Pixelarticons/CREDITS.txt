@@ -1,0 +1,73 @@
+Pixelarticons for ShareY
+
+Pixelarticons 2.4.2 by Gerrit Halfmann, MIT. See LICENSE.txt.
+https://github.com/halfmage/pixelarticons
+
+Adapted for ShareY. Outlines snapped from 24 to 16 units for native-size rendering.
+Every SVG uses currentColor so that ShareY can apply the current theme.
+Logo and tray keep the original ShareY mark.
+
+Files marked * are manually adjusted or drawn for ShareY on the same pixel grid.
+
+ShareY file    Pixelarticons source
+common/appearance.svg    colors-swatch.svg
+common/back.svg    arrow-left.svg *
+common/check.svg    check.svg *
+common/close.svg    close.svg *
+common/copy-path.svg    link.svg
+common/copy.svg    copy.svg
+common/delete.svg    trash.svg
+common/dropdown.svg    chevron-down.svg *
+common/exit.svg    logout.svg
+common/folder-settings.svg    folder-plus.svg *
+common/forward.svg    arrow-right.svg *
+common/info.svg    circle-info.svg
+common/maximize.svg    square.svg
+common/menu.svg    more-horizontal.svg
+common/minimize.svg    minus.svg
+common/open-folder.svg    folder.svg *
+common/open.svg    open.svg
+common/redo.svg    redo.svg
+common/refresh.svg    refresh.svg *
+common/restore.svg    files.svg *
+common/save.svg    save.svg
+common/settings.svg    sliders-horizontal.svg
+common/shortcuts.svg    keyboard.svg *
+common/submenu.svg    chevron-right.svg *
+common/toggle-sidebar.svg    layout.svg
+common/undo.svg    undo.svg
+sharey/after-capture.svg    checkbox-on.svg
+sharey/capture-monitor.svg    monitor.svg
+sharey/capture-window.svg    app-windows.svg
+sharey/capture.svg    camera.svg *
+sharey/eyedropper.svg    pipette.svg *
+sharey/format.svg    file-text.svg *
+sharey/hdr.svg    sun.svg
+sharey/recent.svg    gallery-thumbnails.svg
+sharey/record-gif.svg    clapperboard.svg
+sharey/record-stop.svg    stop.svg
+sharey/record.svg    video.svg *
+sharey/region.svg    frame.svg *
+sharey/tool-arrow.svg    open.svg *
+sharey/tool-blur.svg    ShareY *
+sharey/tool-clone.svg    ShareY *
+sharey/tool-cursor.svg    cursor-minimal.svg *
+sharey/tool-ellipse.svg    circle.svg *
+sharey/tool-emoji.svg    smile.svg
+sharey/tool-freehand.svg    pencil.svg *
+sharey/tool-highlight.svg    brush.svg *
+sharey/tool-image.svg    image.svg *
+sharey/tool-line.svg    ShareY *
+sharey/tool-magnify.svg    zoom-in.svg
+sharey/tool-pixelate.svg    grid-3x3.svg *
+sharey/tool-rectangle.svg    square.svg *
+sharey/tool-region-ellipse.svg    circle.svg *
+sharey/tool-region-freehand.svg    lasso.svg *
+sharey/tool-region-rectangle.svg    section.svg *
+sharey/tool-select.svg    square-dashed-cursor.svg *
+sharey/tool-smart-eraser.svg    eraser.svg
+sharey/tool-speech-balloon.svg    message-text.svg *
+sharey/tool-spotlight.svg    lightbulb.svg
+sharey/tool-step.svg    hash.svg *
+sharey/tool-text.svg    letter-t.svg
+sharey/window.svg    window-frame.svg *

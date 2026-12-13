@@ -1,0 +1,432 @@
+// ShareY. The resident program is a native Win32 event loop.
+#define COBJMACROS
+#ifndef UNICODE
+#define UNICODE
+#endif
+#define _UNICODE
+#define WIN32_LEAN_AND_MEAN
+#define _WIN32_WINNT 0x0A00
+#include <windows.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shellscalingapi.h>
+#include <strsafe.h>
+#include <wchar.h>
+
+#define EVENT (WM_APP+22)
+#define WINCLASS L"SXL_Tray_7_Native"
+#define NAME L"ShareY"
+#include "language.h"
+#include "StudioWords.h"
+typedef struct Entry {
+    UINT id; int image; int msg;LPCWSTR command;
+} Entry;
+static Entry entries[]={
+    {101,0,58,NULL}, {102,4,59,NULL},
+    {103,6,18,NULL}, {104,7,60,NULL},
+    {105,8,61,NULL},
+    {106,9,62,NULL}, {107,3,63,NULL},
+    {108,10,64,NULL},
+    {109,1,65,L"region"}, {110,2,14,L"monitor"},
+    {111,3,15,L"window"}, {112,4,66,NULL},
+    {113,5,0,NULL}, {114,4,67,NULL},
+    {115,15,0,NULL}, {116,2,0,NULL}, {117,9,0,NULL}
+};
+static LPCWSTR galleryLabel(int code);
+static LPCWSTR menuTitle(const Entry *e){
+    static const LPCWSTR sources[2][LANG_COUNT]={
+      {L"Рендеринг PDF…",L"Render PDF…",L"PDF rendern…",L"Renderizar PDF…",L"Rendu PDF…",L"渲染 PDF…"},
+      {L"Рендеринг в браузере…",L"Browser rendering…",L"Im Browser rendern…",L"Renderizar en el navegador…",L"Rendu dans le navigateur…",L"浏览器渲染…"}
+    };
+    if(e->id>=4000||((e->id==112||e->id==301||e->id==302)&&e->msg==0&&e->command))return e->command;
+    if(e->id==117)return ST(2);
+    if(e->id==115||e->id==116)return sources[e->id-115][currentLanguage];
+    if(e->msg>=300&&e->msg<=302)return galleryLabel(e->msg);return e->msg?T(e->msg):L"GIF";}
+static NOTIFYICONDATAW tray;
+static UINT restarted;
+static HINSTANCE inst;
+static HBITMAP icons[16];
+static HBRUSH back,hover;
+static COLORREF fg,sel;
+static HFONT font;
+static int dpi=96;
+static BOOL registered;
+static int px(int n){return MulDiv(n,dpi,96);}
+static BOOL fileExists(LPCWSTR path){DWORD a=GetFileAttributesW(path);return a!=INVALID_FILE_ATTRIBUTES&&!(a&FILE_ATTRIBUTE_DIRECTORY);}
+static Entry* getItem(UINT cmd){
+    for(UINT k=0;k<ARRAYSIZE(entries);k++)if(entries[k].id==cmd)return entries+k;
+    return NULL;
+}
+static void report(HWND w,LPCWSTR msg);
+static void runItem(HWND w,UINT cmd);
+static BOOL recordActive(void);
+static BOOL recKeyEvent(const MSG *msg);
+#include "keydefs.h"
+#include "settings.h"
+#include "action.h"
+#include "keys.h"
+static HFONT appFontPx(int,int,LPCWSTR);
+#include "picker.h"
+#include <math.h>
+static void quitIdle(void);
+static BOOL nextMessage(MSG *msg);
+#include "packs.h"
+#include "VersionCheck.h"
+#include "ui.h"
+#define CLICK 71
+#define CAPTURE 72
+#define REOPEN (WM_APP+33)
+static BOOL pending,suppress;
+static UINT delayedAction;
+static HWND captureTarget,menuTarget;
+static int errors;
+static void report(HWND w,LPCWSTR msg){
+    if(testing){errors++;return;}
+    MessageBoxW(mainWnd?mainWnd:w,msg,NAME,MB_ICONWARNING|MB_OK);
+}
+#include "quick.h"
+#include "record.h"
+static void launch(HWND w,Entry* e){
+    if(!fileExists(engine)||!beginSession(w,e,captureTarget)){
+        report(w,T(68));
+    }
+}
+static BOOL isTarget(HWND target){
+    if(!target||target==trayWnd||target==GetShellWindow()||!IsWindowVisible(target)||IsIconic(target))return FALSE;
+    WCHAR name[100]={0};GetClassNameW(target,name,100);
+    return lstrcmpW(name,L"Shell_TrayWnd")&&lstrcmpW(name,L"Shell_SecondaryTrayWnd")&&lstrcmpW(name,L"NotifyIconOverflowWindow")&&
+        lstrcmpW(name,L"TopLevelWindowForOverflowXamlIsland")&&lstrcmpW(name,L"Progman")&&lstrcmpW(name,L"WorkerW");
+}
+static BOOL openSource(BOOL setup){
+    STARTUPINFOW si={.cb=sizeof(si)};PROCESS_INFORMATION pi={0};
+    WCHAR line[MAX_PATH+50];
+    if(FAILED(StringCchPrintfW(line,ARRAYSIZE(line),L"\"%s\" %s",engine,setup?L"--browser-setup":L"--pdf")))return FALSE;
+    if(!CreateProcessW(engine,line,NULL,NULL,FALSE,0,NULL,NULL,&si,&pi))return FALSE;
+    AllowSetForegroundWindow(pi.dwProcessId);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
+    return TRUE;
+}
+static void runItem(HWND w,UINT cmd){
+    Entry *e=getItem(cmd);if(!e)return;
+    if(mainWnd&&!saveChanged())return;
+    if(cmd==117){showNative(10);return;}
+    if(cmd==108){DestroyWindow(w);return;}
+    if(cmd==105||cmd==106||cmd==107){showNative(cmd==105?4:cmd==106?7:0);return;}
+    if(testing&&(cmd<109||cmd>111)){rawActions++;return;}
+    if(cmd==104){
+        if(!dirExists(cfg.folder))SHCreateDirectoryExW(w,cfg.folder,NULL);
+        if(!dirExists(cfg.folder)||(INT_PTR)ShellExecuteW(w,L"open",cfg.folder,NULL,NULL,SW_SHOWNORMAL)<=32)
+            report(w,T(69));
+        return;
+    }
+    if(cmd==115||cmd==116){if(!openSource(cmd==116))report(w,T(68));return;}
+    if(cmd==103){pickColor(w);return;}
+    if(cmd>=112&&cmd<=114){if(!shot.busy){quitIdle();recordCommand(cmd);}return;}
+    if(!e->command)return;
+    if(cmd>=109&&cmd<=111){
+        if(shot.busy){captureOverlay(cmd);return;}
+        if(delayedAction||recordActive())return;
+        captureTarget=isTarget(menuTarget)?menuTarget:GetForegroundWindow();
+        if(!isTarget(captureTarget))captureTarget=NULL;
+        // Screenshots must include the app itself, even when it is the active window.
+        if(testing){rawActions++;return;}
+        if(cmd==111&&captureTarget&&captureTarget!=GetForegroundWindow())SetForegroundWindow(captureTarget);
+        delayedAction=cmd;PostMessageW(w,WM_TIMER,CAPTURE,0);
+    }
+}
+static BOOL loadIcons(void){
+    HRSRC data=FindResourceW(inst,MAKEINTRESOURCEW(102),RT_RCDATA);
+    if(!data||SizeofResource(inst,data)!=65536)return FALSE;
+    const BYTE *p=LockResource(LoadResource(inst,data));if(!p)return FALSE;
+    BITMAPINFO info={0};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=32;
+    info.bmiHeader.biHeight=-32;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;
+    for(int i=0;i<16;i++){
+        BYTE *v=NULL;icons[i]=CreateDIBSection(NULL,&info,DIB_RGB_COLORS,(void**)&v,NULL,0);
+        if(!icons[i]||!v)return FALSE;
+        for(int j=0;j<1024;j++,p+=4,v+=4){
+            for(int k=0;k<3;k++)v[k]=(BYTE)((p[2-k]*p[3]+127)/255);
+            v[3]=p[3];
+        }
+    }
+    return TRUE;
+}
+static void setup(POINT pt){
+    UINT dx=96,dy=96;GetDpiForMonitor(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),MDT_EFFECTIVE_DPI,&dx,&dy);
+    dpi=MulDiv((int)dx,cfg.v[SCALE],100);
+    COLORREF bg=tone(0);fg=tone(1);sel=fg;
+    back=CreateSolidBrush(mix(bg,fg,2));hover=CreateSolidBrush(mix(bg,tone(2),18));
+    int menuFace=cfg.v[HEAD_FACE]<0?cfg.v[FACE_OPT]:cfg.v[HEAD_FACE];
+    font=settingFontPx(px(13),menuFace);
+}
+static void releaseStyle(void){DeleteObject(font);DeleteObject(back);DeleteObject(hover);}
+static HMENU makeMenu(void){
+    HMENU menus[]={CreatePopupMenu(),CreatePopupMenu(),CreatePopupMenu()};
+    MENUINFO mi={0};mi.cbSize=sizeof(mi);mi.fMask=MIM_BACKGROUND;mi.hbrBack=back;
+    for(int i=0;i<3;i++)SetMenuInfo(menus[i],&mi);
+    for(int k=0;k<(int)ARRAYSIZE(entries);k++){
+        HMENU m=menus[k<8?0:(k<11||k==14||k==15)?1:2];
+        if(k==3||k==6||k==13||k==14)AppendMenuW(m,MF_SEPARATOR,0,NULL);
+        MENUITEMINFOW item={0};item.cbSize=sizeof(item);item.fMask=MIIM_ID|MIIM_FTYPE|MIIM_DATA|MIIM_STRING;
+        item.fType=MFT_OWNERDRAW;item.wID=entries[k].id;item.dwItemData=(ULONG_PTR)(entries+k);
+        item.dwTypeData=(LPWSTR)menuTitle(&entries[k]);
+        if(entries[k].id==114&&!recordActive()){item.fMask|=MIIM_STATE;item.fState=MFS_DISABLED;}
+        if(k<2){item.fMask|=MIIM_SUBMENU;item.hSubMenu=menus[k+1];}
+        InsertMenuItemW(m,(UINT)-1,TRUE,&item);
+    }
+    return menus[0];
+}
+static BOOL render(DRAWITEMSTRUCT* d){
+    if(d->CtlType!=ODT_MENU||!d->itemData)return FALSE;
+    Entry *e=(Entry*)d->itemData;RECT rc=d->rcItem;
+    BOOL active=d->itemState&ODS_SELECTED;
+    FillRect(d->hDC,&rc,back);
+    if(active){
+        LOGBRUSH info={0};
+        if(!GetObjectW(hover,sizeof(info),&info)||
+           !smoothBox(d->hDC,rc.left,rc.top,rc.right-rc.left,rc.bottom-rc.top,px(buttonRadius(&cfg)),info.lbColor,info.lbColor))
+            FillRect(d->hDC,&rc,hover);
+    }
+    if(!packDraw(d->hDC,menuRole(e),rc.left+px(8),(rc.top+rc.bottom-px(16))/2,px(16),fg)){
+    HDC src=CreateCompatibleDC(d->hDC);
+    HGDIOBJ old=SelectObject(src,icons[e->image]);
+    BLENDFUNCTION bl={AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+    AlphaBlend(d->hDC,rc.left+px(8),(rc.top+rc.bottom-px(16))/2,px(16),px(16),src,0,0,32,32,bl);
+    SelectObject(src,old);DeleteDC(src);}
+    int saved=SaveDC(d->hDC);SelectObject(d->hDC,font);SetBkMode(d->hDC,TRANSPARENT);
+    SetTextColor(d->hDC,(d->itemState&ODS_DISABLED)?mix(tone(0),fg,43):active?sel:fg);
+    rc.left+=px(36);rc.right-=px(15);
+    DrawTextW(d->hDC,menuTitle(e),-1,&rc,DT_SINGLELINE|DT_VCENTER|DT_LEFT|DT_NOPREFIX);
+    for(int i=0;i<KEY_COUNT;i++)if(keyCommand[i]==e->id&&boundKeys[i]&&e->id!=103){
+        WCHAR hint[80];keyDescription(boundKeys[i],hint,80);
+        SetTextColor(d->hDC,mix(tone(0),fg,74));
+        DrawTextW(d->hDC,hint,-1,&rc,DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);
+    }
+    RestoreDC(d->hDC,saved);return TRUE;
+}
+static void popup(HWND w,POINT pt){
+    setup(pt);HMENU m=makeMenu();
+    menuTarget=GetForegroundWindow();SetForegroundWindow(w);
+    UINT cmd=trackSheet(m,SHEET_TRAY,NULL,w,pt);
+    PostMessageW(w,WM_NULL,0,0);DestroyMenu(m);releaseStyle();
+    runItem(w,cmd);menuTarget=NULL;
+}
+
+static void extraMenu(int group,HWND source){
+    // Only Capture and Record own a flyout in the main window.
+    RECT r;
+    if((group!=101&&group!=102)||!source||!GetWindowRect(source,&r))return;
+    POINT pt={r.right,r.top};setup(pt);HMENU menus=makeMenu(),target=GetSubMenu(menus,group-101);
+    UINT cmd=target?trackSheet(target,SHEET_NEXT,source,trayWnd,pt):0;
+    DestroyMenu(menus);releaseStyle();runItem(trayWnd,cmd);
+}
+static BOOL addIcon(void){
+    registered=Shell_NotifyIconW(NIM_ADD,&tray);
+    if(registered){tray.uVersion=NOTIFYICON_VERSION_4;Shell_NotifyIconW(NIM_SETVERSION,&tray);}
+    return registered;
+}
+static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
+    if(m==restarted&&m!=0){addIcon();return 0;}
+    switch(m){
+      case WM_MEASUREITEM:{
+        MEASUREITEMSTRUCT *m1=(MEASUREITEMSTRUCT*)b;
+        if(m1->CtlType==ODT_MENU){m1->itemHeight=px(28);Entry *entry=(Entry*)m1->itemData;m1->itemWidth=px(entry&&entry->id>=109?344:247);return TRUE;}break;
+      }
+      case WM_DRAWITEM: if(render((DRAWITEMSTRUCT*)b))return TRUE;break;
+      case WM_SETTINGCHANGE:case WM_THEMECHANGED:
+        if(!cfg.v[MODE])syncPaletteSide(&cfg);
+        break;
+      case REOPEN:showNative(0);return 0;
+      case SHAREY_QUERY_VERSION:return (LRESULT)trayBuild(NULL);
+      case WM_HOTKEY:
+        dispatchKey(w,a,b);return 0;
+      case FRAME_READY:case FINISHED:return sessionEvent(m,a);
+      case WM_APP+91:
+        if(!testing&&worker&&GetProcessId(worker)==(DWORD)a)playCaptureSound();
+        return 0;
+      case EVENT:
+        switch(LOWORD(b)){
+        case WM_LBUTTONDOWN:suppress=FALSE;break;
+        case WM_LBUTTONDBLCLK:
+            pending=FALSE;suppress=TRUE;KillTimer(w,CLICK);showNative(0);break;
+        case WM_LBUTTONUP:
+            if(suppress){suppress=FALSE;break;}
+            if(pending){
+                pending=FALSE;KillTimer(w,CLICK);showNative(0);break;
+            }
+            pending=TRUE;SetTimer(w,CLICK,GetDoubleClickTime(),NULL);break;
+        case NIN_KEYSELECT:showNative(0);break;
+        case WM_CONTEXTMENU:{
+            pending=FALSE;suppress=FALSE;KillTimer(w,CLICK);
+            POINT p={(SHORT)LOWORD(a),(SHORT)HIWORD(a)};
+            if(p.x==-1&&p.y==-1)GetCursorPos(&p);
+            if(!testing)popup(w,p);break;
+        }}
+        return 0;
+      case WM_TIMER:
+        if(a==PK_TIMER){finishImport();return 0;}
+        KillTimer(w,a);
+        if(a==CLICK&&pending){pending=FALSE;runItem(w,109);}
+        if(a==CAPTURE&&delayedAction&&!testing){
+           UINT cmd=delayedAction;delayedAction=0;
+           if(!isTarget(captureTarget))captureTarget=GetForegroundWindow();
+           if(cmd==111&&!isTarget(captureTarget)){report(w,T(70));return 0;}
+           launch(w,getItem(cmd));
+        }
+        return 0;
+      case WM_ENDSESSION: if(!a)break;DestroyWindow(w);return 0;
+      case WM_DESTROY:
+        recordingOwner=NULL;recordShutdown();if(mainWnd)DestroyWindow(mainWnd);
+        if(shot.ctl&&shot.busy)InterlockedExchange(&shot.ctl->phase,CANCELLED);
+        stopEarly();quitIdle();freeSession();
+        if(!testing&&guideUses!=guideLoaded){
+            WCHAR n[8];StringCchPrintfW(n,8,L"%d",guideUses);
+            if(CreateDirectoryW(dataDir,NULL)||GetLastError()==ERROR_ALREADY_EXISTS)
+                WritePrivateProfileStringW(L"Lite",L"HoldHintUses",n,ini);
+        }
+        if(registered)Shell_NotifyIconW(NIM_DELETE,&tray);
+        releaseKeys();
+        PostQuitMessage(0);return 0;
+    }
+    return DefWindowProcW(w,m,a,b);
+}
+// The settings color picker has its own modal loop. Both loops must reap the
+// same worker, otherwise monitor/window shots can leave the next hotkey blocked.
+static BOOL nextMessage(MSG *msg){
+    for(;;){
+        HANDLE waiting=worker;
+        DWORD count=waiting?1:0;
+        DWORD event=MsgWaitForMultipleObjectsEx(count,waiting?&waiting:NULL,INFINITE,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        if(event==WAIT_FAILED){
+            if(waiting!=worker)continue;
+            if(!count)return GetMessageW(msg,NULL,0,0)>=0;
+            if(shot.busy)endCapture();
+            freeSession();continue;
+        }
+        if(count&&event==WAIT_OBJECT_0){
+            MSG done;
+            while(PeekMessageW(&done,trayWnd,WM_APP+91,WM_APP+91,PM_REMOVE))DispatchMessageW(&done);
+            if(waiting==worker){
+                if(shot.busy)endCapture();
+                freeSession();
+            }
+            continue;
+        }
+        if(PeekMessageW(msg,NULL,0,0,PM_REMOVE))return TRUE;
+    }
+}
+static BOOL checkMenu(HMENU m){
+    if(!m||GetMenuItemCount(m)!=10||GetMenuItemCount(GetSubMenu(m,0))!=6||GetMenuItemCount(GetSubMenu(m,1))!=5)return FALSE;
+    for(int i=0;i<(int)ARRAYSIZE(entries);i++){
+        MENUITEMINFOW item={0};item.cbSize=sizeof(item);item.fMask=MIIM_DATA;
+        HMENU sub=i<8?m:GetSubMenu(m,(i<11||i==14||i==15)?0:1);
+        if(!GetMenuItemInfoW(sub,entries[i].id,FALSE,&item)||item.dwItemData!=(ULONG_PTR)(entries+i))return FALSE;
+    }
+    return TRUE;
+}
+#include "test.h"
+#ifdef GALLERY_CHECK
+#include "test-gallery.h"
+#endif
+#include "test-icons.h"
+#include "SourceEditor.h"
+int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR args,int show){
+    (void)prev;(void)show;
+    inst=h;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if(!lstrcmpW(args,L"--render-tab")||!lstrcmpW(args,L"--render-page")||
+       !lstrcmpW(args,L"--render-fixture")||!lstrcmpW(args,L"--render-cancel")||!lstrcmpW(args,L"--render-mark")){
+        renderSource=!lstrcmpW(args,L"--render-page")?2:1;
+        int simulate=!lstrcmpW(args,L"--render-fixture")?1:!lstrcmpW(args,L"--render-cancel")?2:!lstrcmpW(args,L"--render-mark")?3:0;
+        testing=!!simulate;
+        if(!paths()||!loadIcons())return 2;
+        readPack();
+        return runSourceEditor(simulate);
+    }
+    if(!lstrcmpW(args,L"--pdf")||!lstrcmpW(args,L"--browser-setup")){
+        if(!paths()||!openSource(!lstrcmpW(args,L"--browser-setup")))return 2;
+        return 0;
+    }
+    BOOL probe=!lstrcmpW(args,L"--key-check"),traytest=!lstrcmpW(args,L"--tray-test");
+    BOOL liveTest=!lstrcmpW(args,L"--session-test");
+    BOOL nativeTest=!lstrcmpW(args,L"--frame-test");
+    BOOL profileTest=!lstrcmpW(args,L"--window-test");
+    BOOL packTest=!lstrcmpW(args,L"--icon-test");
+    testing=packTest||nativeTest||profileTest||liveTest||probe||traytest||!lstrcmpW(args,L"--self-test")||!lstrcmpW(args,L"--ui-test");
+    HANDLE mutex=NULL;
+    if(!testing){
+      mutex=CreateMutexW(NULL,FALSE,L"Local\\ShareXLite_Menu_Windows_07");
+      if(!mutex||GetLastError()==ERROR_ALREADY_EXISTS){
+         HWND other=FindWindowW(WINCLASS,NAME);
+         if(!other&&FindWindowW(WINCLASS,L"ShareX Lite")){
+             currentLanguage=systemLanguage();
+             LPCWSTR msg[]={L"Чтобы запустить ShareY, сначала завершите ShareX Lite через меню значка в трее.",
+               L"Exit ShareX Lite from its tray menu before opening ShareY.",
+               L"Beenden Sie ShareX Lite im Infobereich, bevor Sie ShareY öffnen.",
+               L"Cierra ShareX Lite desde la bandeja antes de iniciar ShareY.",
+               L"Quittez ShareX Lite depuis la zone de notification avant d’ouvrir ShareY.",
+               L"请先在系统托盘退出 ShareX Lite，然后再打开 ShareY。"};
+             MessageBoxW(NULL,msg[currentLanguage],NAME,MB_OK|MB_ICONINFORMATION);
+         }
+         if(other&&lstrcmpW(args,L"--tray")){
+             currentLanguage=systemLanguage();
+             DWORD pid=0;GetWindowThreadProcessId(other,&pid);
+             if(pid&&canReopenTray(other,pid)){
+                 AllowSetForegroundWindow(pid);PostMessageW(other,REOPEN,0,0);
+             }
+         }
+         if(mutex)CloseHandle(mutex);return 0;
+      }
+    }
+    if(!paths()||!loadIcons())return 2;
+    restarted=RegisterWindowMessageW(L"TaskbarCreated");
+    WNDCLASSW wc={0};wc.hInstance=inst;wc.lpszClassName=WINCLASS;wc.lpfnWndProc=proc;
+    if(!RegisterClassW(&wc))return 3;
+    HWND w=trayWnd=CreateWindowW(WINCLASS,NAME,WS_POPUP,0,0,0,0,NULL,NULL,inst,NULL);
+    if(!w)return 4;
+    tray.cbSize=sizeof(tray);tray.uID=1;tray.hWnd=w;tray.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP|NIF_SHOWTIP;
+    tray.uCallbackMessage=EVENT;
+    tray.hIcon=(HICON)LoadImageW(inst,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),0);
+    if(!tray.hIcon)return 5;
+    readPack();syncTrayPack();
+    wc.style=CS_DBLCLKS;wc.lpfnWndProc=mainProc;wc.lpszClassName=MAINCLASS;wc.hCursor=LoadCursorW(NULL,IDC_ARROW);
+    wc.hIcon=LoadIconW(inst,MAKEINTRESOURCEW(101));
+    if(!RegisterClassW(&wc))return 6;
+    setVersionTip();
+    if(testing){
+        #ifdef GALLERY_CHECK
+        if(!lstrcmpW(args,L"--self-test"))return galleryCheck();
+        #endif
+        int outcome=packTest?iconTest():nativeTest?testSimple(w):profileTest?testVisibleProfile(w):liveTest?testSession(w):probe?keyProbe():runTest(w,traytest,!lstrcmpW(args,L"--ui-test"));
+        DestroyWindow(w);if(outcome)return outcome;
+    }else{
+        if(!addIcon()){report(w,T(72));return 9;}
+        syncKeys();
+        if(!lstrcmpW(args,L"--settings"))showNative(7);
+        else if(!wcsncmp(args,L"--page=",7)&&args[7]>=L'0'&&args[7]<=L'9'&&!args[8])showNative(args[7]-L'0');
+        else if(!lstrcmpW(args,L"--page=10"))showNative(10);
+        else if(!lstrcmpW(args,L"--page=11"))showNative(11);
+        else if(!lstrcmpW(args,L"--page=12"))showNative(12);
+        else if(!lstrcmpW(args,L"--page=13"))showNative(13);
+        else if(!lstrcmpW(args,L"--page=14"))showNative(LOOK_FONTS);
+        else if(!lstrcmpW(args,L"--page=15"))showNative(LOOK_SHAPE);
+        else if(!lstrcmpW(args,L"--page=16"))showNative(LOOK_ICONS);
+        else if(lstrcmpW(args,L"--tray")!=0)showNative(0);
+        MSG msg;
+        while(nextMessage(&msg)&&msg.message!=WM_QUIT){
+            // Palette, text input and nested capture get first refusal on Escape.
+            if(shot.early&&msg.hwnd==shot.early){TranslateMessage(&msg);DispatchMessageW(&msg);continue;}
+            if(keyMessage(&msg))continue;
+            if(mainWnd&&navMessage(&msg))continue;
+            if(mainWnd&&IsChild(mainWnd,msg.hwnd)&&msg.message==WM_KEYDOWN&&msg.wParam==VK_RETURN){
+                int id=GetDlgCtrlID(msg.hwnd);
+                if(id==FLD||id==OPT+EXPORT_SCALE||(id>=OPT+QUALITY&&id<=OPT+SCALE)){applyPrefs(mainWnd);continue;}
+                if(id){action(mainWnd,id);continue;}
+            }
+            if(mainWnd&&(msg.hwnd==mainWnd||IsChild(mainWnd,msg.hwnd))&&IsDialogMessageW(mainWnd,&msg))continue;
+            TranslateMessage(&msg);DispatchMessageW(&msg);
+        }
+    }
+    if(importProcess)CloseHandle(importProcess);
+    dropTiles();if(ip.customTray)DestroyIcon(ip.originalTray);
+    DestroyIcon(tray.hIcon);for(int i=0;i<16;i++)DeleteObject(icons[i]);
+    if(mutex)CloseHandle(mutex);return 0;
+}
+

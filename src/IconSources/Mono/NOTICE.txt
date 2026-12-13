@@ -1,0 +1,8 @@
+Mono 1.0.0 / ShareY sample pack
+
+Icons from Lucide 1.8.0 (https://lucide.dev).
+Source: https://github.com/lucide-icons/lucide
+Copyright (c) 2026 Lucide Icons and Contributors (ISC).
+Feather-derived icons: Copyright (c) 2013-present Cole Bemis (MIT).
+Original geometry retained. SVGs are named by role and use currentColor.
+See LICENSE.txt for the original notices and full license terms.

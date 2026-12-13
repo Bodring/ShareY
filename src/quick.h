@@ -1,0 +1,835 @@
+// One private command page per child. Each interactive frame gets
+// its own short-lived mapping. Neither section has a name or a disk file.
+#pragma once
+enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94 };
+enum { STARTING, PRESENTED, CANCELLED, CROPPED, DRAGGING, FRAME_FAILED };
+typedef struct {
+    LONG state,phase,cmd,reserved;
+    INT64 target,frame;
+    LONG left,top,width,height,x,y,w,h;
+    INT64 decision;
+    INT64 reserved72;
+    LONG tool;
+    BYTE reserved84[3936-84]; // Keep the worker's fixed result offsets.
+    INT64 panelFrame;
+    LONG panelWidth,panelHeight,confirm,masked;
+    INT64 output;
+    LONG percent;
+} Session;
+_Static_assert(sizeof(Session)<=4096&&offsetof(Session,decision)==64&&offsetof(Session,panelFrame)==3936&&offsetof(Session,output)==3960&&offsetof(Session,percent)==3968,"Shared layout must match CaptureSession.cs");
+typedef struct { RECT area,tag; WCHAR label[176]; BOOL active,review,holdCue; } SelectionMark;
+static struct {
+    Session *ctl;HANDLE section,wake,pixels,decision;DWORD pid;BOOL busy;
+    HWND early;POINT start,last;void *bgra;BITMAPINFO header;
+    HDC source;HBITMAP dib;HGDIOBJ oldDib;SelectionMark mark;
+    HDC stamp;HBITMAP stampBitmap;HGDIOBJ stampOld;
+    HBRUSH ant[2];
+    RECT monitor; // source-pixel bounds, refreshed when the anchor crosses screens
+    HFONT tagFont;int tagScale;
+    POINT pointer;RECT pointerBox;WCHAR pointerLabel[64];BOOL pointerKnown;
+    int grip;POINT pressed;RECT original;
+    BOOL haveFrame,down,quick,drawn,review,showedHold;
+    COLORREF accent,paper,ink;
+} shot;
+// Keep only coordinates, never pixels. The layout must still match on repeat.
+static RECT lastRegion,lastDesktop;
+// The source editor is a one-shot child. It shares no state with the tray.
+static int renderSource; // 0 desktop, 1 browser tab, 2 PDF page
+static LPCWSTR scaleOrigin(void){
+    static const LPCWSTR labels[LANG_COUNT]={L"Экран",L"Screen",L"Bild",L"Pantalla",L"Écran",L"屏幕"};
+    return renderSource==1?L"Web":renderSource==2?L"PDF":labels[currentLanguage];
+}
+static BOOL renderFits(INT64 width,INT64 height){
+    return width>0&&height>0&&width<=16384&&height<=16384&&width*height<=24000000;
+}
+static BOOL nativeFrame(void){return shot.quick;}
+static void endLaunchBar(void);
+static RECT frameDesktop(void){
+    Session *s=shot.ctl;
+    return (RECT){s->left,s->top,s->left+s->width,s->top+s->height};
+}
+static int testStep,testFramePass;
+static void previewPixels(int n,const DWORD *pixels,int stride,RECT crop);
+static ULONGLONG testRender;
+static double testActiveWS;
+static ULONGLONG testStart,testReady;
+static ULONGLONG testMicros(void){
+    LARGE_INTEGER f,value;QueryPerformanceFrequency(&f);QueryPerformanceCounter(&value);
+    return (ULONGLONG)(value.QuadPart*1000000.0/f.QuadPart);
+}
+static RECT selectionRect(void){
+    RECT r={min(shot.start.x,shot.last.x),min(shot.start.y,shot.last.y),
+            max(shot.start.x,shot.last.x),max(shot.start.y,shot.last.y)};
+    return r;
+}
+static void invalidateMark(HWND w);
+static void dropPixels(void){
+    for(int i=0;i<2;i++)if(shot.ant[i]){DeleteObject(shot.ant[i]);shot.ant[i]=NULL;}
+    if(shot.stamp){
+        SelectObject(shot.stamp,shot.stampOld);DeleteDC(shot.stamp);DeleteObject(shot.stampBitmap);
+        shot.stamp=NULL;shot.stampBitmap=NULL;shot.stampOld=NULL;
+    }
+    if(shot.source){
+        if(shot.oldDib)SelectObject(shot.source,shot.oldDib);
+        DeleteDC(shot.source);
+    }
+    if(shot.dib)DeleteObject(shot.dib);
+    else if(shot.bgra)UnmapViewOfFile(shot.bgra);
+    if(shot.tagFont)DeleteObject(shot.tagFont);
+    shot.tagFont=NULL;shot.tagScale=0;
+    shot.source=NULL;shot.dib=NULL;shot.oldDib=NULL;shot.bgra=NULL;
+    if(shot.pixels){CloseHandle(shot.pixels);shot.pixels=NULL;}
+    shot.haveFrame=FALSE;shot.mark=(SelectionMark){0};SetRectEmpty(&shot.monitor);
+    shot.pointerKnown=FALSE;SetRectEmpty(&shot.pointerBox);
+}
+// Let GDI read the very same pages the HDR capture worker writes. The source
+// is immutable after FRAME_READY. No second desktop-sized staging bitmap.
+static BOOL mapFrame(HANDLE section){
+    Session *s=shot.ctl;
+    if(!section||s->width<1||s->height<1)return FALSE;
+    shot.header=(BITMAPINFO){.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),
+        .biWidth=s->width,.biHeight=-s->height,.biPlanes=1,.biBitCount=32,.biCompression=BI_RGB}};
+    shot.source=CreateCompatibleDC(NULL);
+    if(shot.source){
+        shot.dib=CreateDIBSection(shot.source,&shot.header,DIB_RGB_COLORS,&shot.bgra,section,0);
+        if(shot.dib&&shot.bgra){
+            shot.oldDib=SelectObject(shot.source,shot.dib);
+            if(shot.oldDib&&shot.oldDib!=HGDI_ERROR)return TRUE;
+        }
+        if(shot.dib)DeleteObject(shot.dib);
+        DeleteDC(shot.source);shot.dib=NULL;shot.oldDib=NULL;shot.source=NULL;
+    }
+    // GDI resource exhaustion should not disable selection.
+    shot.bgra=MapViewOfFile(section,FILE_MAP_READ,0,0,0);
+    return shot.bgra!=NULL;
+}
+static void studioEnd(void);
+static void optionsReset(void);
+static void scaleReset(void);
+static BOOL stageResult(RECT area);
+static void paintScene(HDC dc,RECT clip);
+static void dimCut(HDC dc);
+static void studioRegionChange(HWND w,RECT previous,RECT current);
+static int currentPercent(void);
+static void scaleChoose(HWND w,int value);
+static void stopEarly(void){
+    if(shot.showedHold&&guideUses<2)guideUses++;
+    shot.showedHold=FALSE;
+    scaleReset();optionsReset();studioEnd();
+    endLaunchBar();
+    HWND early=shot.early;shot.early=NULL;
+    if(early){if(GetCapture()==early)ReleaseCapture();DestroyWindow(early);}
+    shot.down=FALSE;shot.review=FALSE;shot.grip=0;dropPixels();
+}
+static void selectionFinished(void){
+    if(renderSource&&shot.ctl&&shot.ctl->phase==CROPPED){
+        // Close the preview and release its pixels. Keep just the annotations
+        // alive until the provider has rendered the target rectangle.
+        HWND w=shot.early;shot.early=NULL;
+        if(w){if(GetCapture()==w)ReleaseCapture();DestroyWindow(w);}
+        dropPixels();
+    }else stopEarly();
+    if(shot.decision)SetEvent(shot.decision);
+}
+static void cancelEarly(void){
+    if(shot.ctl)InterlockedExchange(&shot.ctl->phase,CANCELLED);
+    selectionFinished();
+}
+static const POINT ratios[]={{1,1},{1,1},{4,3},{16,9},{9,16}};
+static POINT fitRatio(POINT start,POINT end,int ratio){
+    if(ratio<1||ratio>4)return end;
+    POINT unit=ratios[ratio];
+    int count=min(labs(end.x-start.x)/unit.x,labs(end.y-start.y)/unit.y);
+    return (POINT){start.x+(end.x<start.x?-1:1)*count*unit.x,start.y+(end.y<start.y?-1:1)*count*unit.y};
+}
+static POINT framePoint(POINT p){
+    Session* s=shot.ctl;
+    POINT local={max(0,min(s->width,p.x-s->left)),max(0,min(s->height,p.y-s->top))};
+    // Convert the desktop's final addressable pixel to an exclusive crop edge.
+    if(local.x==s->width-1)local.x++;
+    if(local.y==s->height-1)local.y++;
+    return local;
+}
+static void earlyPoint(POINT p){
+    shot.last=framePoint(p);
+    if(shot.down&&nativeFrame())shot.last=fitRatio(shot.start,shot.last,GetKeyState(VK_SHIFT)<0?1:shot.decision?cfg.v[FRAME_RATIO]:0);
+}
+static void dragDone(void){
+    Session* s=shot.ctl;
+    RECT r=selectionRect();
+    if(r.right-r.left>=3&&r.bottom-r.top>=3){
+        if(!stageResult(r)){
+            shot.review=TRUE;shot.down=TRUE;
+            if(testing)errors++;
+            else MessageBeep(MB_ICONWARNING);
+            invalidateMark(shot.early);return;
+        }
+        shot.down=FALSE;
+        if(nativeFrame()&&!testing){lastRegion=r;lastDesktop=frameDesktop();}
+        s->x=r.left;s->y=r.top;s->w=r.right-r.left;s->h=r.bottom-r.top;
+        InterlockedExchange(&s->phase,CROPPED);
+        selectionFinished();
+    }else{
+        shot.down=shot.review=FALSE;
+        InterlockedExchange(&s->phase,shot.haveFrame?PRESENTED:STARTING);
+        if(shot.early)invalidateMark(shot.early);
+    }
+}
+// The early selection runs in source pixels. Match OutputScale.Validate's
+// nearest-integer rounding, including odd dimensions at 150%.
+static RECT tagMonitor(RECT r){
+    Session *s=shot.ctl;
+    RECT bounds={0,0,s->width,s->height};
+    if(PtInRect(&shot.monitor,(POINT){r.left,r.top}))return shot.monitor;
+    UINT dpiX=96,dpiY=96;
+    if(!testing){
+        POINT anchor={s->left+r.left,s->top+r.top};
+        MONITORINFO monitor={.cbSize=sizeof(monitor)};
+        HMONITOR display=MonitorFromPoint(anchor,MONITOR_DEFAULTTONEAREST);
+        if(GetMonitorInfoW(display,&monitor)){
+            OffsetRect(&monitor.rcMonitor,-s->left,-s->top);
+            RECT visible;
+            if(IntersectRect(&visible,&bounds,&monitor.rcMonitor))bounds=visible;
+            if(FAILED(GetDpiForMonitor(display,MDT_EFFECTIVE_DPI,&dpiX,&dpiY)))dpiX=96;
+        }
+    }
+    shot.monitor=bounds;
+    if(testing&&!shot.source){shot.tagScale=100;return bounds;}
+    int scale=MulDiv(100,dpiX,96);
+    if(shot.tagScale!=scale){
+        HFONT font=appFontPx(MulDiv(12,scale,100),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+        if(font){
+            if(shot.source)SelectObject(shot.source,font);
+            if(shot.tagFont)DeleteObject(shot.tagFont);
+            shot.tagFont=font;shot.tagScale=scale;
+        }else if(!shot.tagScale)shot.tagScale=100;
+    }
+    return bounds;
+}
+static RECT scaledSelectionTag(RECT r,RECT bounds,LONG width){
+    width=min(width,bounds.right-bounds.left);
+    LONG height=min(MulDiv(26,shot.tagScale,100),bounds.bottom-bounds.top);
+    LONG left=max(bounds.left,min(r.left,bounds.right-width));
+    LONG top=r.bottom+MulDiv(8,shot.tagScale,100);
+    if(top+height>bounds.bottom)top=max(bounds.top,r.top-height);
+    return (RECT){left,top,left+width,top+height};
+}
+static SelectionMark selectionMark(void){
+    SelectionMark m={0};
+    if(!shot.haveFrame||!shot.down)return m;
+    RECT r=selectionRect();
+    if(IsRectEmpty(&r))return m;
+    m.area=r;m.active=TRUE;m.review=shot.review;
+    int percent=currentPercent();
+    LONG width=r.right-r.left,height=r.bottom-r.top;
+    StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"X: %ld Y: %ld W: %ld H: %ld",
+        shot.ctl->left+r.left,shot.ctl->top+r.top,width,height);
+    if(renderSource)StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"%s   %ld × %ld",scaleOrigin(),width,height);
+    else if(percent>100)StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"%s   X: %ld Y: %ld   %ld × %ld",
+        scaleOrigin(),shot.ctl->left+r.left,shot.ctl->top+r.top,width,height);
+    if(percent>100){
+        WCHAR suffix[32];
+        StringCchPrintfW(suffix,ARRAYSIZE(suffix),L"  →  %ld × %ld",
+            (LONG)(((INT64)width*percent+50)/100),(LONG)(((INT64)height*percent+50)/100));
+        StringCchCatW(m.label,ARRAYSIZE(m.label),suffix);
+    }
+    RECT monitor=tagMonitor(r);
+    LONG pixels=MulDiv(percent>100?305:212,shot.tagScale,100);
+    if(shot.source){
+        SIZE extent={0};
+        if(GetTextExtentPoint32W(shot.source,m.label,lstrlenW(m.label),&extent))
+            pixels=extent.cx+MulDiv(16,shot.tagScale,100);
+    }
+    // Reuse the existing dimensions plate and damage region. Never cover the
+    // coordinates with truncated help on a narrow display or a large font.
+    if(!cfg.hideTips&&shot.source&&nativeFrame()&&shot.decision&&!renderSource&&
+       (shot.review||(cfg.v[QUICK]&&guideUses<2))){
+        WCHAR extra[96];SIZE size={0};
+        StringCchPrintfW(extra,96,L"    ·    %s",discovery(shot.review?GUIDE_ENTER:GUIDE_HOLD));
+        if(GetTextExtentPoint32W(shot.source,extra,lstrlenW(extra),&size)&&
+           pixels+size.cx<=monitor.right-monitor.left&&lstrlenW(m.label)+lstrlenW(extra)<(int)ARRAYSIZE(m.label)){
+            StringCchCatW(m.label,ARRAYSIZE(m.label),extra);pixels+=size.cx;m.holdCue=!shot.review;
+        }
+    }
+    m.tag=scaledSelectionTag(r,monitor,pixels);return m;
+}
+// Drag damage is two 1px outlines plus the dimension tag. Queued mouse events
+// may coalesce before WM_PAINT, so keep the union of every old and new band.
+static int markBands(const SelectionMark *mark,RECT bands[5]){
+    if(!mark->active)return 0;
+    RECT r=mark->area;
+    int pad=mark->review?16:1;
+    InflateRect(&r,pad,pad);
+    bands[0]=mark->tag;
+    int band=mark->review?32:2;
+    if(r.right-r.left<=2*band||r.bottom-r.top<=2*band){bands[1]=r;return 2;}
+    bands[1]=(RECT){r.left,r.top,r.right,r.top+band};
+    bands[2]=(RECT){r.left,r.bottom-band,r.right,r.bottom};
+    bands[3]=(RECT){r.left,r.top+band,r.left+band,r.bottom-band};
+    bands[4]=(RECT){r.right-band,r.top+band,r.right,r.bottom-band};
+    return 5;
+}
+#include "RegionPaint.h"
+static void redrawBarConfirm(HWND w);
+static void invalidateMark(HWND w){
+    if(!shot.haveFrame||!w)return;
+    SelectionMark previous=shot.mark;shot.mark=selectionMark();
+    studioRegionChange(w,previous.area,shot.mark.area);
+    if(previous.review!=shot.mark.review)redrawBarConfirm(w);
+    RECT bands[20];int n=changedRegions(&previous,&shot.mark,bands);
+    for(int i=0;i<n;i++)InvalidateRect(w,bands+i,FALSE);
+}
+static void paintEarly(HDC dc,RECT clip){
+    if(!shot.haveFrame||!shot.bgra||!shot.ctl||IsRectEmpty(&clip))return;
+    Session *s=shot.ctl;
+    // BeginPaint's clip region excludes the untouched interior of a selection.
+    if((shot.source&&BitBlt(dc,clip.left,clip.top,clip.right-clip.left,clip.bottom-clip.top,
+            shot.source,clip.left,clip.top,SRCCOPY))||
+       SetDIBitsToDevice(dc,0,0,s->width,s->height,0,0,0,s->height,shot.bgra,&shot.header,DIB_RGB_COLORS)>0)
+        shot.drawn=TRUE;
+    paintScene(dc,clip);
+    dimOutside(dc,clip);dimCut(dc);
+    if(shot.mark.active)paintRegion(dc);
+    if(shot.pointerKnown)infoPlate(dc,shot.pointerBox,shot.pointerLabel);
+}
+enum { GRIP_LEFT=1, GRIP_RIGHT=2, GRIP_TOP=4, GRIP_BOTTOM=8, GRIP_MOVE=16 };
+static int gripAt(RECT r,POINT p){
+    if(p.x<r.left-7||p.x>r.right+7||p.y<r.top-7||p.y>r.bottom+7)return 0;
+    int dx=min(7,(r.right-r.left-2)/2),dy=min(7,(r.bottom-r.top-2)/2);
+    int x=p.x<=r.left+dx?GRIP_LEFT:p.x>=r.right-dx?GRIP_RIGHT:0;
+    int y=p.y<=r.top+dy?GRIP_TOP:p.y>=r.bottom-dy?GRIP_BOTTOM:0;
+    return (x|y)?(x|y):GRIP_MOVE;
+}
+static void setFrameCursor(int grip){
+    LPCWSTR id=IDC_CROSS;
+    switch(grip){
+    case GRIP_MOVE:id=IDC_SIZEALL;break;
+    case GRIP_LEFT:case GRIP_RIGHT:id=IDC_SIZEWE;break;
+    case GRIP_TOP:case GRIP_BOTTOM:id=IDC_SIZENS;break;
+    case GRIP_TOP|GRIP_LEFT:case GRIP_BOTTOM|GRIP_RIGHT:id=IDC_SIZENWSE;break;
+    case GRIP_TOP|GRIP_RIGHT:case GRIP_BOTTOM|GRIP_LEFT:id=IDC_SIZENESW;break;
+    }
+    SetCursor(LoadCursorW(NULL,id));
+}
+// All review edits start from the initial rectangle and cursor position.
+// Reversing the drag after reaching a boundary must restore the original.
+static RECT adjustFrame(RECT r,int grip,LONG dx,LONG dy,int ratio){
+    LONG w=shot.ctl->width,h=shot.ctl->height;
+    if(grip==GRIP_MOVE){
+        OffsetRect(&r,max(-r.left,min(dx,w-r.right)),max(-r.top,min(dy,h-r.bottom)));
+        return r;
+    }
+    BOOL left=(grip&GRIP_LEFT)!=0,top=(grip&GRIP_TOP)!=0;
+    if(left)r.left=max(0,min(r.left+dx,r.right-3));
+    if(top)r.top=max(0,min(r.top+dy,r.bottom-3));
+    if(grip&GRIP_RIGHT)r.right=min(w,max(r.left+3,r.right+dx));
+    if(grip&GRIP_BOTTOM)r.bottom=min(h,max(r.top+3,r.bottom+dy));
+    if(ratio>0&&ratio<(int)ARRAYSIZE(ratios)){
+        POINT unit=ratios[ratio];
+        LONG nx=(r.right-r.left+unit.x/2)/unit.x,ny=(r.bottom-r.top+unit.y/2)/unit.y;
+        LONG count=!(grip&(GRIP_LEFT|GRIP_RIGHT))?ny:
+                   !(grip&(GRIP_TOP|GRIP_BOTTOM))?nx:min(nx,ny);
+        LONG maxCount=min((left?r.right:w-r.left)/unit.x,(top?r.bottom:h-r.top)/unit.y);
+        LONG minCount=max((unit.x+2)/unit.x,(unit.y+2)/unit.y);
+        if(maxCount>=minCount){
+            count=max(minCount,min(maxCount,count));
+            if(left)r.left=r.right-count*unit.x;else r.right=r.left+count*unit.x;
+            if(top)r.top=r.bottom-count*unit.y;else r.bottom=r.top+count*unit.y;
+        }
+    }
+    return r;
+}
+static BOOL reviewMouse(HWND w,UINT message,POINT p){
+    RECT r=selectionRect();p=framePoint(p);
+    int grip=shot.grip?shot.grip:gripAt(r,p);
+    setFrameCursor(grip);
+    if(message==WM_LBUTTONDOWN){
+        if(!grip)return FALSE; // outside the reviewed bounds starts a fresh selection
+        shot.grip=grip;shot.pressed=p;shot.original=r;
+    }else if(shot.grip){
+        LONG dx=p.x-shot.pressed.x,dy=p.y-shot.pressed.y;
+        RECT next=!dx&&!dy?shot.original:adjustFrame(shot.original,shot.grip,dx,dy,
+            GetKeyState(VK_SHIFT)<0?1:shot.decision?cfg.v[FRAME_RATIO]:0);
+        if(!EqualRect(&next,&r)){
+            shot.start=(POINT){next.left,next.top};shot.last=(POINT){next.right,next.bottom};
+            invalidateMark(w);
+        }
+        if(message==WM_LBUTTONUP)shot.grip=0;
+    }
+    return TRUE;
+}
+static BOOL reviewFrame(HWND w,WPARAM key,LPARAM flags){
+    if(!nativeFrame()||!shot.haveFrame)return FALSE;
+    RECT screen=frameDesktop();
+    if(key=='R'&&!shot.down&&EqualRect(&screen,&lastDesktop)&&!IsRectEmpty(&lastRegion)){
+        shot.start=(POINT){lastRegion.left,lastRegion.top};shot.last=(POINT){lastRegion.right,lastRegion.bottom};
+        shot.review=shot.down=TRUE;InterlockedExchange(&shot.ctl->phase,DRAGGING);
+    }else if(!shot.review||shot.grip)return FALSE;
+    else if(key==VK_RETURN){
+        if(!(flags&(1L<<30)))dragDone();
+        return TRUE;
+    }else{
+        int dx=(key==VK_RIGHT)-(key==VK_LEFT),dy=(key==VK_DOWN)-(key==VK_UP);
+        if(!dx&&!dy)return FALSE;
+        BOOL first=GetKeyState(VK_CONTROL)<0,second=GetKeyState(VK_SHIFT)<0;
+        POINT a=shot.start,b=shot.last;
+        if(!second){a.x+=dx;a.y+=dy;}
+        if(!first){b.x+=dx;b.y+=dy;}
+        if(a.x<0||a.y<0||b.x>shot.ctl->width||b.y>shot.ctl->height||b.x-a.x<3||b.y-a.y<3)return TRUE;
+        shot.start=a;shot.last=b;
+    }
+    invalidateMark(w);return TRUE;
+}
+#include "LaunchBar.h"
+#include "FrameAssist.h"
+#include "MarkApi.h"
+#include "MarkBar.h"
+#include "MarkScene.h"
+#include "MarkActions.h"
+#include "BarOptions.h"
+#include "FrameScale.h"
+static int currentPercent(void){return ed.scale?ed.scale:cfg.v[EXPORT_SCALE];}
+static void studioPaint(HDC dc,RECT r){
+    paintEarly(dc,r);
+    if(inStudio())assistPaint(dc);
+    paintLaunchBar(dc,r);
+    if(inStudio()){markControls(dc,r);optionsPaint(dc,r);scalePaint(dc,r);}
+}
+#include "FrameCopy.h"
+static void presentStudio(HDC dst,RECT r){
+    if(!shot.haveFrame||!shot.bgra||!shot.ctl||IsRectEmpty(&r))return;
+    // A thin moving outline can have a desktop-sized bounding box. Never put
+    // the undimmed source on screen between the copy and the shading pass.
+    int width=min(1024,r.right-r.left),height=min(512,r.bottom-r.top);
+    PaintBuffer buf={0};
+    HDC dc=beginBuffer(&buf,dst,(RECT){0,0,width,height});
+    if(dc==dst){
+        freePaintBuffer(&buf);studioPaint(dst,r);copyGuide(dst);return;
+    }
+    for(int y=r.top;y<r.bottom;y+=height)for(int x=r.left;x<r.right;x+=width){
+        RECT tile={x,y,min(x+width,r.right),min(y+height,r.bottom)};
+        if(!RectVisible(dst,&tile))continue;
+        // Narrow a tile to the actual damage (often just a 2 px strip).
+        int saved=SaveDC(dst);
+        if(saved){
+            IntersectClipRect(dst,tile.left,tile.top,tile.right,tile.bottom);
+            RECT dirty;if(GetClipBox(dst,&dirty)>NULLREGION)tile=dirty;
+            RestoreDC(dst,saved);
+        }
+        int state=SaveDC(dc);
+        SetViewportOrgEx(dc,-tile.left,-tile.top,NULL);
+        IntersectClipRect(dc,tile.left,tile.top,tile.right,tile.bottom);
+        studioPaint(dc,tile);copyGuide(dc);
+        BitBlt(dst,tile.left,tile.top,tile.right-tile.left,tile.bottom-tile.top,dc,tile.left,tile.top,SRCCOPY);
+        RestoreDC(dc,state);
+    }
+    freePaintBuffer(&buf);
+}
+#ifdef GALLERY_CHECK
+// Compare a translated, multi-tile redraw with a single offscreen pass.
+static BOOL checkStudioPaint(HDC dc,DWORD *pixels,int stride,int rows){
+    int x=47,y=79,w=min(stride-100,2160),h=min(rows-120,1150);
+    if(w<200||h<200)return FALSE;
+    RECT r={x,y,x+w,y+h};
+    SelectionMark old=shot.mark;int kind=ed.kind,n=ed.shapeN;POINT *shape=ed.shape;
+    POINT triangle[]={{0,0},{w-51,h/2},{0,h-92}};
+    DWORD *ref=malloc(w*h*sizeof(DWORD));if(!ref)return FALSE;
+    int saved=SaveDC(dc);IntersectClipRect(dc,x,y,x+w,y+h);
+    BOOL ok=TRUE;
+    ed.shape=triangle;ed.shapeN=3;
+    for(int k=1;k<=4;k++){
+        ed.kind=k==4?1:k;shot.mark=(SelectionMark){.active=TRUE,.area={x+31,y+53,x+w-20,y+h-39},.review=k!=4};
+        studioPaint(dc,r);copyGuide(dc);GdiFlush();
+        for(int j=0;j<h;j++)memcpy(ref+j*w,pixels+(y+j)*stride+x,w*sizeof(DWORD));
+        if(k==4){
+            // An actual drag updates only a set of narrow strips.
+            SelectionMark next=shot.mark;
+            shot.mark.area.bottom-=17;shot.mark.area.right-=11;
+            studioPaint(dc,r);copyGuide(dc);
+            RECT bands[20];int count=changedRegions(&shot.mark,&next,bands);
+            shot.mark=next;
+            int state=SaveDC(dc);HRGN damage=CreateRectRgn(0,0,0,0);
+            for(int i=0;i<count;i++){
+                HRGN band=CreateRectRgnIndirect(bands+i);CombineRgn(damage,damage,band,RGN_OR);DeleteObject(band);
+            }
+            ExtSelectClipRgn(dc,damage,RGN_AND);DeleteObject(damage);
+            RECT bounds;GetClipBox(dc,&bounds);presentStudio(dc,bounds);RestoreDC(dc,state);
+        }else{
+            PatBlt(dc,x,y,w,h,WHITENESS);presentStudio(dc,r);
+        }
+        GdiFlush();
+        int errors=0;
+        for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+            DWORD a=ref[j*w+i],b=pixels[(y+j)*stride+x+i];
+            if(((a^b)&0xffffff)&&errors++<3){
+                FILE *f=fopen("dim-test.log","a");
+                if(f){fprintf(f,"%d: %d,%d expected %lx got %lx\n",k,x+i,y+j,a,b);fclose(f);}
+            }
+        }
+        FILE *log=fopen("dim-test.log","a");
+        if(log){fprintf(log,"pass %d: %dx%d, %d mismatched pixels\n",k,w,h,errors);fclose(log);}
+        if(errors)ok=FALSE;
+    }
+    RestoreDC(dc,saved);free(ref);
+    shot.mark=old;ed.kind=kind;ed.shapeN=n;ed.shape=shape;
+    return ok;
+}
+#endif
+static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
+    if(m==WM_ERASEBKGND)return 1;
+    if(m==WM_PAINT){
+        PAINTSTRUCT ps;HDC dst=BeginPaint(w,&ps);
+        presentStudio(dst,ps.rcPaint);
+        EndPaint(w,&ps);return 0;
+    }
+    if(w!=shot.early||!shot.ctl)return DefWindowProcW(w,m,a,b);
+    switch(m){
+    case WM_TIMER:if(a==6604){KillTimer(w,a);ed.message[0]=0;barRedraw(w,ed.notice);return 0;}if(a==BAR_TOOLTIP){barTip(w);return 0;}break;
+    case WM_CHAR:case WM_KEYDOWN:case WM_SYSKEYDOWN:case WM_KEYUP:case WM_SYSKEYUP:
+        if(lb.inspect||lb.escHeld){
+            if(a==VK_ESCAPE){
+                if(m==WM_KEYDOWN||m==WM_SYSKEYDOWN){lb.escHeld=TRUE;cancelInspect(w);}
+                else lb.escHeld=FALSE;
+            }
+            return 0;
+        }
+        if(inStudio()&&optionsKey(w,m,a))return 0;
+        if(scaleKey(w,m,a,b))return 0;
+        if(studioKey(w,m,a,b))return 0;
+        if(m==WM_CHAR)return 0;
+        if(a==VK_ESCAPE&&(m==WM_KEYDOWN||m==WM_SYSKEYDOWN))cancelEarly();
+        else if(m==WM_KEYDOWN&&!barKey(w,a))reviewFrame(w,a,b);
+        return 0;
+    case WM_DISPLAYCHANGE:case WM_CAPTURECHANGED:case WM_KILLFOCUS:
+        if(ed.modal&&m!=WM_DISPLAYCHANGE)return 0;
+        if(m==WM_CAPTURECHANGED&&GetCapture()==w)return 0;
+        if(shot.ctl->phase==DRAGGING||shot.ctl->phase==PRESENTED||
+           (shot.ctl->phase==STARTING&&m==WM_DISPLAYCHANGE))cancelEarly();
+        return 0;
+    case WM_CANCELMODE:if(ed.modal)return 0;
+        // Only cancel the selection while this surface owns the input.
+    case WM_RBUTTONDOWN:case WM_CLOSE:
+        if(m==WM_RBUTTONDOWN&&lb.inspect)cancelInspect(w);
+        else if(m==WM_RBUTTONDOWN&&scaleMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)}))return 0;
+        else if(m==WM_RBUTTONDOWN&&inStudio()&&optionsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
+        else if(m==WM_RBUTTONDOWN&&propsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
+        else cancelEarly();
+        return 0;
+    case WM_SETCURSOR:
+        if(lb.inspect){setFrameCursor(0);return TRUE;}
+        if(scaleVisible()){POINT v;BOOL hand=GetCursorPos(&v)&&scaleHit(framePoint(v));
+            SetCursor(LoadCursorW(NULL,hand?IDC_HAND:IDC_ARROW));return TRUE;}
+        if(optionsVisible()){SetCursor(LoadCursorW(NULL,IDC_ARROW));return TRUE;}
+        if(barCursor())return TRUE;
+        if(inStudio()){
+            POINT pt;
+            if(GetCursorPos(&pt)&&markBarHit(framePoint(pt))){
+                SetCursor(LoadCursorW(NULL,mbp.sampler?IDC_CROSS:IDC_HAND));return TRUE;
+            }
+        }
+        if(shot.review){
+            POINT p;if(GetCursorPos(&p)){setFrameCursor(shot.grip?shot.grip:gripAt(selectionRect(),framePoint(p)));return TRUE;}
+        }
+        setFrameCursor(0);return TRUE;
+    case WM_MOUSEWHEEL:{
+        POINT v=framePoint((POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)});
+        if(!lb.inspect&&!scaleWheel(w,v,GET_WHEEL_DELTA_WPARAM(a))&&!optionsMouse(w,m,v,GET_WHEEL_DELTA_WPARAM(a)))propsMouse(w,m,v,GET_WHEEL_DELTA_WPARAM(a));return 0;
+    }
+    case WM_LBUTTONDOWN:
+    case WM_MOUSEMOVE:
+    case WM_LBUTTONUP:{
+        if(!shot.quick)return 0;
+        // Use the coordinates from the queued event, including quick press/release
+        // pairs queued during the first paint, rather than a later cursor sample.
+        DWORD xy=GetMessagePos();
+        POINT p={GET_X_LPARAM(xy),GET_Y_LPARAM(xy)};
+        Session *s=shot.ctl;
+        if(s->left<SHRT_MIN||s->top<SHRT_MIN||s->left+s->width-1>SHRT_MAX||
+           s->top+s->height-1>SHRT_MAX)GetCursorPos(&p);
+        if(lb.inspect){copyInput(w,m,framePoint(p));return 0;}
+        POINT local=framePoint(p);
+        if(inStudio()){
+            if(scaleMouse(w,m,local))return 0;
+            if(optionsVisible()&&optionsMouse(w,m,local,0))return 0;
+            BOOL over=barHit(local)||markBarHit(local)||lb.press;
+            assistMove(w,local,!over&&!ed.action&&!ed.text&&studioTool()<=3,
+                !over&&!ed.n&&!ed.action&&studioTool()==1&&!shot.down&&m==WM_MOUSEMOVE);
+            if(ed.action){studioMouse(w,m,local);return 0;}
+            if(propsMouse(w,m,local,0))return 0;
+        }else setPointerPlate(w,local,!barHit(local)&&!lb.press);
+        BOOL moving=lb.drag;
+        if(launchInput(w,m,local)){
+            if(moving&&inStudio())markBarLayout(w,focusedMark()?focusedMark()->tool:studioTool());
+            return 0;
+        }
+        if(studioMouse(w,m,local))return 0;
+        if(shot.review&&reviewMouse(w,m,p))return 0;
+        if(m==WM_LBUTTONDOWN){
+            shot.review=shot.down=FALSE;setFrameCursor(0);
+            earlyPoint(p);shot.start=shot.last;shot.down=TRUE;
+            InterlockedExchange(&shot.ctl->phase,DRAGGING);SetCapture(w);invalidateMark(w);
+        }else if(shot.down&&!shot.review){
+            POINT old=shot.last;earlyPoint(p);
+            if(m==WM_LBUTTONUP){
+                if(inStudio()&&studioTool()==1&&abs(shot.start.x-shot.last.x)<=2&&abs(shot.start.y-shot.last.y)<=2)
+                    assistClick(shot.start);
+                if(nativeFrame()&&(!cfg.v[QUICK]||GetKeyState(VK_SPACE)<0)){
+                    RECT r=selectionRect();
+                    if(r.right-r.left>=3&&r.bottom-r.top>=3){
+                        if(cfg.v[QUICK]&&shot.decision&&!renderSource)guideUses=2;
+                        shot.review=TRUE;shot.start=(POINT){r.left,r.top};shot.last=(POINT){r.right,r.bottom};
+                        invalidateMark(w);return 0;
+                    }
+                }
+                dragDone();return 0;
+            }
+            if(shot.last.x!=old.x||shot.last.y!=old.y)invalidateMark(w);
+        }
+        return 0;
+    }}
+    return DefWindowProcW(w,m,a,b);
+}
+static void beginEarly(void){
+    if(testing)return;
+    WNDCLASSW wc={0};wc.hInstance=inst;wc.lpfnWndProc=earlyProc;wc.hCursor=LoadCursorW(NULL,IDC_CROSS);
+    wc.lpszClassName=L"SXL_CaptureInput4";
+    if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return;
+    // This tiny input-only window stays outside the desktop while the camera reads it.
+    shot.early=CreateWindowExW(WS_EX_TOPMOST|WS_EX_TOOLWINDOW,wc.lpszClassName,L"",WS_POPUP,
+        -32000,-32000,1,1,NULL,NULL,inst,NULL);
+    if(!shot.early)return;
+    shot.accent=tone(2);shot.paper=tone(0);shot.ink=tone(1);
+    ShowWindow(shot.early,SW_SHOW);SetForegroundWindow(shot.early);SetFocus(shot.early);
+    SetCapture(shot.early);
+    if(worker)AllowSetForegroundWindow(GetProcessId(worker));
+}
+static void frameFailed(void){
+    // The worker can report the failure after the input surface has released focus.
+    InterlockedExchange(&shot.ctl->phase,FRAME_FAILED);
+    selectionFinished();
+}
+static void displayFrame(void){
+    Session *s=shot.ctl;
+    if(!s||s->phase==CANCELLED||s->phase==CROPPED)return;
+    if((!shot.early&&!testing)||!shot.bgra){frameFailed();return;}
+    if(!shot.down)InterlockedExchange(&s->phase,PRESENTED);
+    shot.haveFrame=TRUE;shot.drawn=FALSE;
+    if(shot.source)SelectObject(shot.source,GetStockObject(DEFAULT_GUI_FONT));
+    shot.mark=selectionMark();
+    if(nativeFrame())beginLaunchBar();
+    if(testing){
+        HDC dc=CreateCompatibleDC(NULL);void *pixels=NULL;
+        HBITMAP bmp=CreateDIBSection(dc,&shot.header,DIB_RGB_COLORS,&pixels,NULL,0);
+        if(!bmp||!pixels)errors++;
+        else{
+            HGDIOBJ old=SelectObject(dc,bmp);RECT clip={0,0,s->width,s->height};
+            studioPaint(dc,clip);GdiFlush();
+            if(testFramePass>=6&&testFramePass<=9){
+                if(lb.raised!=(cfg.raised&&!highContrast()))errors++;
+                previewPixels(720+testFramePass,pixels,s->width,lb.box);
+            }
+#ifdef GALLERY_CHECK
+            if(testFramePass==9&&!checkStudioPaint(dc,pixels,s->width,s->height))errors++;
+            if(testFramePass>=6&&testFramePass<=10){
+                for(int i=0;i<lb.count;i++){
+                    int id=lb.order[i];RECT r=lb.key[id];
+                    if(IsRectEmpty(&r))continue;
+                    int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+                    COLORREF original=GetPixel(dc,x,y);
+                    hoverBar(NULL,id);presentStudio(dc,r);
+                    hoverBar(NULL,0);presentStudio(dc,r);
+                    if(GetPixel(dc,x,y)!=original)errors++;
+                }
+            }
+#endif
+            COLORREF outside=GetPixel(dc,s->width-20,s->height-25);
+            if(abs(GetRValue(outside)-10)>1||abs(GetGValue(outside)-104)>1||abs(GetBValue(outside)-160)>1)errors++;
+            SelectObject(dc,old);
+        }
+        if(bmp)DeleteObject(bmp);DeleteDC(dc);return;
+    }
+    HWND early=shot.early;
+    POINT cursor;
+    if(GetCursorPos(&cursor)){POINT p=framePoint(cursor);
+        if(inStudio())assistMove(early,p,!barHit(p),!barHit(p)&&!shot.down);
+        else setPointerPlate(early,p,!barHit(p));
+    }
+    BOOL placed=SetWindowPos(early,HWND_TOPMOST,s->left,s->top,s->width,s->height,SWP_SHOWWINDOW|SWP_NOACTIVATE);
+    if(shot.early!=early)return;
+    SetCursor(LoadCursorW(NULL,IDC_CROSS));InvalidateRect(early,NULL,FALSE);UpdateWindow(early);
+    if(shot.decision&&shot.early==early){
+        RECT client;
+        if(!placed||!shot.drawn||!IsWindowVisible(early)||GetCapture()!=early||GetForegroundWindow()!=early||
+            GetFocus()!=early||!GetClientRect(early,&client)||client.right!=s->width||client.bottom!=s->height)
+            frameFailed();
+    }
+}
+static void endCapture(void){
+    stopEarly();shot.busy=FALSE;
+    // Leave the foreground, activation, z-order and settings tab untouched.
+    if(mainWnd&&!ui.tab&&IsWindowVisible(mainWnd)&&(!shot.ctl||shot.ctl->phase!=CANCELLED))
+        PostMessageW(mainWnd,REFRESH_HISTORY,0,0);
+}
+static void freeSession(void){
+    if(shot.ctl)UnmapViewOfFile(shot.ctl);
+    if(shot.section)CloseHandle(shot.section);
+    if(shot.wake)CloseHandle(shot.wake);
+    if(shot.decision){CloseHandle(shot.decision);shot.decision=NULL;}
+    if(worker)CloseHandle(worker);
+    shot.ctl=NULL;shot.section=NULL;shot.wake=NULL;shot.pid=0;worker=NULL;
+}
+static void quitIdle(void){
+    if(shot.ctl&&InterlockedCompareExchange(&shot.ctl->state,2,1)==1){
+        SetEvent(shot.wake);freeSession();
+    }
+}
+static BOOL makeSession(void){
+    SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
+    shot.section=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,4096,NULL);
+    shot.wake=CreateEventW(&sa,FALSE,FALSE,NULL);
+    shot.ctl=shot.section?MapViewOfFile(shot.section,FILE_MAP_WRITE,0,0,4096):NULL;
+    return shot.ctl&&shot.wake;
+}
+static BOOL beginSession(HWND owner,Entry* entry,HWND target){
+    if(shot.busy)return FALSE;
+    shot.quick=entry->id==109;
+    if(shot.quick!=(shot.decision!=NULL))quitIdle();
+    BOOL reuse=worker&&WaitForSingleObject(worker,0)==WAIT_TIMEOUT&&shot.ctl&&
+        InterlockedCompareExchange(&shot.ctl->state,0,1)==1;
+    if(!reuse){
+        freeSession();
+        if(!makeSession()){freeSession();return FALSE;}
+        if(shot.quick){
+            SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
+            shot.decision=CreateEventW(&sa,FALSE,FALSE,NULL);
+            if(!shot.decision){freeSession();return FALSE;}
+        }
+    }
+    if(shot.decision)ResetEvent(shot.decision);
+    Session *s=shot.ctl;
+    *s=(Session){.cmd=(LONG)entry->id,.target=(INT64)(INT_PTR)target,
+        .decision=(INT64)(INT_PTR)shot.decision,
+        .left=GetSystemMetrics(SM_XVIRTUALSCREEN),.top=GetSystemMetrics(SM_YVIRTUALSCREEN),
+        .width=GetSystemMetrics(SM_CXVIRTUALSCREEN),.height=GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+    if(shot.quick){
+        DWORD64 size=(DWORD64)s->width*s->height*4;
+        if(size>0&&size<=256ull*1024*1024){
+            SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
+            shot.pixels=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,(DWORD)size,NULL);
+            if(mapFrame(shot.pixels)){
+                HANDLE dest=shot.pixels;
+                if(!reuse||DuplicateHandle(GetCurrentProcess(),shot.pixels,worker,&dest,0,FALSE,DUPLICATE_SAME_ACCESS))
+                    s->frame=(INT64)(INT_PTR)dest;
+            }
+        }
+        if(!s->frame){
+            dropPixels();
+            if(reuse){InterlockedExchange(&s->state,2);SetEvent(shot.wake);}
+            freeSession();report(owner,P(38));return TRUE;
+        }
+    }
+    shot.busy=TRUE;
+    if(!reuse){
+        WCHAR args[MAX_PATH+180];STARTUPINFOW si={0};si.cb=sizeof(si);PROCESS_INFORMATION pi={0};
+        StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" %s %llu %llu %llu",engine,testing?L"--session-test":L"session",(UINT64)(UINT_PTR)owner,
+            (UINT64)(UINT_PTR)shot.section,(UINT64)(UINT_PTR)shot.wake);
+        if(!CreateProcessW(engine,args,NULL,NULL,TRUE,0,NULL,NULL,&si,&pi)){
+            endCapture();freeSession();return FALSE;
+        }
+        worker=pi.hProcess;shot.pid=pi.dwProcessId;CloseHandle(pi.hThread);
+        SetHandleInformation(shot.section,HANDLE_FLAG_INHERIT,0);
+        SetHandleInformation(shot.wake,HANDLE_FLAG_INHERIT,0);
+        if(shot.decision)SetHandleInformation(shot.decision,HANDLE_FLAG_INHERIT,0);
+    }
+    if(shot.pixels)SetHandleInformation(shot.pixels,HANDLE_FLAG_INHERIT,0);
+    if(entry->id==109)beginEarly();
+    AllowSetForegroundWindow(shot.pid);
+    if(reuse)SetEvent(shot.wake);
+    return TRUE;
+}
+// The second command captures the current toolbar without changing the original selection.
+static BOOL captureOverlay(UINT cmd){
+    Session *s=shot.ctl;
+    if(s&&shot.busy&&shot.decision&&shot.haveFrame&&!ed.action&&!ed.modal&&
+        (s->phase==PRESENTED||s->phase==DRAGGING)&&(cmd==109||cmd==110))
+        return inspectFrame(cmd);
+    return FALSE;
+}
+static LRESULT sessionEvent(UINT m,WPARAM pid){
+    if(!shot.ctl||shot.pid!=(DWORD)pid||!shot.busy)return CANCELLED;
+    Session *s=shot.ctl;
+    if(m==FRAME_READY){
+        if(testing){
+            testReady=testMicros()-testStart;
+            if(!shot.bgra||((DWORD*)shot.bgra)[40]!=0xff0c82c8u)errors++;
+            if(testStep!=3&&testStep!=4){
+                shot.accent=tone(2);shot.paper=tone(0);shot.ink=tone(1);
+                displayFrame();
+                if(shot.decision){
+                    // Trigger the same native interaction paths used by the live editor.
+                    if(currentPercent()!=100||scaleVisible()){errors++;cancelEarly();return CANCELLED;}
+                    shot.start=(POINT){32,60};shot.last=testFramePass>=9?(POINT){213,185}:(POINT){212,186};
+                    shot.down=shot.review=TRUE;shot.mark=selectionMark();
+                    InterlockedExchange(&s->phase,DRAGGING);
+                    if(!inspectFrame(109)){errors++;cancelEarly();return CANCELLED;}
+                    cancelInspect(NULL);
+                    if(!shot.review||lb.inspect||s->phase!=DRAGGING||!renderCopy(lb.box,109)){
+                        errors++;cancelEarly();return CANCELLED;
+                    }
+                    RECT key=lb.key[8];POINT center={(key.left+key.right)/2,(key.top+key.bottom)/2};
+                    if(barHit(center)!=8){errors++;cancelEarly();return CANCELLED;}
+                    launchInput(NULL,WM_LBUTTONDOWN,center);launchInput(NULL,WM_LBUTTONUP,center);
+                    studioMouse(NULL,WM_LBUTTONDOWN,(POINT){54,93});
+                    studioMouse(NULL,WM_MOUSEMOVE,(POINT){89,125});
+                    studioMouse(NULL,WM_LBUTTONUP,(POINT){154,144});
+                    if(ed.n!=1||ed.list[0].tool!=8||s->phase!=DRAGGING){errors++;cancelEarly();return CANCELLED;}
+                    undoMark(NULL,FALSE);if(ed.n)errors++;undoMark(NULL,TRUE);if(ed.n!=1)errors++;
+                    if(testFramePass>=9){
+                        int idx=testFramePass-9;
+                        RECT k=lb.key[LB_SCALE];POINT at={(k.left+k.right)/2,(k.top+k.bottom)/2};
+                        if(barHit(at)!=LB_SCALE){errors++;cancelEarly();return CANCELLED;}
+                        launchInput(NULL,WM_LBUTTONDOWN,at);launchInput(NULL,WM_LBUTTONUP,at);
+                        if(!scaleVisible()){errors++;cancelEarly();return CANCELLED;}
+                        k=zoomPick.key[idx];at=(POINT){(k.left+k.right)/2,(k.top+k.bottom)/2};
+                        scaleMouse(NULL,WM_MOUSEMOVE,at);scaleMouse(NULL,WM_LBUTTONDOWN,at);scaleMouse(NULL,WM_LBUTTONUP,at);
+                        if(scaleVisible()||currentPercent()!=scaleSteps[idx]||!shot.review||studioTool()!=8||
+                           ed.n!=1||s->phase!=DRAGGING||ed.selected!=1){errors++;cancelEarly();return CANCELLED;}
+                    }
+                    if(testFramePass==7)ed.kind=2;
+                    if(testFramePass==8){
+                        ed.kind=3;ed.shapeBase=selectionRect();
+                        POINT diamond[]={{122,60},{212,123},{122,186},{32,123}};
+                        for(int i=0;i<4;i++)pushPoint(&ed.path,&ed.pathN,&ed.pathCap,diamond[i]);
+                    }
+                    ULONGLONG before=testMicros();
+                    Scratch z={0};
+                    if(!makeScratch(&z,selectionRect(),NULL))errors++;
+                    else{
+                        SetViewportOrgEx(z.c.dc,-32,-60,NULL);
+                        studioPaint(z.c.dc,selectionRect());GdiFlush();
+                        DWORD pixel=z.c.pixels[58*z.c.w+73];
+                        if((pixel&0xffffff)==0x0c82c8)errors++;
+                    }
+                    testRender=testMicros()-before;
+                    Stats mem={0};K32GetProcessMemoryInfo(GetCurrentProcess(),&mem,sizeof(mem));
+                    testActiveWS=mem.privatews/1048576.;
+                    dropScratch(&z);
+                    barKey(NULL,VK_RETURN);
+                }else cancelEarly();
+            }
+            if(testStep==3){
+                    shot.start=(POINT){23,18};shot.last=(POINT){113,63};
+                    shot.review=shot.down=TRUE;InterlockedExchange(&s->phase,DRAGGING);
+                    // Main and extended Enter share VK_RETURN. Neither depends
+                    // on toolbar visibility or the automatic mouse-up setting.
+                    if(shot.decision&&testFramePass>=3){
+                        shot.haveFrame=TRUE;reviewFrame(NULL,VK_RETURN,testFramePass==5?1L<<24:0);
+                    }else dragDone();
+            }else if(testStep==4)cancelEarly();
+        }else displayFrame();
+        return s->phase;
+    }
+    if(m==FINISHED){endCapture();return 1;}
+    return 0;
+}
+

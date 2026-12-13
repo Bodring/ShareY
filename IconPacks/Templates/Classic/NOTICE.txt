@@ -1,0 +1,41 @@
+Classic • ShareY
+
+Как поменять один значок
+
+1. Скопируйте папку Classic из Templates в папку IconPacks и дайте копии
+   своё имя, например «Мой набор».
+2. В «Карта значков - Icon map.png» найдите папку и имя нужного файла.
+   Для стрелки это sharey\tool-arrow.svg.
+3. В копии замените только этот файл. Если используете PNG вместо SVG,
+   оставьте tool-arrow.png и уберите одноимённый SVG из своей копии.
+4. Выберите «Мой набор» в настройках внешнего вида. После изменений
+   повторно выберите набор для обновления значков.
+
+How to change a single icon
+
+Copy the Classic folder from Templates into IconPacks. Give the copy
+a unique name. Open “Карта значков - Icon map.png” and locate the file.
+Replace that file in the copy, keeping its base name and folder.
+Use either PNG or SVG for each icon. SVG takes priority if both exist.
+Choose your copy in Appearance and reselect it after edits.
+
+Credits
+
+The 23 original Classic SVGs are from the bundled ShareY Classic
+sources. The 18 legacy colour icons were converted from the bundled
+ShareX artwork stored in glyphs.bin to 32 × 32 RGBA PNG.
+ShareX • https://github.com/ShareX/ShareX
+ShareX contributors and respective icon authors, including Fugue
+Icons by Yusuke Kamiyamane • https://p.yusukekamiyamane.com/
+See Fugue_Icons_license.txt, Icons_license.txt, BlobEmoji_license.txt
+and ShareX_license.txt for the bundled notices.
+
+The 14 line icons use the built-in Mono artwork for fallback controls.
+Lucide 1.8.0 • https://github.com/lucide-icons/lucide
+Copyright (c) 2026 Lucide Icons and Contributors (ISC).
+Feather-derived icons, Copyright (c) 2013-present Cole Bemis (MIT).
+The full license and notices are in LICENSE.txt.
+
+The logo and tray mark are from ShareY. The 48 × 48 colour wheel
+is rendered from the ShareY appearance palette function in wheel.h.
+The map displays these files as compiled by the ShareY icon importer.
