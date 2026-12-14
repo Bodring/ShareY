@@ -5,10 +5,10 @@ enum LayerOrder: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .front: "На передний план"
-        case .forward: "На один слой вперёд"
-        case .backward: "На один слой назад"
-        case .back: "На задний план"
+        case .front: uiString("На передний план")
+        case .forward: uiString("На один слой вперёд")
+        case .backward: uiString("На один слой назад")
+        case .back: uiString("На задний план")
         }
     }
 

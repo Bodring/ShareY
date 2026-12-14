@@ -13,18 +13,6 @@ extension Preferences {
         return self[key]
     }
 
-    mutating func activatePalette(light:Bool) {
-        let next = light ? 1 : 2
-        if paletteSide == next { return }
-        let prior = Self.paletteKeys.map { self[$0] }
-        if paletteSide != 0 {
-            let other = otherPalette
-            for (key,value) in zip(Self.paletteKeys,other) { self[key] = value }
-        }
-        otherPalette = prior
-        paletteSide = next
-    }
-
     mutating func chooseTheme(_ id:Int,light:Bool) {
         activatePalette(light:light)
         self[THEME] = id

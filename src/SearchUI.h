@@ -97,6 +97,8 @@ static void searchCollect(LPCWSTR phrase){
     searchOffer(&query,0,AL_OCR,gw(GW_OCR),gw(GW_OCR_HINT),L"распознавание скопировать текст из картинки снимка фото локально extract text screenshot");
     FIND(3,STORAGE_OPEN,storageWord(0),L"облачное хранилище облако автоматическая загрузка загрузить отправить отправка сервер синхронизация яндекс диск webdav nas smb cloud upload OneDrive Dropbox Nextcloud ownCloud HTTPS Google Гугл Диск Mail.ru Майл Mega Мега rclone");
     searchOffer(&query,0,AL_CLOUD,gw(GW_CLOUD),gw(GW_CLOUD_HINT),L"копировать в папку copy folder");
+    FIND(12,GENERAL_IMPORT,iniWord(INI_IMPORT),L"ini macos windows настройки перенос import importar importer 导入");
+    FIND(12,GENERAL_EXPORT,iniWord(INI_EXPORT),L"ini macos windows настройки перенос export exportar exporter 导出");
     FIND(12,GENERAL_TIPS,discovery(GUIDE_LABEL),L"подсказки обучение примеры помощь подсказка отключить tips hints examples help");
     FIND(12,GENERAL_ENABLED,ST(27),L"автозагрузка автозапуск при входе запуск трей startup tray autostart démarrage inicio automático 自动启动");
     FIND(1,BAR_OPEN,P(36),L"sharey editor разметка выделение скриншот toolbar");

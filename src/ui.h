@@ -999,7 +999,7 @@ static void drawButton(DRAWITEMSTRUCT *d){
     else if((id==OPT+HDR||(id>=600&&id<650))&&hdrDraw(dc,id,w,h,hover)){}
     else if(id>=650&&id<700&&videoDraw(dc,id,w,h,hover)){}
     else if(id>=831&&id<=840&&defaultsDraw(dc,id,w,h,hover)){}
-    else if(id>=860&&id<=864&&generalDraw(dc,id,w,h,hover)){}
+    else if(id>=860&&id<=866&&generalDraw(dc,id,w,h,hover)){}
     else if(id>=ABOUT_AUTHOR&&id<=ABOUT_LICENSES&&aboutDraw(dc,id,w,h,hover)){}
     else if(id>=800&&id<820&&searchDraw(dc,id,w,h,hover)){}
     else if(id>=700&&id<750&&fileDraw(dc,id,w,h,hover)){}
@@ -1284,6 +1284,7 @@ static void action(HWND w,int id);
 #include "AboutUI.h"
 #include "SearchUI.h"
 #include "DefaultsUI.h"
+static BOOL commitSettings(HWND w,Settings next);
 static BOOL applyPrefs(HWND w){
     Settings next=ui.edit;
     if(displayOnly(next.v[FACE_OPT])||!offeredFace(next.v[FACE_OPT],next.v[LANG_OPT]))next.v[FACE_OPT]=0;
@@ -1311,6 +1312,9 @@ static BOOL applyPrefs(HWND w){
     if(!next.v[SAVE]&&!next.v[COPY]){
         changePage(3);report(w,T(205));return FALSE;
     }
+    return commitSettings(w,next);
+}
+static BOOL commitSettings(HWND w,Settings next){
     BOOL resized=cfg.v[SCALE]!=next.v[SCALE];
     if(!storePrefs(&next)){
         report(w,T(206));return FALSE;
@@ -1326,7 +1330,7 @@ static BOOL applyPrefs(HWND w){
     syncAfterActions();
     if(!cfg.v[KEEP_WARM]||newTimeout||languageChanged||fontChanged)quitIdle();
     if(languageChanged){
-        currentLanguage=cfg.v[LANG_OPT];afterLabels();
+        currentLanguage=cfg.v[LANG_OPT];afterLabels();generalEnter();
         for(int id=BAR_OPEN;id<BAR_END;id++)SetDlgItemTextW(w,id,barCaption(id));
         SetDlgItemTextW(w,LOOK_BEFORE,appearanceWord(LOOK_HOLD));
         SetDlgItemTextW(w,OPEN_THEMES,appearanceWord(LOOK_GALLERY));
@@ -1386,12 +1390,14 @@ static void useProfile(HWND w,int index,BOOL store){
 static void action(HWND w,int id);
 #include "packCommands.h"
 #include "RailMenu.h"
+#include "SettingsTransfer.h"
 static void action(HWND w,int id){
     if(id==BAR_OPEN){changePage(BAR_PAGE);return;}
     if(id>=BAR_GROUP&&id<BAR_END){barChange(id,0);return;}
     if((id==OPT+HDR||(id>=600&&id<650))&&hdrAction(w,id))return;
     if(id>=650&&id<700&&videoAction(w,id))return;
     if(id>=831&&id<=840){defaultsAction(w,id);return;}
+    if(id==GENERAL_IMPORT||id==GENERAL_EXPORT){transferSettings(w,id==GENERAL_EXPORT);return;}
     if(id==GENERAL_TIPS){ui.edit.hideTips=!ui.edit.hideTips;repaint();requestSave();return;}
     if(id>=860&&id<=863){generalAction(w,id);return;}
     if(id>=ABOUT_AUTHOR&&id<=ABOUT_LICENSES){aboutAction(w,id);return;}

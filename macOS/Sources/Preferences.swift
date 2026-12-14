@@ -28,7 +28,18 @@ struct Preferences: Sendable {
     static let paletteKeys = [THEME,PAPER,INK,ACCENT]
     static let captureKeys = [CURSOR, SHADOW, QUICK, DETECT, MAGNIFIER, FRAME_RATIO, SAVE, COPY, FMT, QUALITY, THRESHOLD,
                               CAPTURE_SOUND, EXPORT_SCALE, EXPORT_FILTER, SCALE_ALL]
-    static let keys = captureKeys + [ACTION_SOUND, THEME, MODE, HISTORY_ON, KEYS, RADIUS]
+    mutating func activatePalette(light:Bool) {
+        let next = light ? 1 : 2
+        if paletteSide == next { return }
+        let prior = Self.paletteKeys.map { self[$0] }
+        if paletteSide != 0 {
+            let other = otherPalette
+            for (key,value) in zip(Self.paletteKeys,other) { self[key] = value }
+        }
+        otherPalette = prior
+        paletteSide = next
+    }
+
     private var values = UserDefaults.standard.dictionary(forKey: "Lite") as? [String: Int] ?? [:]
     static let fileKeys = (0..<FP_COUNT).map { sharedName(syFileKey(UInt32($0))) }
 
@@ -119,57 +130,72 @@ struct Preferences: Sendable {
         UserDefaults.standard.set(values, forKey: "Lite")
     }
 
-    mutating func readINI(_ text: String) throws {
-        var inSection = false
-        var next = self
-        var found = false
-        for line in text.split(whereSeparator: \.isNewline) {
-            let field = line.trimmingCharacters(in: .whitespaces)
-            if field.hasPrefix("[") { inSection = field.lowercased() == "[lite]"; continue }
-            guard inSection, let separator = field.firstIndex(of: "=") else { continue }
-            let name = field[..<separator].trimmingCharacters(in: .whitespaces)
-            let fieldName = name.lowercased()
-            if ["toolbarradius", "toolbariconscontrast", "clearclipboard", "clipboardseconds"].contains(fieldName) {
-                guard let value = Int(field[field.index(after: separator)...].trimmingCharacters(in:.whitespaces)) else {
-                    throw CocoaError(.fileReadCorruptFile)
-                }
-                switch fieldName {
-                case "toolbarradius" where (-1...20).contains(value): next.toolbarRadius = value
-                case "toolbariconscontrast" where (0...1).contains(value): next.toolbarContrast = value == 1
-                case "clearclipboard" where (0...1).contains(value): next.clearClipboard = value == 1
-                case "clipboardseconds" where Self.clipboardIntervals.contains(value): next.clipboardSeconds = value
-                default: throw CocoaError(.fileReadCorruptFile)
-                }
-                found = true
-                continue
-            }
-            if let index = Self.fileKeys.firstIndex(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
-                guard let value = Int(field[field.index(after: separator)...].trimmingCharacters(in: .whitespaces)),
-                      (0..<Int(syFileLimit(UInt32(index)))).contains(value) else { throw CocoaError(.fileReadCorruptFile) }
-                next[file: index] = value
-                found = true
-                continue
-            }
-            guard let key = Self.keys.first(where: {
-                sharedName(sySettingName(Int32($0))).caseInsensitiveCompare(name) == .orderedSame
-            }) else { continue }
-            guard let value = Int(field[field.index(after: separator)...].trimmingCharacters(in: .whitespaces)),
-                  Int(syPreference(Int32(key), Int32(clamping: value))) == value else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            next[key] = value
-            found = true
+    // Preview controls and the delay live in @AppStorage outside the Lite
+    // dictionary. Keep imports in the draft until the user accepts them.
+    private var pendingControls: [String:Int] = [:]
+
+    mutating func readINI(_ text: String, light: Bool? = nil) throws {
+        guard text.utf8.count <= SY_INI_MAX else { throw CocoaError(.fileReadTooLarge) }
+        var fields = [Int32](repeating: 0, count: SY_INI_COUNT)
+        let count = text.utf8.count
+        let found = text.withCString {
+            syIniParse($0, count, Int32(self[SAVE]), Int32(self[COPY]), &fields)
         }
-        guard found, next[SAVE] != 0 || next[COPY] != 0 else { throw CocoaError(.fileReadCorruptFile) }
+        guard found > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        var next = self
+        if Int(fields[MODE]) != SY_INI_MISSING { next[MODE] = Int(fields[MODE]) }
+        if let light, Int(fields[MODE]) != SY_INI_MISSING || Int(fields[THEME]) != SY_INI_MISSING {
+            next.activatePalette(light: next[MODE] == 0 ? light : next[MODE] == 1)
+        }
+        for (key, raw) in fields.enumerated() where Int(raw) != SY_INI_MISSING {
+            let value = Int(raw)
+            switch key {
+            case 0..<NSET: next[key] = value
+            case SY_INI_BAR_RADIUS: next.toolbarRadius = value
+            case SY_INI_CONTRAST: next.toolbarContrast = value == 1
+            case SY_INI_CLEAR: next.clearClipboard = value == 1
+            case SY_INI_SECONDS: next.clipboardSeconds = value
+            case SY_INI_DELAY...SY_INI_DISMISS:
+                next.pendingControls[sharedName(syIniName(Int32(key)))] = value
+            default: next[file: key - SY_INI_FILE] = value
+            }
+        }
         self = next
     }
 
-    var ini: String {
-        "[Lite]\r\n" + Self.keys.map { "\(sharedName(sySettingName(Int32($0))))=\(self[$0])\r\n" }.joined()
-            + "ToolbarRadius=\(toolbarRadius)\r\nToolbarIconsContrast=\(toolbarContrast ? 1 : 0)\r\n"
-            + "ClearClipboard=\(clearClipboard ? 1 : 0)\r\nClipboardSeconds=\(clipboardSeconds)\r\n"
-            + Self.fileKeys.indices.map { "\(Self.fileKeys[$0])=\(self[file: $0])\r\n" }.joined()
+    mutating func applyControls(to defaults: UserDefaults) {
+        for (key,value) in pendingControls {
+            if key == "ShowPreview" { defaults.set(value == 1,forKey:key) }
+            else { defaults.set(value,forKey:key) }
+        }
+        pendingControls.removeAll()
     }
+
+    func settingsINI(defaults: UserDefaults) -> String {
+        var fields = [Int32](repeating: 0, count: SY_INI_COUNT)
+        for key in fields.indices where syIniName(Int32(key)) != nil {
+            let value: Int
+            switch key {
+            case 0..<NSET: value = self[key]
+            case SY_INI_BAR_RADIUS: value = toolbarRadius
+            case SY_INI_CONTRAST: value = toolbarContrast ? 1 : 0
+            case SY_INI_CLEAR: value = clearClipboard ? 1 : 0
+            case SY_INI_SECONDS: value = clipboardSeconds
+            case SY_INI_DELAY...SY_INI_DISMISS:
+                let name = sharedName(syIniName(Int32(key)))
+                let fallback = key == SY_INI_WIDTH ? 300 : key == SY_INI_DISMISS ? 5 : 0
+                let raw = pendingControls[name] ?? (defaults.object(forKey:name) as? Int) ?? fallback
+                value = syIniValid(Int32(key), Int32(clamping:raw)) != 0 ? raw : fallback
+            default: value = self[file: key - SY_INI_FILE]
+            }
+            fields[key] = Int32(value)
+        }
+        var encoded = [CChar](repeating:0, count:SY_INI_BUFFER)
+        let length = syIniEncode(fields, &encoded, SY_INI_BUFFER)
+        return String(decoding:encoded.prefix(Int(length)).map { UInt8(bitPattern:$0) }, as:UTF8.self)
+    }
+
+    var ini: String { settingsINI(defaults:.standard) }
 }
 
 struct RecordingOptions: Sendable {

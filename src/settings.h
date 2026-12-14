@@ -261,7 +261,9 @@ static BOOL storePrefs(const Settings* s){
    if(f==INVALID_HANDLE_VALUE)return FALSE;
    DWORD len=(DWORD)(wcslen(line)*sizeof(WCHAR));
    BOOL ok=WriteFile(f,line,len,&n,NULL)&&n==len;CloseHandle(f);
-   if(!ok||!MoveFileExW(tmp,ini,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return FALSE;
+   if(!ok||!MoveFileExW(tmp,ini,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+       DeleteFileW(tmp);return FALSE;
+   }
    WritePrivateProfileStringW(NULL,NULL,NULL,ini);return TRUE;
 }
 static COLORREF mix(COLORREF a,COLORREF b,int q){

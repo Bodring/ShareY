@@ -2,6 +2,7 @@
 #include "Commands.h"
 #include "Recording.h"
 #include "Tools.h"
+#include "ToolNames.h"
 #include "IconContrast.h"
 #include "WorkspaceLayout.h"
 
@@ -56,6 +57,7 @@ static inline int syRandomLength(unsigned index) {
 }
 #include "Geometry.h"
 #include "Adjustments.h"
+#include "SettingsINI.h"
 #include "CaptureSeries.h"
 
 #include "MarkPalette.h"

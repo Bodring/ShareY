@@ -402,19 +402,34 @@ struct SettingsView: View {
             if importing {
                 let panel = NSOpenPanel()
                 guard panel.runModal() == .OK, let url = panel.url else { return }
-                guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 <= 1_048_576 else {
+                guard try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 <= SY_INI_MAX else {
                     throw CocoaError(.fileReadTooLarge)
                 }
-                let data = try Data(contentsOf: url)
+                let input = try FileHandle(forReadingFrom:url)
+                defer { try? input.close() }
+                guard let data = try input.read(upToCount:SY_INI_MAX + 1), data.count <= SY_INI_MAX else {
+                    throw CocoaError(.fileReadTooLarge)
+                }
                 let encoding: String.Encoding = data.starts(with: [255, 254]) || data.starts(with: [254, 255]) ? .utf16 : .utf8
                 guard let text = String(data: data, encoding: encoding) else { throw CocoaError(.fileReadCorruptFile) }
-                try preferences.readINI(text.trimmingCharacters(in: CharacterSet(charactersIn: "\u{feff}")))
+                var draft = preferences
+                try draft.readINI(text, light:scheme == .light)
+                let prompt = NSAlert()
+                prompt.messageText = uiString("Импорт INI…")
+                prompt.informativeText = uiString("Применить общие настройки из файла? Папки, сочетания клавиш и учётные данные останутся прежними.")
+                prompt.addButton(withTitle:uiString("Применить"))
+                prompt.addButton(withTitle:uiString("Отмена"))
+                guard prompt.runModal() == .alertFirstButtonReturn else { return }
+                draft.applyControls(to:.standard)
+                preferences = draft
                 save()
             } else {
                 let panel = NSSavePanel()
-                panel.nameFieldStringValue = "ShareY.ini"
+                panel.nameFieldStringValue = "ShareY-Settings.ini"
                 guard panel.runModal() == .OK, let url = panel.url else { return }
-                try preferences.ini.write(to: url, atomically: true, encoding: .utf16)
+                let text = preferences.ini
+                guard !text.isEmpty else { throw CocoaError(.fileWriteUnknown) }
+                try text.write(to: url, atomically: true, encoding: .utf8)
             }
         } catch { self.error = error.localizedDescription }
     }

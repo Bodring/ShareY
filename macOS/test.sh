@@ -10,7 +10,7 @@ xcrun swiftc -import-objc-header "$root/ShareYBridge.h" -swift-version 6 -warnin
     "$root/Sources/Preferences.swift" "$root/Sources/CaptureGeometry.swift" "$root/Sources/ScreenCapture.swift" \
     "$root/Sources/CaptureFiles.swift" "$root/Sources/GIFExport.swift" "$root/Sources/MovieTools.swift" "$root/Sources/RecordingJournal.swift" "$root/Sources/SourceRender.swift" \
     "$root"/Tests/{CaptureChecks,MediaChecks}.swift -o "$dist/CaptureChecks"
-"$dist/CaptureChecks"
+"$dist/CaptureChecks" "$root/../shared/tests/windows-settings.ini"
 xcrun swiftc -import-objc-header "$root/ShareYBridge.h" -swift-version 6 -warnings-as-errors -sdk "$sdk" -target "$(uname -m)-apple-macos15.0" \
     -module-cache-path "$dist/module-cache" -parse-as-library -D LAUNCH_CHECKS \
     "$root"/Sources/*.swift "$root/Tests/LaunchChecks.swift" "$root/Tests/RegionChecks.swift" "$root/Tests/ToolChecks.swift" "$root/Tests/FeatureChecks.swift" -o "$dist/LaunchChecks"

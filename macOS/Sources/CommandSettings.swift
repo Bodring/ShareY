@@ -7,7 +7,7 @@ struct ShortcutSettings: View {
 
     private func assign(_ index: Int, to key: Hotkey) {
         if index >= 0, let duplicate = assignments.first(where: { $0.key != key && $0.value == index }) {
-            error = "Сочетание занято командой «\(duplicate.key.title)»"
+            error = "\(uiString("Сочетание занято")) · \(duplicate.key.title)"
             return
         }
         error = ""
@@ -78,12 +78,12 @@ struct ToolSettings: View {
             ToolStrip(tools: tools.visible)
             ViewThatFits(in:.horizontal) {
                 HStack {
-                    Text("Инструменты   \(tools.visible.count) / \(tools.order.count)").fontWeight(.semibold)
+                    Text("\(uiString("Инструменты"))   \(tools.visible.count) / \(tools.order.count)").fontWeight(.semibold)
                     Spacer()
                     presets
                 }
                 VStack(alignment:.leading,spacing:8) {
-                    Text("Инструменты   \(tools.visible.count) / \(tools.order.count)").fontWeight(.semibold)
+                    Text("\(uiString("Инструменты"))   \(tools.visible.count) / \(tools.order.count)").fontWeight(.semibold)
                     presets
                 }
             }

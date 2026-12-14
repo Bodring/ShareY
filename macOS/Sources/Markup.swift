@@ -10,32 +10,17 @@ enum Tool: String, CaseIterable {
 
     static let ordered = (1...LB_TOOLS).compactMap { Tool(rawValue: sharedName(syToolName(Int32($0)))) }
 
-    var title: String {
-        switch self {
-        case .regionRectangle: "Выделение области"
-        case .regionEllipse: "Овальная область"
-        case .regionFreehand: "Свободная область"
-        case .select: "Выбор и перемещение"
-        case .rectangle: "Прямоугольник"
-        case .ellipse: "Эллипс"
-        case .line: "Линия"
-        case .arrow: "Стрелка"
-        case .freehand: "Карандаш"
-        case .text: "Текст"
-        case .speech: "Текст на плашке"
-        case .step: "Номер шага"
-        case .image: "Изображение"
-        case .clone: "Штамп"
-        case .emoji: "Эмодзи"
-        case .cursor: "Указатель"
-        case .highlight: "Маркер"
-        case .eraser: "Умный ластик"
-        case .blur: "Размытие"
-        case .pixelate: "Пикселизация"
-        case .magnify: "Лупа"
-        case .spotlight: "Подсветка"
-        }
-    }
+    private static let titles: [Tool:String] = {
+        let locale = Bundle.main.preferredLocalizations.first ?? "ru"
+        let languages = ["ru","en","de","es","fr","zh"]
+        let language = UInt32(languages.firstIndex { locale == $0 || locale.hasPrefix($0 + "-") } ?? 0)
+        return Dictionary(uniqueKeysWithValues:(1...LB_TOOLS).compactMap { id -> (Tool,String)? in
+            guard let tool = Tool(rawValue:sharedName(syToolName(Int32(id)))) else { return nil }
+            return (tool,sharedName(syToolTitle(Int32(id),language)))
+        })
+    }()
+
+    var title: String { Self.titles[self] ?? rawValue }
 
     var crops: Bool { self == .regionRectangle || self == .regionEllipse || self == .regionFreehand }
 }
@@ -207,7 +192,7 @@ final class MarkCanvas: NSView {
     }
 
     func layerMenu(for index: Int) -> NSMenu {
-        let menu = NSMenu(title:"Порядок слоёв")
+        let menu = NSMenu(title:uiString("Порядок слоёв"))
         menu.autoenablesItems = false
         for order in LayerOrder.allCases {
             let item = menu.addItem(withTitle:order.title, action:#selector(orderFromMenu(_:)),
@@ -1426,7 +1411,9 @@ extension MarkCanvas {
         for (i,title) in commands.enumerated() {
             if i < 8 && selectedIndices.count < (i >= 6 ? 3 : 2) { continue }
             if (8...11).contains(i) && selection == nil { continue }
-            let item = menu.addItem(withTitle:title,action:#selector(editCommand(_:)),keyEquivalent:"")
+            let parts = title.components(separatedBy:"    ")
+            let label = uiString(parts[0]) + (parts.count > 1 ? "    " + parts[1] : "")
+            let item = menu.addItem(withTitle:label,action:#selector(editCommand(_:)),keyEquivalent:"")
             item.tag = i
             item.target = self
             if i == 9 { item.isEnabled = styleSample != nil }

@@ -8,7 +8,7 @@ extension Tool {
     }
 
     var hint: String {
-        if self == .select { return "Выбор и перемещение · V\nShift + щелчок или рамка — несколько объектов\n⌘A — выбрать все объекты" }
+        if self == .select { return title + " · V\n" + uiString("Shift + щелчок или рамка — несколько объектов") + "\n⌘A — " + uiString("Выбрать все объекты") }
         let keys: [Tool: String] = [.regionRectangle: "S", .select: "V", .arrow: "A", .freehand: "P",
                                     .text: "T", .eraser: "E", .blur: "B"]
         return title + (keys[self].map { "   ·   " + $0 } ?? "")

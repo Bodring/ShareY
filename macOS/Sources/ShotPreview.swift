@@ -17,8 +17,8 @@ struct PreviewSettings: View {
                     Text("Справа вверху").tag(2)
                     Text("Слева вверху").tag(3)
                 }
-                Stepper("Ширина — \(width) пт",value:$width,in:280...480,step:20)
-                Stepper("Скрывать через \(seconds) с",value:$seconds,in:2...30)
+                Stepper("\(uiString("Ширина")) — \(width) \(uiString("пт"))",value:$width,in:280...480,step:20)
+                Stepper("\(uiString("Скрывать через")) \(seconds) \(uiString("с"))",value:$seconds,in:2...30)
                 Text("Перетащите изображение в другое приложение или закрепите поверх окон.").foregroundStyle(.secondary)
             }
         }
@@ -97,7 +97,7 @@ private struct ShotCard: View {
         Button {
             if action == .pin { pinned.toggle() }
             perform(action)
-        } label: { Image(systemName:name).frame(width:23,height:24) }.help(title).accessibilityLabel(title)
+        } label: { Image(systemName:name).frame(width:23,height:24) }.help(uiString(title)).accessibilityLabel(uiString(title))
     }
 
     var body: some View {

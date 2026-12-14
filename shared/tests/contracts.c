@@ -19,7 +19,39 @@ static void seriesTests(void){
     assert(!sySeriesFits(2,1,32769)&&!sySeriesFits(2,2147483647,32768));
     assert(!sySeriesFits(0,1,1)&&!sySeriesFits(1,0,1));
 }
+static void iniTests(void){
+    int values[SY_INI_COUNT]={0},out[SY_INI_COUNT]={0};
+    int count=0;
+    for(int i=0;i<NSET;i++)values[i]=meta[i].def;
+    values[SY_INI_BAR_RADIUS]=-1;
+    values[SY_INI_SECONDS]=30;
+    values[SY_INI_WIDTH]=300;
+    values[SY_INI_DISMISS]=5;
+    for(int i=0;i<SY_INI_COUNT;i++)if(syIniName(i))count++;
+    assert(count==37);
+    char bytes[SY_INI_BUFFER];
+    int n=syIniEncode(values,bytes,sizeof(bytes));
+    assert(n>0&&!strstr(bytes,"Language")&&!strstr(bytes,"Folder=")&&!strstr(bytes,"KeyRegion"));
+    assert(syIniParse(bytes,n,0,0,out)==count);
+    for(int i=0;i<SY_INI_COUNT;i++)assert(out[i]==(syIniName(i)?values[i]:SY_INI_MISSING));
+    assert(!syIniEncode(values,bytes,10));
+    const char input[]="\xef\xbb\xbf; heading\n[other]\nQuality=0\r\n[liTE]\n\tQuaLity = 77 \nFolder=X\n# ok\nCopy=1";
+    assert(syIniParse(input,sizeof(input)-1,0,0,out)==2&&out[QUALITY]==77&&out[COPY]==1);
+    const char *bad[]={"[Lite]\nSave=0\nCopy=0","[Lite]\nCopy=0","[Lite]\nFolder=private",
+        "[Lite]\nQuality=3\nQuAlItY=4","[Lite]\nQuality=88\nClipboardSeconds=31",
+        "[Lite]\nClearClipboard=2","[Lite]\nSave=1\n[Lite]\nCopy=0","[Lite]\nQuality=9999999999999",
+        "[Lite]\nPreviewWidth=301","[Lite]\nPreviewSeconds=1","[Lite]\nCaptureDelay=11",
+        "[Lite]\nFileTime=4","[Lite]\nToolbarRadius=-2","[Lite]\nScaleAll=1a","[Lite]\nSave=1\nCopy"};
+    int saved[SY_INI_COUNT];memcpy(saved,out,sizeof(out));
+    for(size_t i=0;i<sizeof(bad)/sizeof(*bad);i++)assert(!syIniParse(bad[i],strlen(bad[i]),0,1,out));
+    assert(!syIniParse(input,sizeof(input),0,1,out)&&!syIniParse(input,SY_INI_MAX+1,0,1,out));
+    assert(!memcmp(saved,out,sizeof(out)));
+}
 int main(void) {
+    iniTests();
+    for(int id=1;id<=LB_TOOLS;id++)for(unsigned lang=0;lang<SY_TOOL_LANGUAGES;lang++)
+        assert(syToolTitle(id,lang)&&*syToolTitle(id,lang));
+    assert(!*syToolTitle(0,1)&&!*syToolTitle(LB_TOOLS+1,3));
     seriesTests();
     for(int i=-50000;i<=50000;i++) {
         SYSnap initial = {0,0,4,0};

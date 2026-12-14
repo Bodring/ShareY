@@ -67,6 +67,30 @@ enum CaptureChecks {
                 preconditionFailure("Invalid clipboard setting accepted")
             } catch { precondition(linked.ini == before) }
         }
+        if CommandLine.arguments.count == 2 {
+            let fixture = try String(contentsOfFile:CommandLine.arguments[1],encoding:.utf8)
+            var windows = Preferences()
+            try windows.readINI(fixture)
+            precondition(windows.ini.replacingOccurrences(of:"\r\n",with:"\n") ==
+                         fixture.replacingOccurrences(of:"\r\n",with:"\n"), "Windows export changed on Mac")
+        }
+        let name = "ShareY.INI." + UUID().uuidString
+        let defaults = UserDefaults(suiteName:name)!
+        defer { defaults.removePersistentDomain(forName:name) }
+        var draft = Preferences()
+        try draft.readINI("\u{FEFF}[lite]\nquality=82\nCaptureDelay=9\nShowPreview=1\nPreviewWidth=400\nFolder=/ignored")
+        precondition(defaults.object(forKey:"CaptureDelay") == nil)
+        draft.applyControls(to:defaults)
+        precondition(defaults.integer(forKey:"CaptureDelay") == 9 && defaults.bool(forKey:"ShowPreview"))
+        let portable = draft.settingsINI(defaults:defaults)
+        precondition(portable.contains("PreviewWidth=400") && !portable.contains("Folder="))
+        var restored = Preferences()
+        try restored.readINI(portable)
+        precondition(restored.ini == portable)
+        for broken in ["Quality=80\nquality=70","ShowPreview=0\nPreviewWidth=299","Copy=0\nSave=0","Folder=local"] {
+            do { try restored.readINI("[Lite]\n"+broken); preconditionFailure("Bad settings accepted") }
+            catch { precondition(restored.ini == portable) }
+        }
         let original = preferences.ini
         do {
             try preferences.readINI("[Lite]\nSave=0\nCopy=0")

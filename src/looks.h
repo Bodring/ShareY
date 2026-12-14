@@ -220,9 +220,8 @@ static BOOL lookLocalFile(LPCWSTR path,BOOL save){
         *slash=L'\\';start=slash+1;
     }
 }
-static BOOL lookPickFile(HWND w,BOOL save,WCHAR *path){
+static BOOL pickLocalIni(HWND w,BOOL save,WCHAR *path,LPCWSTR title){
     WCHAR filter[160]={0};
-    LPCWSTR title=lookText(save?LOOK_SAVE:LOOK_LOAD);
     StringCchPrintfW(filter,ARRAYSIZE(filter),L"%ls (*.ini)",title);
     size_t used=wcslen(filter)+1;
     StringCchCopyW(filter+used,ARRAYSIZE(filter)-used,L"*.ini");
@@ -240,6 +239,9 @@ static BOOL lookPickFile(HWND w,BOOL save,WCHAR *path){
     return TRUE;
 }
 
+static BOOL lookPickFile(HWND w,BOOL save,WCHAR *path){
+    return pickLocalIni(w,save,path,lookText(save?LOOK_SAVE:LOOK_LOAD));
+}
 static BOOL loadLook(HWND w,Settings *next){
     WCHAR path[MAX_PATH]=L"";
     if(!lookPickFile(w,FALSE,path))return FALSE;

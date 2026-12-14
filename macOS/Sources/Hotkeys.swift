@@ -44,14 +44,14 @@ enum Hotkey: UInt32, CaseIterable {
 
     var title: String {
         switch self {
-        case .region: "Снимок области"
-        case .window: "Снимок активного окна"
-        case .display: "Снимок монитора"
-        case .recording: "Записать область в MP4"
-        case .ocr: "Скопировать текст со снимка"
-        case .gif: "Записать область в GIF"
-        case .repeatRegion: "Повторить снимок области"
-        case .picker: "Пипетка"
+        case .region: uiString("Снимок области")
+        case .window: uiString("Снимок активного окна")
+        case .display: uiString("Снимок монитора")
+        case .recording: uiString("Записать область в MP4")
+        case .ocr: uiString("Скопировать текст со снимка")
+        case .gif: uiString("Записать область в GIF")
+        case .repeatRegion: uiString("Повторить снимок области")
+        case .picker: uiString("Пипетка")
         }
     }
 
