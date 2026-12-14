@@ -21,9 +21,18 @@ typedef struct { RECT rect; int id,idx; } AlHit;
 enum {
     AH_ALL=1,AH_STAR,AH_SETS,AH_FILTER,AH_DATE,AH_PREV,AH_NEXT,AH_ZOOM,AH_CLEAR,
     AH_TILE,AH_FAV,AH_CHECK,AH_OCR,AH_ADD,AH_CANCEL,AH_SAVE,AH_COPY,AH_BAR,AH_MONTH,AH_YEAR,AH_X,
-    AH_ROOT,AH_SET,AH_MORE,AH_BOOK,AH_REFRESH,AH_RECENT,AH_SEND,AH_ACTIONS,AH_CAPTURE
+    AH_ROOT,AH_SET,AH_MORE,AH_BOOK,AH_REFRESH,AH_RECENT,AH_SEND,AH_ACTIONS,AH_CAPTURE,AH_OPTIONS
 };
 typedef struct {
+    HANDLE process,send,receive;
+    WCHAR **paths,folder[MAX_PATH];
+    int count,done,cap,errors,limit;
+    BOOL busy;
+    ULONGLONG started;
+} AlJob;
+typedef struct {
+    BOOL searchText;
+    AlJob lookup,copies;
     AlWorker *w;AlCell *cells;int n,cap;
     int scrub,scrubY,hoverY;
     int pad,months,at,tab,album,filter,zoom,scroll,total,cols,h,width,bottom,first,last;
@@ -100,9 +109,12 @@ static void alHover(int id,int idx,int month){
     al->hot=id;al->under=idx;al->hoverMonth=month;
     if(!local)alRedraw();
 }
+static AlFile *alByPath(WCHAR *key);
+#include "GalleryJobs.h"
+#include "CaptureLedger.h"
 static void alClose(void){
     if(!al)return;
-    alClearCopy();
+    alClearCopy();alCancelJob(&al->lookup);alCancelJob(&al->copies);
     if((al->drag||al->pressed)&&GetCapture()==mainWnd)ReleaseCapture();
     AlWorker *w=al->w;
     InterlockedExchange(&w->stop,1);SetEvent(w->wake);
@@ -133,6 +145,7 @@ static BOOL alMatch(AlFile *f){
     if(f->matchVersion!=al->version){
         f->matchVersion=al->version;
         f->match=StrStrIW(PathFindFileNameW(f->path),al->query)!=NULL;
+        if(!f->match&&al->searchText&&f->kind==1&&al->query[wcsspn(al->query,L" \t\r\n")]&&!alEnqueue(&al->lookup,f->path))al->stale=TRUE;
     }
     return f->match;
 }
@@ -141,7 +154,7 @@ static int alWhich(int key){
     return -1;
 }
 static void alReset(void){
-    alClearCopy();
+    alClearCopy();alCancelJob(&al->lookup);
     alResume.month=0;*alResume.path=0;
     al->scrub=al->scroll=al->pad=al->scrollBack=0;al->dirty=TRUE;al->version++;al->focus=al->anchor=NULL;al->at=0;al->calendar=0;
     al->jump=NULL;al->findDate=0;al->hoverMonth=-1;al->chooseYear=FALSE;al->under=-1;alRedraw();

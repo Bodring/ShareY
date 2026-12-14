@@ -262,7 +262,7 @@ static void alPaint(HDC d){
     if(first<al->n)current=alWhich(al->cells[first].file->date/100);
     al->visibleMonth=current;
     box(d,r-324,66,246,32,radiusFor(32),ui.fill,GetFocus()==GetDlgItem(mainWnd,AL_FIND)?ui.activePage:ui.edge);
-    textAt(d,r-323,66,30,32,L"\xE721",ui.symbol,ui.dim,DT_CENTER);
+    alButton(d,AH_OPTIONS,0,r-322,66,27,al->searchText?L"\xE8D2":L"\xE721",TRUE,al->searchText);
     if(*al->query){
         BOOL hot=alHit(AH_X,0,r-106,66,27,32);
         textAt(d,r-106,66,27,32,L"\xE711",ui.symbol,hot?ui.activePage:ui.dim,DT_CENTER);
@@ -298,7 +298,11 @@ static void alPaint(HDC d){
     BOOL over=alHit(AH_ZOOM,0,e-115,154,115,32);
     RECT track={u(e-111),u(163),u(e-4),u(177)};
     paintStrokes(d,track,ui.unit/96,u(radiusFor(14)),ui.bg,ui.fg,ui.accent,(double)al->zoom/max(1,alZoomMax()),over?1.:0.);
-    if(al->hot==AH_ACTIONS||al->hot==AH_OCR||al->hot==AH_COPY||al->hot==AH_SEND){
+    AlJob *job=al->copies.done<al->copies.count?&al->copies:
+        al->lookup.done<al->lookup.count||al->lookup.errors?&al->lookup:&al->copies;
+    if(al->hot==AH_OPTIONS){
+        textAt(d,x,108,r-x,32,gj(GJ_OPTIONS),ui.small,ui.dim,DT_RIGHT);
+    }else if(al->hot==AH_ACTIONS||al->hot==AH_OCR||al->hot==AH_COPY||al->hot==AH_SEND){
         LPCWSTR detail=al->hot==AH_OCR?gw(GW_LOCAL):al->hot==AH_ACTIONS?discovery(GUIDE_MORE):al->hot==AH_SEND?gw(GW_CLOUD):
             al->selected>1?discovery(GUIDE_FILES):galleryLabel(301);
         textAt(d,x,108,r-x,32,detail,ui.small,ui.dim,DT_RIGHT);
@@ -306,12 +310,19 @@ static void alPaint(HDC d){
         if(al->hot==AH_ZOOM)StringCchPrintfW(label,96,L"%d / %d    ·    Ctrl +  ±",al->zoom+1,alZoomMax()+1);
         else StringCchCopyW(label,96,al->hot==AH_ROOT?gw(GW_FOLDER):T(103));
         textAt(d,l+303,108,r-l-303,32,label,ui.small,ui.dim,DT_RIGHT);
+    }else if(job->count){
+        StringCchPrintfW(label,96,L"%s   %d / %d",!job->limit?L"OCR":job->limit<0?L"JPEG":L"PNG",job->done-job->errors,job->count);
+        if(job->errors){
+            WCHAR warning[40];StringCchPrintfW(warning,40,L"   %s %d",gj(GJ_ERRORS),job->errors);
+            StringCchCatW(label,96,warning);
+        }
+        textAt(d,x,108,r-x,32,label,ui.small,job->errors?ui.activePage:ui.dim,DT_RIGHT);
     }else if(al->stale||al->w->prefs.damaged)textAt(d,l+278,108,r-l-280,33,gw(GW_ERR),ui.small,ui.activePage,DT_RIGHT);
     else if((al->waiting>=0&&alHasMarks())||!al->indexed)textAt(d,r-156,108,156,32,gw(GW_WAIT),ui.small,ui.dim,DT_RIGHT);
     else if(alFiltered()){StringCchPrintfW(label,96,L"%d",al->n);textAt(d,r-128,108,128,32,label,ui.number,ui.dim,DT_RIGHT);}
     int saved=SaveDC(d);IntersectClipRect(d,u(l),u(alTop()),u(e),u(al->bottom));
     if(!al->n){
-        BOOL pending=!al->indexed||(al->waiting>=0&&alHasMarks())||(!alFiltered()&&al->next>=0);
+        BOOL pending=al->lookup.count>al->lookup.done||!al->indexed||(al->waiting>=0&&alHasMarks())||(!alFiltered()&&al->next>=0);
         LPCWSTR empty=al->tab==2&&al->album<0?gw(GW_EMPTY):pending?gw(GW_WAIT):
             *al->query||al->filter?gw(GW_NONE):al->tab==1?gw(GW_HINT):al->tab==2?gw(GW_EMPTY):T(142);
         textAt(d,l,alTop()+88,e-l,28,empty,ui.heading,ui.dim,DT_CENTER);

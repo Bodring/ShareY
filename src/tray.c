@@ -294,6 +294,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         }}
         return 0;
       case WM_TIMER:
+        if(a==AL_EXPIRY){alExpiryTick();return 0;}
         if(a==SHOT_CLEAR_TIMER){tickShotClear(GetTickCount64());return 0;}
         if(a==PK_TIMER){finishImport();return 0;}
         if(a==CAPTURE&&delayedAction){
@@ -444,7 +445,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR args,int show){
         DestroyWindow(w);if(outcome)return outcome;
     }else{
         if(!addIcon()){report(w,T(72));return 9;}
-        syncKeys();
+        syncKeys();alScheduleExpiry();
         if(!lstrcmpW(args,L"--settings"))showNative(7);
         else if(!wcsncmp(args,L"--page=",7)&&args[7]>=L'0'&&args[7]<=L'9'&&!args[8])showNative(args[7]-L'0');
         else if(!lstrcmpW(args,L"--page=10"))showNative(10);

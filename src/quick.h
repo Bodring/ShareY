@@ -790,7 +790,10 @@ static LRESULT sessionEvent(UINT m,WPARAM pid){
     if(m==SHOT_COPIED)return (s->afterOptions&2)&&armShotClear(s->revision);
     if(m==SHOT_PREVIEW)return (s->afterOptions&1)&&receivePreview(s);
     if(m==SHOT_SAVED){
-        if(s->file[0]&&!s->file[MAX_PATH-1])StringCchCopyW(latestShot,MAX_PATH,s->file);
+        if(s->file[0]&&!s->file[MAX_PATH-1]){
+            StringCchCopyW(latestShot,MAX_PATH,s->file);
+            if(!testing)alRecordShot(latestShot);
+        }
         return TRUE;
     }
     if(m==CHECK_LAYOUT){

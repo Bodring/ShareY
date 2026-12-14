@@ -83,6 +83,7 @@ static BOOL restorePreset(Settings *s,int index){
 static Settings cfg;
 // Each selection cue is shown in at most two capture sessions.
 static int guideUses,guideLoaded;
+static int expireDays;
 static WCHAR ini[MAX_PATH],dataDir[MAX_PATH],engine[MAX_PATH];
 static BOOL testing;
 static HWND trayWnd,mainWnd;
@@ -106,6 +107,8 @@ static int pixelStep;
 #include "LocalFonts.h"
 static void readPrefs(void){
    WCHAR folder[MAX_PATH]=L"";
+   int days=GetPrivateProfileIntW(L"Lite",L"ExpireDays",0,ini);
+   expireDays=days==7||days==30||days==90?days:0;
    cfg.roundWindow=GetPrivateProfileIntW(L"Lite",L"RoundedWindow",1,ini)!=0;
    cfg.fillOnly=GetPrivateProfileIntW(L"Lite",L"FillOnly",0,ini)==1;
    cfg.raised=GetPrivateProfileIntW(L"Lite",L"RaisedButtons",0,ini)==1;
@@ -209,7 +212,7 @@ static BOOL storePrefs(const Settings* s){
    WCHAR tmp[MAX_PATH],line[9216];DWORD n;
    if(FAILED(StringCchPrintfW(tmp,MAX_PATH,L"%s.tmp",ini)))return FALSE;
    if(!CreateDirectoryW(dataDir,NULL)&&GetLastError()!=ERROR_ALREADY_EXISTS)return FALSE;
-   if(FAILED(StringCchPrintfW(line,ARRAYSIZE(line),L"\xFEFF[Lite]\r\nFolder=%s\r\n",s->folder)))return FALSE;
+   if(FAILED(StringCchPrintfW(line,ARRAYSIZE(line),L"\xFEFF[Lite]\r\nFolder=%s\r\nExpireDays=%d\r\n",s->folder,expireDays)))return FALSE;
    for(int i=0;i<NSET;i++){
        if(i==RESERVED_EDITOR)continue;
        int v=s->v[i];

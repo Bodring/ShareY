@@ -17,13 +17,34 @@ enum Archive {
         }
     }
 
+    static func range(from anchor: String?, to id: String, in files: [Entry]) -> Set<String> {
+        guard let anchor, let a = files.firstIndex(where: { $0.id == anchor }),
+              let b = files.firstIndex(where: { $0.id == id }) else { return [id] }
+        return Set(files[min(a,b)...max(a,b)].map(\.id))
+    }
+
+    static func members(_ existing: [String], adding files: [Entry]) -> [String] {
+        Set(existing).union(files.map(\.id)).sorted()
+    }
+
+    static func containsFolder(_ url: URL, in roots: [URL]) -> Bool {
+        let key = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return roots.contains { $0.resolvingSymlinksInPath().standardizedFileURL.path == key }
+    }
+
     static func scan(_ folders: [URL]) async throws -> [Entry] {
         var files = [Entry]()
         var seen = Set<String>()
+        var visited = [String:Int]()
         let properties: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .isDirectoryKey, .contentModificationDateKey]
         let extensions = Set(["png", "jpg", "jpeg", "gif", "mp4", "mov", "heic", "webp", "tiff"])
         func visit(_ folder: URL, depth: Int) throws {
             try Task.checkCancellation()
+            // Resolve aliases only for deduplication. Favorites and the capture
+            // ledger refer to the original paths under the configured root.
+            let key = folder.resolvingSymlinksInPath().standardizedFileURL.path
+            if let previous = visited[key], previous <= depth { return }
+            visited[key] = depth
             let contents = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: properties,
                                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants])
             for url in contents {
@@ -33,7 +54,7 @@ enum Archive {
                    url.lastPathComponent.wholeMatch(of: /(?:\d{4}(?:-\d{2}(?:-\d{2})?)?|\d{2})/) != nil {
                     try visit(url, depth: depth + 1)
                 } else if info.isRegularFile == true, extensions.contains(url.pathExtension.lowercased()),
-                          seen.insert(url.path).inserted {
+                          seen.insert(key + "/" + url.lastPathComponent).inserted {
                     files.append(Entry(url: url, date: info.contentModificationDate ?? .distantPast))
                 }
             }
@@ -45,7 +66,8 @@ enum Archive {
     }
 
     static func copy(_ urls: [URL], to folder: URL) async throws {
-        for file in urls {
+        var copied = Set<String>()
+        for file in urls where copied.insert(file.resolvingSymlinksInPath().standardizedFileURL.path).inserted {
             var index = 1
             var target = folder.appending(path: file.lastPathComponent)
             while true {
@@ -108,6 +130,8 @@ struct Gallery: View {
     @State private var album = ""
     @State private var size = 190.0
     @State private var selection = Set<String>()
+    @State private var selectionAnchor: String?
+    @State private var archiveRevision = UUID()
     @State private var refresh = UUID()
     @State private var error: String?
     @State private var loading = false
@@ -191,7 +215,9 @@ struct Gallery: View {
                 let files = try await Archive.scan(roots)
                 try Task.checkCancellation()
                 applications = await CaptureLedger.shared.applications()
+                try Task.checkCancellation()
                 entries = files
+                archiveRevision = UUID()
                 selection.formIntersection(Set(files.map(\.id)))
             } catch is CancellationError { return }
             catch { self.error = error.localizedDescription }
@@ -200,7 +226,7 @@ struct Gallery: View {
         }
         .quickLookPreview($previewURL)
         .background(shortcuts)
-        .task(id:SearchKey(query:search,enabled:searchText,count:entries.count,refresh:refresh)) {
+        .task(id:SearchKey(query:search,enabled:searchText,revision:archiveRevision)) {
             found = []
             scanning = false
             guard searchText, !search.trimmingCharacters(in:.whitespaces).isEmpty else { return }
@@ -217,10 +243,11 @@ struct Gallery: View {
             }
             scanning = false
         }
-        .onChange(of: search) { selection.removeAll() }
-        .onChange(of: kind) { selection.removeAll() }
-        .onChange(of: album) { selection.removeAll() }
-        .onDisappear { entries = []; selection.removeAll() }
+        .onChange(of: search) { clearSelection() }
+        .onChange(of: kind) { clearSelection() }
+        .onChange(of: album) { clearSelection() }
+        .onChange(of: group) { selectionAnchor = nil }
+        .onDisappear { entries = []; found = []; scanning = false; clearSelection() }
         .alert("Название подборки", isPresented: $creating) {
             TextField("Название", text: $newName)
             Button("Создать") {
@@ -230,6 +257,11 @@ struct Gallery: View {
             }
             Button("Отмена", role: .cancel) {}
         }
+    }
+
+    private func clearSelection() {
+        selection.removeAll()
+        selectionAnchor = nil
     }
 
     private func tile(_ entry: Archive.Entry) -> some View {
@@ -257,7 +289,14 @@ struct Gallery: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { NSWorkspace.shared.open(entry.url) }
         .onTapGesture {
-            if !selection.insert(entry.id).inserted { selection.remove(entry.id) }
+            typing = false
+            if NSEvent.modifierFlags.contains(.shift), let anchor = selectionAnchor {
+                let order = groups(visible).flatMap(\.files)
+                selection.formUnion(Archive.range(from: anchor, to: entry.id, in: order))
+            } else {
+                if !selection.insert(entry.id).inserted { selection.remove(entry.id) }
+                selectionAnchor = selection.isEmpty ? nil : entry.id
+            }
         }
         .contextMenu {
             if entry.kind == 3 { Button("Обрезать видео…") { trim(entry.url) } }
@@ -327,7 +366,7 @@ struct Gallery: View {
     }
 
     private func addToAlbum(_ name: String) {
-        albums[name] = Array(Set(albums[name] ?? []).union(selected.map(\.id)))
+        albums[name] = Archive.members(albums[name] ?? [], adding: selected)
         UserDefaults.standard.set(albums, forKey: "Albums")
     }
 
@@ -342,7 +381,8 @@ struct Gallery: View {
     private var folderMenu: some View {
         Menu {
             Button("Подключить папку…") {
-                if let url = chooseFolder(), !folders.contains(url.path) {
+                let roots = [CaptureFiles.directory] + folders.map { URL(fileURLWithPath: $0) }
+                if let url = chooseFolder(), !Archive.containsFolder(url, in: roots) {
                     folders.append(url.path)
                     UserDefaults.standard.set(folders, forKey: "ExtraFolders")
                     refresh = UUID()
@@ -373,7 +413,7 @@ private struct FileSummary:View {
 }
 
 extension Gallery {
-    private struct SearchKey:Equatable { let query:String; let enabled:Bool; let count:Int; let refresh:UUID }
+    private struct SearchKey:Equatable { let query:String; let enabled:Bool; let revision:UUID }
     private struct Grouped { let name:String; let files:[Archive.Entry] }
 
     private func groups(_ files:[Archive.Entry]) -> [Grouped] {
@@ -390,6 +430,12 @@ extension Gallery {
 
     private var searchOptions:some View {
         Menu {
+            Button("Выбрать все") {
+                selection = Set(visible.map(\.id))
+                selectionAnchor = nil
+            }.disabled(visible.isEmpty)
+            Button("Снять выделение") { clearSelection() }.disabled(selection.isEmpty)
+            Divider()
             Toggle("Искать в тексте снимков (OCR)",isOn:$searchText)
             Picker("Группировка",selection:$group) {
                 Text("Без группировки").tag(0)
@@ -401,6 +447,12 @@ extension Gallery {
     }
 
     @ViewBuilder private var shortcuts:some View {
+        if !typing, !creating, !visible.isEmpty {
+            Button("Выбрать все") {
+                selection = Set(visible.map(\.id))
+                selectionAnchor = nil
+            }.keyboardShortcut("a").frame(width:0,height:0).clipped().opacity(0).accessibilityHidden(true)
+        }
         if !typing, !creating, selected.count == 1, let entry = selected.first {
             HStack {
                 Button("Просмотр") { previewURL = entry.url }.keyboardShortcut(.space,modifiers:[])

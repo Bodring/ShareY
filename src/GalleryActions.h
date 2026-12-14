@@ -45,7 +45,61 @@ static void alOcr(AlFile *file){
     if(!CreateProcessW(engine,args,NULL,NULL,FALSE,0,NULL,dataDir,&si,&pi)){report(mainWnd,T(207));return;}
     CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
 }
-enum { AL_STAR_ONE=4401,AL_STAR_MANY,AL_ADD_SET,AL_TIMELINE,AL_REMOVE_SET,AL_CLOUD,AL_TOGGLE,AL_OCR,AL_ACTION_CAP=15 };
+static void alOptions(POINT pt){
+    const int days[]={0,7,30,90};
+    WCHAR labels[4][96];
+    Entry items[6]={{4500,3,0,gj(al->searchText?GJ_NAME:GJ_TEXT)},{0}};
+    for(int i=0;i<4;i++){
+        WCHAR text[88];StringCchPrintfW(text,88,gj(i?GJ_DAYS:GJ_OFF),days[i]);
+        StringCchPrintfW(labels[i],96,L"%s%s",expireDays==days[i]?L"✓  ":L"",text);
+        items[i+2]=(Entry){4501+i,7,0,labels[i]};
+    }
+    int cmd=alMenu(items,6,pt);
+    if(!al||cmd<4500||cmd>4504)return;
+    if(cmd==4500){
+        al->searchText=!al->searchText;alReset();SetFocus(GetDlgItem(mainWnd,AL_FIND));return;
+    }
+    int value=days[cmd-4501];
+    if(value==expireDays)return;
+    if(value){
+        WCHAR question[320];StringCchPrintfW(question,320,gj(GJ_CONFIRM),value);
+        if(MessageBoxW(mainWnd,question,NAME,MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES||!al)return;
+    }
+    int previous=expireDays;expireDays=value;
+    if(!storePrefs(&cfg)){expireDays=previous;report(mainWnd,gw(GW_ERR));return;}
+    alScheduleExpiry();
+}
+static void alExport(AlFile *one,POINT pt){
+    const int limits[]={720,1080,1920,2560,3840};
+    WCHAR labels[10][32];Entry items[10];
+    WCHAR *key=one?one->path:NULL;
+    for(int i=0;i<10;i++){
+        StringCchPrintfW(labels[i],32,L"%s   ·   %d px",i<5?L"PNG":L"JPEG",limits[i%5]);
+        items[i]=(Entry){4600+i,7,0,labels[i]};
+    }
+    int cmd=alMenu(items,10,pt);
+    if(!al||cmd<4600||cmd>=4610)return;
+    WCHAR dir[MAX_PATH];AlWorker *w=al->w;InterlockedIncrement(&w->refs);
+    BOOL ready=alPickFolder(mainWnd,dir)&&al&&al->w==w;
+    alRelease(w);
+    if(!ready)return;
+    if(!alSafeDir(dir)){report(mainWnd,gw(GW_ERR));return;}
+    AlJob *j=&al->copies;
+    if(j->count>j->done)return;
+    alCancelJob(j);j->limit=limits[(cmd-4600)%5]*(cmd<4605?1:-1);
+    StringCchCopyW(j->folder,MAX_PATH,dir);
+    for(int i=0;i<al->months;i++){
+        AlMonth *m=w->months+i;if(!m->loaded)continue;
+        for(int k=0;k<m->n;k++){
+            AlFile *f=m->files+k;
+            if(f->kind==1&&(key?f->path==key:f->selected)&&!alEnqueue(j,f->path)){
+                alCancelJob(j);report(mainWnd,gw(GW_ERR));return;
+            }
+        }
+    }
+    alRedraw();
+}
+enum { AL_STAR_ONE=4401,AL_STAR_MANY,AL_ADD_SET,AL_TIMELINE,AL_REMOVE_SET,AL_CLOUD,AL_TOGGLE,AL_OCR,AL_EXPORT,AL_ACTION_CAP=16 };
 static int alActionList(Entry items[AL_ACTION_CAP],BOOL starred,AlFile *hit){
     BOOL many=(!hit||hit->selected)&&al->selected>1;
     int n=0;
@@ -59,6 +113,8 @@ static int alActionList(Entry items[AL_ACTION_CAP],BOOL starred,AlFile *hit){
     items[n++]=(Entry){301,15,0,many?discovery(GUIDE_FILES):galleryLabel(301)};
     items[n++]=(Entry){302,3,0,many?discovery(GUIDE_PATHS):galleryLabel(302)};
     if(!many&&(hit?hit->kind==1:al->selectedImages==1))items[n++]=(Entry){AL_OCR,3,0,gw(GW_OCR)};
+    if(al->copies.done==al->copies.count&&(many||!hit?al->selectedImages>0:hit->kind==1))
+        items[n++]=(Entry){AL_EXPORT,7,0,gj(GJ_EXPORT)};
     items[n++]=(Entry){AL_CLOUD,7,0,gw(GW_CLOUD)};
     items[n++]=(Entry){0};
     items[n++]=(Entry){many?AL_STAR_MANY:AL_STAR_ONE,7,0,many?
@@ -88,6 +144,7 @@ static void alContext(int idx,POINT pt){
     case AL_TIMELINE:al->tab=al->filter=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
         al->at=alWhich(f->date/100);al->focus=f;al->jump=f;break;
     case AL_OCR:alOcr(f);break;
+    case AL_EXPORT:alExport(one,pt);break;
     case AL_CLOUD:alSendSelection(one);break;
     case AL_REMOVE_SET:alAssign(al->album,FALSE,one);break;
     }

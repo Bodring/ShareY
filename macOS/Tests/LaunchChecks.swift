@@ -374,6 +374,34 @@ enum LaunchChecks {
         try await Archive.copy([file], to: root)
         let result = try await Archive.scan([root])
         precondition(result.count == 3)
+
+        let older = root.appending(path: "2026-11/fixture.jpg")
+        try FileManager.default.createDirectory(at: older.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("older".utf8).write(to: older)
+        let aliasFolder = root.appending(path: "month-link")
+        try FileManager.default.createSymbolicLink(at: aliasFolder, withDestinationURL: folder)
+        precondition(Archive.containsFolder(aliasFolder, in: [folder]))
+        precondition(!Archive.containsFolder(older.deletingLastPathComponent(), in: [folder]))
+        let months = try await Archive.scan([folder, older.deletingLastPathComponent(), aliasFolder, folder])
+            .sorted { $0.id < $1.id }
+        precondition(months.count == 2)
+        let ids = Archive.range(from: months[1].id, to: months[0].id, in: months)
+        precondition(ids.count == 2 && Archive.range(from: nil, to: months[0].id, in: months).count == 1)
+        let collection = Archive.members([months[0].id], adding: months)
+        precondition(collection.count == 2 && Set(collection) == ids)
+        let copies = root.appending(path: "copies")
+        try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+        try await Archive.copy(months.map(\.url) + [months[0].url], to: copies)
+        let exported = try await Archive.scan([copies])
+        precondition(Set(exported.map { $0.url.lastPathComponent }) == ["fixture.jpg", "fixture (2).jpg"])
+        let contents = try exported.map { try Data(contentsOf: $0.url) }
+        precondition(Set(contents) == [Data("fixture".utf8), Data("older".utf8)])
+        let originals = try months.map { try Data(contentsOf: $0.url) }
+        precondition(Set(originals) == Set(contents))
+        try await Archive.copy([older], to: folder)
+        let december = try await Archive.scan([folder])
+        let decemberContents = try december.map { try Data(contentsOf: $0.url) }
+        precondition(december.count == 2 && Set(decemberContents) == Set(originals))
         var destination = Destination()
         destination.kind = .dav
         destination.address = "http://example.org/"

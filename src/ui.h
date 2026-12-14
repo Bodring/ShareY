@@ -1305,7 +1305,7 @@ static BOOL applyPrefs(HWND w){
         cfg.v[PAPER]!=next.v[PAPER]||cfg.v[INK]!=next.v[INK]||cfg.v[ACCENT]!=next.v[ACCENT]||
         cfg.v[COMPACT]!=next.v[COMPACT]||cfg.v[TOOLBAR_LINKED]!=next.v[TOOLBAR_LINKED]||
         cfg.v[TOOLBAR]!=next.v[TOOLBAR];
-    cfg=ui.edit=next;ui.modified=FALSE;ui.saved=TRUE;
+    cfg=ui.edit=next;alScheduleExpiry();ui.modified=FALSE;ui.saved=TRUE;
     syncAfterActions();
     if(!cfg.v[KEEP_WARM]||newTimeout||languageChanged||fontChanged)quitIdle();
     if(languageChanged){
@@ -1632,7 +1632,7 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
     }
     case WM_ERASEBKGND:return 1;
     case WM_CTLCOLORBTN:SetBkColor((HDC)a,ui.bg);return (LRESULT)ui.field;
-    case WM_TIMER:if(a==STORE_TIMER){storeFinish();return 0;}if(a==AL_COPY_NOTICE){alClearCopy();alRedraw();return 0;}if(a==CONTROL_TIMER){controlFrame();return 0;}if(fileTimer(w,a))return 0;if(a==SLIDE){
+    case WM_TIMER:if(a==AL_LOOKUP||a==AL_CONVERT){alJobTick((UINT)a);return 0;}if(a==STORE_TIMER){storeFinish();return 0;}if(a==AL_COPY_NOTICE){alClearCopy();alRedraw();return 0;}if(a==CONTROL_TIMER){controlFrame();return 0;}if(fileTimer(w,a))return 0;if(a==SLIDE){
         int ms=(int)min(130ull,GetTickCount64()-ui.started);
         int before=ui.marker;
         ui.marker=ui.to+MulDiv(ui.from-ui.to,(130-ms)*(130-ms),130*130);

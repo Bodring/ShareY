@@ -1,4 +1,23 @@
 #pragma once
+enum { GJ_OPTIONS,GJ_TEXT,GJ_NAME,GJ_EXPORT,GJ_OFF,GJ_DAYS,GJ_CONFIRM,GJ_ERRORS };
+static LPCWSTR gj(int key){
+    static const WCHAR *const words[][6]={
+        {L"Поиск и хранение",L"Search and retention",L"Suche und Aufbewahrung",L"Búsqueda y conservación",L"Recherche et conservation",L"搜索和保留"},
+        {L"Искать и по тексту (OCR)",L"Include text (OCR)",L"Auch Text suchen (OCR)",L"Incluir texto (OCR)",L"Inclure le texte (OCR)",L"包含文字 (OCR)"},
+        {L"Искать только по имени",L"File names only",L"Nur Dateinamen",L"Solo nombres",L"Noms uniquement",L"仅文件名"},
+        {L"Экспорт копий…",L"Export copies…",L"Kopien exportieren…",L"Exportar copias…",L"Exporter des copies…",L"导出副本…"},
+        {L"Автоочистка выключена",L"Auto cleanup off",L"Bereinigung aus",L"Limpieza desactivada",L"Nettoyage désactivé",L"关闭自动清理"},
+        {L"В Корзину через %d дн.",L"Recycle after %d days",L"Nach %d Tagen in den Papierkorb",L"Papelera tras %d días",L"Corbeille après %d jours",L"%d 天后移至回收站"},
+        {L"Перемещать снимки ShareY в Корзину через %d дн.? Только для снимков, сохранённых с включённой очисткой. Избранное и изменённые файлы останутся.",
+         L"Recycle ShareY captures after %d days? Only captures saved with cleanup enabled qualify. Favorites and modified files are kept.",
+         L"Aufnahmen nach %d Tagen in den Papierkorb? Nur bei aktiver Bereinigung gespeicherte Bilder. Favoriten und geänderte Dateien bleiben.",
+         L"¿Enviar a la papelera tras %d días? Solo capturas con limpieza activa. Se conservan favoritos y archivos modificados.",
+         L"Placer les captures dans la corbeille après %d jours ? Seulement celles enregistrées avec le nettoyage actif. Favoris et fichiers modifiés conservés.",
+         L"%d 天后移至回收站？仅适用于启用清理时保存的截图。保留收藏和修改过的文件。"},
+        {L"Ошибок",L"Errors",L"Fehler",L"Errores",L"Erreurs",L"错误"}
+    };
+    return words[key][currentLanguage];
+}
 enum { GW_ALL,GW_FAV,GW_SETS,GW_ANY,GW_PIC,GW_GIF,GW_VID,GW_FIND,GW_WAIT,GW_NONE,GW_STAR,GW_UNSTAR,GW_ADD,GW_CREATE,GW_REMOVE,GW_DROP,GW_CONFIRM,GW_SAVE,GW_OPEN,GW_FOLDER,GW_DISCONNECT,GW_ERR,GW_HINT,GW_ACROSS,GW_EMPTY,GW_BROWSE,GW_TITLE,GW_ON,GW_RELOAD,
        GW_SEND,GW_CLOUD,GW_PICK,GW_SYNC,GW_COPIED,GW_INCOMPLETE,GW_COPY,GW_MANY,GW_CLIP,GW_SELECT,GW_UNSELECT,GW_OCR,GW_TEXT,GW_LOCAL,GW_OCR_HINT,GW_CLOUD_HINT };
 static LPCWSTR gw(int key){

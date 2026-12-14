@@ -36,7 +36,7 @@ internal static class LocalOcr {
         foreach(var line in result.Lines)text.AppendLine(line.Text);
         return text.ToString().TrimEnd();
     }
-    internal static string ReadLatest(string path,string tag){
+    internal static string ReadLatest(string path,string tag,bool allowEmpty=false){
         var s=labels[Math.Max(0,Array.IndexOf(new[]{"ru","en","de","es","fr","zh-CN"},tag))];
         string text;
         try{
@@ -47,7 +47,7 @@ internal static class LocalOcr {
             text=Task.Run(()=>Read(path,lang)).GetAwaiter().GetResult();
         }catch(NotSupportedException){throw new IOException(s[8]);}
         catch(Exception){throw new IOException(s[7]);}
-        if(string.IsNullOrWhiteSpace(text))throw new IOException(s[6]);
+        if(!allowEmpty&&string.IsNullOrWhiteSpace(text))throw new IOException(s[6]);
         return text;
     }
     internal static void CopyLatest(string path,string tag){
