@@ -13,6 +13,8 @@ enum CaptureChecks {
         let clamped = CaptureGeometry.region(from: CGPoint(x: 100, y: 20),
                                              to: CGPoint(x: -40, y: 1200), in: bounds)
         precondition(clamped == CGRect(x: 0, y: 20, width: 100, height: 962))
+        precondition(syScreenSurfaceBytes(3840, 2160, 8) == 66_355_200)
+        precondition(syScreenSurfaceBytes(8192, 8193, 8) == 0)
         precondition(syScreenFrameBytes(3840, 2160) == 33_177_600)
         precondition(syScreenFrameBytes(8192, 8192) == 268_435_456)
         precondition(syScreenFrameBytes(8193, 8192) == 0)

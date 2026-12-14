@@ -69,11 +69,9 @@ enum ScreenCapture {
     static func screenshot(filter: SCContentFilter, region: CGRect? = nil, preferences: Preferences) async throws -> CGImage {
         let hdr = UserDefaults.standard.bool(forKey:"CaptureHDR")
         let configuration = configuration(for:filter,region:region,hdr:hdr)
-        if !hdr {
-            guard let width = Int32(exactly: configuration.width),
-                  let height = Int32(exactly: configuration.height),
-                  syScreenFrameBytes(width, height) != 0 else { throw CaptureFailure.frameTooLarge }
-        }
+        guard let width = Int32(exactly: configuration.width),
+              let height = Int32(exactly: configuration.height),
+              syScreenSurfaceBytes(width, height, hdr ? 8 : 4) != 0 else { throw CaptureFailure.frameTooLarge }
         configuration.showsCursor = preferences[CURSOR] != 0
         configuration.ignoreShadowsSingleWindow = preferences[SHADOW] == 0
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)

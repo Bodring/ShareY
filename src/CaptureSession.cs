@@ -1,5 +1,5 @@
 // Local IPC is limited to inherited anonymous handles and a single in-flight frame.
-// SDR writes the shared DIB directly. HDR copies its color-corrected result once.
+// Both live paths write the shared DIB directly. Synthetic frames use the copy path.
 using System;
 using System.Threading;
 using System.Runtime.InteropServices;

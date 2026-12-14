@@ -121,7 +121,7 @@ internal static partial class LiteCapture {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     static int OtherCommand(string[] args) {
         if(args.Length<1||args.Length>3)return 2;
-        mode=args[0];testing=mode=="--self-test"||mode=="--surface-test"||mode=="--sdr-test";
+        mode=args[0];testing=mode=="--self-test"||mode=="--surface-test"||mode=="--sdr-test"||mode=="--hdr-test";
         if(!testing&&args.Length>=2){
             if(!ulong.TryParse(args[1],NumberStyles.None,CultureInfo.InvariantCulture,out var hwnd))return 2;
             trayWindow=new IntPtr(unchecked((long)hwnd));
@@ -152,7 +152,7 @@ internal static partial class LiteCapture {
                     Trace("Native and ShareX screen bounds OK");
                 }
                 Report("bounds");
-                if(mode=="--sdr-test")CheckSdrMapping(desktop);
+                if(mode=="--sdr-test"||mode=="--hdr-test")CheckScreenMapping(desktop);
                 if(mode=="--surface-test"){
                     // Explicit integration probe. Never save, log or copy any actual screen pixels.
                     using(var frame=Camera().CaptureFullscreen(desktop)){

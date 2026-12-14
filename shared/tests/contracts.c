@@ -174,6 +174,10 @@ int main(void) {
     assert(syHSL(0, 255, 0).h == 120 && syHSL(255, 0, 128).h == 330);
     SYPoint p = syFitRatio((SYPoint){200, 50}, (SYPoint){31, 160}, 3);
     assert(p.x == 40 && p.y == 140);
+    assert(syScreenSurfaceBytes(3840,2160,8)==66355200);
+    assert(syScreenSurfaceBytes(8192,8192,8)==536870912);
+    assert(!syScreenSurfaceBytes(INT32_MAX,INT32_MAX,8)&&!syScreenSurfaceBytes(1,1,16));
+    assert(!syScreenSurfaceBytes(8192,8193,8)&&!syScreenSurfaceBytes(0,100,8));
     assert(syScreenFrameBytes(3840,2160)==33177600);
     assert(syScreenFrameBytes(8192,8192)==268435456);
     assert(!syScreenFrameBytes(8193,8192)&&!syScreenFrameBytes(0,1));

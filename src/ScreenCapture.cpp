@@ -1,4 +1,4 @@
-// Windows x64. One synchronous read of the final SDR rectangle. No worker
+// Windows x64. Synchronous SDR capture with optional HDR correction. No worker
 // threads, clipboard, file I/O or persistent GDI handles in this module.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -148,7 +148,7 @@ static int readFrame(HDC source,Box area,HANDLE shared,DWORD operation,Overlay o
     Surface dest(source);
     auto pixels=dest.select(area,shared);
     if(!pixels||!BitBlt(dest.dc,0,0,area.w,area.h,source,area.x,area.y,operation))return Unavailable;
-    overlay(dest.dc,area);
+    overlay(dest.dc,area,pixels);
     if(!GdiFlush())return Unavailable;
     // GDI leaves the high byte undefined. Mark even black pixels opaque for
     // Skia subsets, DIB consumers and alpha-preserving export.
@@ -161,6 +161,8 @@ static int readFrame(HDC source,Box area,HANDLE shared,DWORD operation,Overlay o
     return Ok;
 }
 }
+
+#include "HdrCapture.h"
 
 #define API extern "C" __declspec(dllexport)
 using namespace sdr;
@@ -188,7 +190,7 @@ API int screenNeedsHdr(const Box *area,int force,const WCHAR *rules,int length){
     if(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS,&n,paths,&m,modes,nullptr)||n>64||m>256)return 1;
     return needsHdr(*area,force?AlwaysCheck:Auto,rules,length,paths,n,modes,m,displayColor,targetKey);
 }
-API int screenGrab(const Box *request,int full,int cursor,HANDLE section,Frame *frame){
+static int grab(const Box *request,int full,int cursor,HANDLE section,Frame *frame,hdr::Stats *stats){
     if(!frame)return Invalid;
     *frame={};
     if(!request||!valid(*request)||!syScreenFrameBytes(request->w,request->h))return Invalid;
@@ -196,10 +198,31 @@ API int screenGrab(const Box *request,int full,int cursor,HANDLE section,Frame *
     if(!inside(area,all)||(full&&!same(area,all)))return Changed;
     ScreenDC screen;
     if(!screen.dc)return Unavailable;
-    int status=readFrame(screen.dc,area,section,SRCCOPY|CAPTUREBLT,
-                         [cursor](HDC dc,Box rect){if(cursor)pointer(dc,rect);},frame);
+    auto capture=[&](hdr::Session *session){
+        return readFrame(screen.dc,area,section,SRCCOPY|CAPTUREBLT,
+            [&](HDC dc,Box rect,uint32_t *pixels){
+                if(session){
+                    if(GdiFlush())session->apply(rect,pixels);
+                    else stats->failure(E_FAIL);
+                }
+                if(cursor)pointer(dc,rect);
+            },frame);
+    };
+    int status;
+    if(stats){
+        hdr::Session session(area,*stats);
+        status=capture(&session);
+    }else status=capture(nullptr);
     if(status==Ok&&!same(all,desktop())){
         frame->release();return Changed;
     }
     return status;
+}
+API int screenGrab(const Box *request,int full,int cursor,HANDLE section,Frame *frame){
+    return grab(request,full,cursor,section,frame,nullptr);
+}
+API int screenGrabHdr(const Box *request,int full,int cursor,HANDLE section,Frame *frame,hdr::Stats *stats){
+    if(!stats)return Invalid;
+    *stats={};
+    return grab(request,full,cursor,section,frame,stats);
 }

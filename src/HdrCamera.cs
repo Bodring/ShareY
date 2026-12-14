@@ -7,8 +7,8 @@ using ShareX.ScreenCaptureLib;
 using SkiaSharp;
 
 internal static partial class LiteCapture {
-    // Route the complete exposure once. Only HDR and individual windows
-    // require the legacy camera, including its clipping and shadow policy.
+    // ScreenCapture.dll handles both color paths. Individual windows retain
+    // the legacy camera's clipping, transparency and shadow policy.
     sealed class HdrCamera {
         const string Library="ScreenCapture.dll";
         [StructLayout(LayoutKind.Sequential)]
@@ -30,6 +30,11 @@ internal static partial class LiteCapture {
         [DllImport(Library,ExactSpelling=true)]
         static extern int screenGrab(in Box area,int full,int cursor,IntPtr section,out Frame frame);
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct HdrStats { internal int Outputs,Fp16,Pq,Failed,Error; }
+        [DllImport(Library,ExactSpelling=true)]
+        static extern int screenGrabHdr(in Box area,int full,int cursor,IntPtr section,out Frame frame,out HdrStats stats);
+
         static bool NeedsHdr(Rectangle area){
             if(!Flag("HDR"))return false;
             var rules=Pref("HDRRules","");
@@ -42,20 +47,18 @@ internal static partial class LiteCapture {
         public static Rectangle ActiveBounds(){
             return screenBounds(1,out var area)==0?area.Bounds:CaptureHelpers.GetActiveScreenBounds();
         }
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        static SKBitmap CaptureHdr(Rectangle area,bool cursor){
-            var camera=new Screenshot{HDRScreenshotColorCorrection=true,CaptureCursor=cursor,RemoveOutsideScreenArea=false};
-            return camera.CaptureRectangle(area);
-        }
         static SKBitmap CaptureBounded(Rectangle area,bool full,bool hidePointer,IntPtr mapping,out bool direct){
             direct=false;
             bool cursor=!hidePointer&&Flag("Cursor");
-            if(NeedsHdr(area))return CaptureHdr(area,cursor);
+            bool hdr=NeedsHdr(area);
 
             var bitmap=new SKBitmap();
             try{
                 var info=new SKImageInfo(area.Width,area.Height,SKColorType.Bgra8888,SKAlphaType.Opaque);
-                int status=screenGrab(new Box(area),full?1:0,cursor?1:0,mapping,out var frame);
+                HdrStats stats=default;
+                Frame frame;
+                int status=hdr?screenGrabHdr(new Box(area),full?1:0,cursor?1:0,mapping,out frame,out stats)
+                              :screenGrab(new Box(area),full?1:0,cursor?1:0,mapping,out frame);
                 if(status==2)throw new IOException("Во время выделения изменилась конфигурация дисплеев. Повторите снимок.");
                 if(status!=0||frame.Pixels==IntPtr.Zero)throw new IOException("Не удалось получить кадр.");
                 // Release the shared view or private DIB only with the final subset.
@@ -65,6 +68,7 @@ internal static partial class LiteCapture {
                     else DeleteObject(dib);
                 },frame.Bitmap))
                     throw new IOException("Не удалось получить кадр.");
+                if(hdr&&testing)Trace($"Native HDR outputs={stats.Outputs} fp16={stats.Fp16} pq={stats.Pq} failed={stats.Failed} error={stats.Error:X8}");
                 direct=mapping!=IntPtr.Zero;
                 return bitmap;
             }catch{bitmap.Dispose();throw;}

@@ -49,9 +49,11 @@ static void checkOcrWindow(LPCWSTR path){
     ULONGLONG start=GetTickCount64();
     while(GetTickCount64()-start<15000&&WaitForSingleObject(child,10)==WAIT_TIMEOUT){
         w=findPreview(GetProcessId(child));
-        if(w&&IsWindowEnabled(GetDlgItem(w,IDOK)))break;
+        // IDOK exists briefly before create() starts OCR and disables it.
+        // The worker shows the dialog only after initialization is complete.
+        if(w&&IsWindowVisible(w)&&IsWindowEnabled(GetDlgItem(w,IDOK)))break;
     }
-    CHECK(w&&IsWindowEnabled(GetDlgItem(w,IDOK)));
+    CHECK(w&&IsWindowVisible(w)&&IsWindowEnabled(GetDlgItem(w,IDOK)));
     WCHAR result[512]={0};
     CHECK(SendDlgItemMessageW(w,12,WM_GETTEXT,512,(LPARAM)result)>0&&alWords(result,L"capture"));
     HWND picker=GetDlgItem(w,11);
