@@ -1,10 +1,5 @@
 #pragma once
-// IDs are stable across settings.ini and the export worker. All-zero is the
-// original yyyy-MM / [application_]random10 convention.
-enum { FP_DIR,FP_APP,FP_DATE,FP_TIME,FP_RANDOM,FP_JOIN,FP_COUNT };
-typedef struct { int part[FP_COUNT]; } FilePrefs;
-static const unsigned fileLimits[]={6,2,4,4,7,4};
-static const LPCWSTR fileKeys[]={L"FileDir",L"FileNoApp",L"FileDate",L"FileTime",L"FileRandom",L"FileJoin"};
+#include "../shared/Files.h"
 static void fileLoad(FilePrefs *p,LPCWSTR file){
     ZeroMemory(p,sizeof(*p));
     for(int i=0;i<FP_COUNT;i++){

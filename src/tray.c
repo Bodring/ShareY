@@ -16,6 +16,7 @@
 #define EVENT (WM_APP+22)
 #define WINCLASS L"SXL_Tray_7_Native"
 #define NAME L"ShareY"
+#include "../shared/Commands.h"
 #include "language.h"
 #include "StudioWords.h"
 typedef struct Entry {
@@ -23,13 +24,13 @@ typedef struct Entry {
 } Entry;
 static Entry entries[]={
     {101,0,58,NULL}, {102,4,59,NULL},
-    {103,6,18,NULL}, {104,7,60,NULL},
+    {SY_PICKER,6,18,NULL}, {104,7,60,NULL},
     {105,8,61,NULL},
     {106,9,62,NULL}, {107,3,63,NULL},
     {108,10,64,NULL},
-    {109,1,65,L"region"}, {110,2,14,L"monitor"},
-    {111,3,15,L"window"}, {112,4,66,NULL},
-    {113,5,0,NULL}, {114,4,67,NULL},
+    {SY_REGION,1,65,L"region"}, {SY_MONITOR,2,14,L"monitor"},
+    {SY_WINDOW,3,15,L"window"}, {SY_VIDEO,4,66,NULL},
+    {SY_GIF,5,0,NULL}, {114,4,67,NULL},
     {115,15,0,NULL}, {116,2,0,NULL}, {117,9,0,NULL}
 };
 static LPCWSTR galleryLabel(int code);

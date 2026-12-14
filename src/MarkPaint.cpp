@@ -398,7 +398,7 @@ static bool image(Graphics &g,Bitmap *src,RectF b,int a){
     return g.DrawImage(src,b,0.f,0.f,float(src->GetWidth()),float(src->GetHeight()),UnitPixel,&opt)==Ok;
 }
 
-// Colour glyphs via the installed Segoe UI Emoji font. DirectWrite and
+// Colour glyphs via installed fonts only. DirectWrite and
 // Direct2D are loaded only when an emoji is actually placed on a capture.
 struct FaceBitmap {
     WCHAR name[16];
@@ -408,7 +408,16 @@ struct FaceBitmap {
 constexpr int tileSize=192;
 static FaceBitmap faces[8];
 static int nextFace;
-static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
+static bool hasAppleEmoji(IDWriteFactory *write){
+    IDWriteFontCollection *fonts=nullptr;
+    if(FAILED(write->GetSystemFontCollection(&fonts)))return false;
+    UINT32 index=0;
+    BOOL present=FALSE;
+    HRESULT status=fonts->FindFamilyName(L"Apple Color Emoji",&index,&present);
+    fonts->Release();
+    return SUCCEEDED(status)&&present;
+}
+static bool rasterFace(FaceBitmap &entry,const WCHAR *text,bool preferApple=true){
     typedef HRESULT (WINAPI *MakeFactory)(D2D1_FACTORY_TYPE,REFIID,const D2D1_FACTORY_OPTIONS*,void**);
     typedef HRESULT (WINAPI *MakeWrite)(DWRITE_FACTORY_TYPE,REFIID,IUnknown**);
     HMODULE d2d=LoadLibraryExW(L"d2d1.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -433,11 +442,12 @@ static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
     props.pixelFormat.alphaMode=D2D1_ALPHA_MODE_PREMULTIPLIED;
     props.dpiX=props.dpiY=96;
     RECT clip={0,0,tileSize,tileSize};
-    bool ok=false;
+    bool ok=false,apple=false;
     if(makeFactory&&makeWrite&&old&&old!=HGDI_ERROR&&p&&
        SUCCEEDED(makeFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,__uuidof(ID2D1Factory),nullptr,(void**)&factory))&&
        SUCCEEDED(makeWrite(DWRITE_FACTORY_TYPE_ISOLATED,__uuidof(IDWriteFactory),(IUnknown**)&write))&&
-       SUCCEEDED(write->CreateTextFormat(L"Segoe UI Emoji",nullptr,DWRITE_FONT_WEIGHT_NORMAL,
+       SUCCEEDED(write->CreateTextFormat((apple=preferApple&&hasAppleEmoji(write))?
+                  L"Apple Color Emoji":L"Segoe UI Emoji",nullptr,DWRITE_FONT_WEIGHT_NORMAL,
                   DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,144.f,L"en-us",&font))&&
        SUCCEEDED(factory->CreateDCRenderTarget(&props,&rt))&&SUCCEEDED(rt->BindDC(dc,&clip))&&
        SUCCEEDED(rt->CreateSolidColorBrush(D2D1_COLOR_F{.07f,.07f,.07f,1.f},&brush))){
@@ -452,13 +462,17 @@ static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
                      D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
         if(SUCCEEDED(rt->EndDraw())){
             GdiFlush();
+            // A family may be listed but its colour format unsupported by this renderer.
+            bool colour=false;
             int l=tileSize,t=tileSize,r=0,b=0;
             for(int y=0;y<tileSize;++y)for(int x=0;x<tileSize;++x){
-                if(p[y*tileSize+x]>>24){
+                DWORD pixel=p[y*tileSize+x];
+                if(pixel>>24){
+                    if(GetRValue(pixel)!=GetGValue(pixel)||GetGValue(pixel)!=GetBValue(pixel))colour=true;
                     l=lo(l,x);t=lo(t,y);r=hi(r,x+1);b=hi(b,y+1);
                 }
             }
-            if(r>l&&b>t){
+            if(r>l&&b>t&&(!apple||colour)){
                 entry.pixels=(DWORD*)malloc(tileSize*tileSize*sizeof(DWORD));
                 if(entry.pixels){
                     memcpy(entry.pixels,p,tileSize*tileSize*sizeof(DWORD));
@@ -478,6 +492,7 @@ static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
     if(dc)DeleteDC(dc);
     if(dw)FreeLibrary(dw);
     if(d2d)FreeLibrary(d2d);
+    if(apple&&!ok)return rasterFace(entry,text,false);
     return ok;
 }
 static FaceBitmap *face(const WCHAR *text){

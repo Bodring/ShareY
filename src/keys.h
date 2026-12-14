@@ -1,8 +1,7 @@
 #pragma once
 // The six commands use independent Win32 registrations. There is no keyboard hook.
-#define KEY_COUNT 6
+#include "../shared/Commands.h"
 #define KEY_ID 20
-static const UINT keyCommand[KEY_COUNT]={109,110,111,112,113,103};
 #define keyName ((LPCWSTR[]){    T(13),T(14),T(15),T(16),T(17),T(18)})
 _Static_assert(BIND_PICK==BIND_REGION+KEY_COUNT-1,"Binding preferences must stay contiguous");
 static int boundKeys[KEY_COUNT];

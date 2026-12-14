@@ -71,9 +71,7 @@ static void markControls(HDC dc,RECT clip){
     if(inStudio())markBarPaint(dc,clip,activeStyle());
 }
 static BOOL segmentHit(POINT p,POINT a,POINT b,double tol){
-    double x=b.x-a.x,y=b.y-a.y,v=p.x-a.x,w=p.y-a.y,d=x*x+y*y;
-    double t=d?max(0.,min(1.,(x*v+y*w)/d)):0;
-    x=v-x*t;y=w-y*t;return x*x+y*y<=tol*tol;
+    return sySegmentHit(p.x,p.y,a.x,a.y,b.x,b.y,tol);
 }
 static int hitObject(POINT p){
     for(int i=ed.n-1;i>=0;i--){

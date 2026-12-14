@@ -1,4 +1,5 @@
 #pragma once
+#include "../shared/IconContrast.h"
 // Tool IDs stay attached to their buttons when the user moves a row.
 enum { BAR_OPEN=1100, BAR_GROUP, BAR_PRESET=BAR_GROUP+4, BAR_CONTRAST=BAR_PRESET+3,
        BAR_LINK,BAR_MINUS,BAR_PLUS,BAR_TOOL,BAR_END=BAR_TOOL+LB_TOOLS };
@@ -124,14 +125,9 @@ static COLORREF barPlate(int i,int icon,COLORREF ink,COLORREF bg){
     BITMAP bm;
     if(!image||!GetObjectW(image,sizeof(bm),&bm)||!bm.bmBits||bm.bmBitsPixel!=32)return CLR_INVALID;
     int bgLum=(299*GetRValue(bg)+587*GetGValue(bg)+114*GetBValue(bg))/1000;
-    const BYTE *p=bm.bmBits;int n=0,ok=0,lum=0;
-    for(int j=0;j<icon*icon;j++,p+=4){
-        if(p[3]<140)continue;
-        int v=(p[2]*299+p[1]*587+p[0]*114)*255/(1000*p[3]);
-        n++;lum+=v;if(abs(v-bgLum)>=47)ok++;
-    }
-    if(n<2||ok*5>=n)return CLR_INVALID;
-    return mix(bg,lum/n>128?RGB(0,0,0):RGB(255,255,255),48);
+    int plate=syToolbarPlate(bm.bmBits,icon*icon,bgLum);
+    if(!plate)return CLR_INVALID;
+    return mix(bg,plate<0?RGB(0,0,0):RGB(255,255,255),48);
 }
 static void barIcon(HDC d,int id,int x,int y,int size,BOOL on){
     COLORREF ink=ui.fg;

@@ -4,7 +4,7 @@
 #include "MarkApi.h"
 #include <stdlib.h>
 #include <commdlg.h>
-enum { MAX_MARKS=256, MARK_HISTORY=64, MARK_PATH=32768, MARK_TEXT=4096 };
+#include "../shared/Tools.h"
 typedef struct { Mark m; int pos; BOOL add,remove; } MarkDelta;
 typedef struct {MarkCanvas c; HBITMAP bmp; HGDIOBJ prev;} Scratch;
 static struct {

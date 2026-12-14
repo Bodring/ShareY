@@ -9,26 +9,11 @@
 #include "palette.h"
 #include "UIFonts.h"
 static LPCWSTR appFaces[FIRST_USER_FACE+USER_FACE_COUNT]={L"Segoe UI",L"Segoe UI Variable Text",L"Arial",L"Calibri",L"Candara",L"Tahoma",L"Verdana",L"Trebuchet MS",L"Georgia",L"Consolas",L"Microsoft YaHei UI",L"Inter",L"Roboto",L"Open Sans",L"Noto Sans",L"PT Sans",L"IBM Plex Sans",L"Aptos",L"Ubuntu Mono",L"JetBrains Mono",L"Pixelify Sans",L"Tiny5",L"Comic Sans MS",L"",L"GNF",L"IBM Plex Mono"};
-enum {HDR, CURSOR, SHADOW, QUICK, DETECT, MAGNIFIER, COMPACT, SAVE, COPY, KEYS, FMT, QUALITY, COMPRESSION, THRESHOLD, TOOLBAR, SCALE, THEME, MODE, STYLE, ACCENT, PAPER, INK, CAPTURE_SOUND, ACTION_SOUND, BIND_REGION, BIND_MONITOR, BIND_WINDOW, BIND_VIDEO, BIND_GIF, BIND_PICK, KEEP_WARM, TOOLBAR_LINKED, RADIUS, WARM_SECONDS, LANG_OPT, FACE_OPT, CAPTION_OPT, EXPORT_SCALE, EXPORT_FILTER, SCALE_ALL, HEAD_HEIGHT, HEAD_SIZE, SHOW_LOGO, SHOW_TITLE, HEAD_SIDE, HEAD_CENTER, RESERVED_EDITOR, HISTORY_ON, FRAME_RATIO, SIDEBAR_SLIM, FRAME_BUTTONS, HEAD_FACE, ACCENT_TITLES, PIXEL_STEP, NSET};
-static struct {LPCWSTR key;int def,min,max;} 
-const meta[NSET]={
- {L"HDR",1,0,1},{L"Cursor",1,0,1},{L"Shadow",1,0,1},{L"FinishOnRelease",1,0,1},
- {L"Detect",1,0,1},{L"Magnifier",1,0,1},{L"Compact",0,0,1},{L"Save",1,0,1},
- {L"Copy",1,0,1},{L"Keys",1,0,1},{L"Format",2,0,2},{L"Quality",100,1,100},
- {L"Compression",1,0,9},{L"Threshold",2048,1,100000},{L"Toolbar",100,75,200},
- {L"Scale",100,75,200},{L"Theme",1,0,ARRAYSIZE(themes)-1},{L"Mode",2,0,2},
- {L"Style",0,0,2},{L"Accent",16777216,0,16777216},{L"Background",16777216,0,16777216},{L"Foreground",16777216,0,16777216},
- {L"CaptureSound",1,0,1},{L"ActionSound",1,0,1}, KEY_PREFS,
- {L"KeepWarm",1,0,1},{L"ToolbarLinked",1,0,1},{L"Radius",-1,-1,20},{L"WarmSeconds",0,0,20},
- {L"LanguageId",0,0,LANG_COUNT-1},{L"FontIndex",0,0,FIRST_USER_FACE-1},{L"CaptionButtons",0,0,8},
- {L"ExportScale",100,100,800},{L"ExportFilter",0,0,3},{L"ScaleAll",0,0,1},
- {L"BarHeight",40,28,54},{L"ButtonSize",16,12,24},{L"ShowLogo",1,0,1},
- {L"ShowTitle",1,0,1},{L"LeftButtons",0,0,1},{L"CenterTitle",0,0,1},{L"NativeEditor",1,0,1},
- {L"ShowRecent",1,0,1},{L"FrameRatio",0,0,4},{L"SidebarSlim",0,0,1},{L"FrameButtons",0,0,3},
- {L"HeadingFontIndex",-1,-1,FIRST_USER_FACE-1},{L"AccentTitles",0,0,1},{L"PixelStep",0,0,6}
-};
-_Static_assert(NSET<=54,"Numeric setting IDs cannot overlap FLD");
-static const int profileKeys[]={HDR,CURSOR,SHADOW,QUICK,DETECT,MAGNIFIER,SAVE,COPY,FMT,QUALITY,COMPRESSION,THRESHOLD,CAPTURE_SOUND,KEEP_WARM,WARM_SECONDS,EXPORT_SCALE,EXPORT_FILTER,SCALE_ALL,RESERVED_EDITOR,FRAME_RATIO};
+#define SY_THEME_COUNT ARRAYSIZE(themes)
+#define SY_LANG_COUNT LANG_COUNT
+#define SY_FACE_COUNT FIRST_USER_FACE
+#define SY_KEY_PREFS KEY_PREFS
+#include "../shared/Preferences.h"
 typedef struct {int values[ARRAYSIZE(profileKeys)];BOOL custom;WCHAR name[25];} CapturePreset;
 static void cleanProfileName(WCHAR *s){
     for(WCHAR *p=s;*p;p++)if(*p<32)*p=L' ';
@@ -61,12 +46,10 @@ static BOOL restorePreset(Settings *s,int index){
    if(index<0||index>2)return FALSE;
    CapturePreset *p=&s->preset[index];Settings next=*s;
    for(int i=0;i<(int)ARRAYSIZE(profileKeys);i++){
-       int k=profileKeys[i],v=p->custom?p->values[i]:meta[k].def;
+       int k=profileKeys[i],v=p->custom?p->values[i]:syProfileDefault(index,k);
        if(v<meta[k].min||v>meta[k].max)return FALSE;
        next.v[k]=v;
    }
-   if(!p->custom&&index==1){next.v[SAVE]=0;next.v[KEEP_WARM]=0;}
-   if(!p->custom&&index==2){next.v[COPY]=0;next.v[FMT]=0;}
    if(!next.v[COPY]&&!next.v[SAVE])return FALSE;
    *s=next;return TRUE;
 }

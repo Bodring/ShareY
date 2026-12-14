@@ -2,6 +2,7 @@
 // Inline native properties. One geometry table for drawing and hit-testing.
 // No child windows or modal loop. The parent owns history and style persistence.
 #include "MarkApi.h"
+#include "../shared/Tools.h"
 #include <stdlib.h>
 enum {
     MBP_STROKE=1, MBP_FILL, MBP_OUTLINE, MBP_WIDTH, MBP_RADIUS, MBP_DASH,
@@ -25,22 +26,7 @@ static struct {
     double hue,sat,val,cachedHue;
     WCHAR input[LF_FACESIZE];
 } mbp;
-static LPCWSTR const mbSymbols[]={
-    L"😀",L"😃",L"😂",L"😊",L"😉",L"😍",L"😎",L"🥳",L"🤔",L"😲",L"😅",L"😭",
-    L"😡",L"🙄",L"🤗",L"🙃",L"😱",L"😴",L"👍",L"👎",L"👏",L"🙏",L"👌",L"✌",
-    L"👀",L"👋",L"💪",L"🔥",L"❤",L"💔",L"⭐",L"⚡",L"💡",L"📌",L"🚀",L"🎉",
-    L"✅",L"❌",L"⚠",L"❓",L"⏰",L"💬"
-};
-// Standard 24-bit sRGB swatches. Transparency is a separate control.
-static DWORD const mbColors[]={
-    0xff5252,0xff4081,0x2196f3,0x00bcd4,0xb0bec5,0x202124,
-    0xe53935,0xe91e63,0x1976d2,0x00796b,0x78909c,0x414141,
-    0xff7043,0xc2185b,0x7986cb,0x26c6da,0x607d8b,0x666666,
-    0xf4511e,0x9c27b0,0x5c6bc0,0x5f9ea0,0x455a64,0x999999,
-    0xff9800,0xba68c8,0x673ab7,0x009688,0x4caf50,0xbdbdbd,
-    0xffc107,0xab47bc,0x512da8,0x00c853,0x8bc34a,0xe0e0e0,
-    0xffeb3b,0x8e24aa,0x4527a0,0x00897b,0x388e3c,0xffffff
-};
+#include "../shared/MarkPalette.h"
 static COLORREF mbSwatch(int index){
     DWORD c=mbColors[index];return RGB(c>>16,c>>8,c);
 }
@@ -164,18 +150,19 @@ static void markBarLayout(HWND w,int tool){
     if(!lb.visible||tool<5||tool>22||tool==18)return;
     int ids[12],count=0,wide=10;
     static const int sizes[]={0,44,44,44,61,63,54,113,64,28,48,80,72};
-    if((tool>=5&&tool<=12)||tool==16||tool==17||tool==21)ids[count++]=MBP_STROKE;
-    if(mbIsText())ids[count++]=MBP_OUTLINE;
-    if(mbIsText()||tool==5||tool==6||tool==16)ids[count++]=MBP_FILL;
-    if((tool>=5&&tool<=12)||tool==16||tool==21)ids[count++]=MBP_WIDTH;
-    if(tool==5||tool==10||tool==11)ids[count++]=MBP_RADIUS;
-    if((tool>=5&&tool<=9)||tool==12)ids[count++]=MBP_DASH;
-    if(mbIsText()){
+    unsigned props=syToolProperties(tool);
+    if(props&SY_INK)ids[count++]=MBP_STROKE;
+    if(props&SY_OUTLINE)ids[count++]=MBP_OUTLINE;
+    if(props&SY_FILL)ids[count++]=MBP_FILL;
+    if(props&SY_WIDTH)ids[count++]=MBP_WIDTH;
+    if(props&SY_RADIUS)ids[count++]=MBP_RADIUS;
+    if(props&SY_DASH)ids[count++]=MBP_DASH;
+    if(props&SY_FONT){
         ids[count++]=MBP_FACE;ids[count++]=MBP_SIZE;ids[count++]=MBP_BOLD;
     }
-    if(tool==15)ids[count++]=MBP_SYMBOL;
-    if(tool>=13&&tool<=15)ids[count++]=MBP_OPACITY;
-    if(tool>=19)ids[count++]=MBP_STRENGTH;
+    if(props&SY_SYMBOL)ids[count++]=MBP_SYMBOL;
+    if(props&SY_OPACITY)ids[count++]=MBP_OPACITY;
+    if(props&SY_STRENGTH)ids[count++]=MBP_STRENGTH;
     if(!count)return;
     for(int j=0;j<count;j++)wide+=sizes[ids[j]]+3;
     int room=lb.work.right-lb.work.left;

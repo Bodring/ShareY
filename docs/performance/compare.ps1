@@ -7,6 +7,7 @@ Point -ShareY at an extracted portable build. Close both apps first.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ShareY,
+    [string]$BaselineShareY,
     [string]$ShareX = "$env:ProgramFiles\ShareX\ShareX.exe",
     [ValidateRange(1,30)][int]$Pairs = 8,
     [string]$Output = (Join-Path $PWD 'measurements.csv')
@@ -15,8 +16,10 @@ $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess -or !$IsWindows) { throw 'Use 64-bit PowerShell on Windows.' }
 if (Test-Path -LiteralPath $Output) { throw 'Choose a new output file.' }
 $Y = (Get-Item -LiteralPath $ShareY).FullName
-$X = (Get-Item -LiteralPath $ShareX).FullName
-if ((Split-Path $Y -Leaf) -ne 'ShareY.exe' -or (Split-Path $X -Leaf) -ne 'ShareX.exe') { throw 'Check executable names.' }
+$other = if ($BaselineShareY) { 'Baseline' } else { 'ShareX' }
+$X = (Get-Item -LiteralPath $(if ($BaselineShareY) { $BaselineShareY } else { $ShareX })).FullName
+$expected = if ($BaselineShareY) { 'ShareY.exe' } else { 'ShareX.exe' }
+if ((Split-Path $Y -Leaf) -ne 'ShareY.exe' -or (Split-Path $X -Leaf) -ne $expected -or $Y -eq $X) { throw 'Check executable names.' }
 if (Get-Process -Name ShareX,LiteCapture -ErrorAction SilentlyContinue) { throw 'Close ShareX or finish the active capture first.' }
 if (Get-Process -Name ShareY -ErrorAction SilentlyContinue) { throw 'Close ShareY first.' }
 if (!('TrayBenchmark' -as [type])) {
@@ -66,8 +69,8 @@ public static class TrayBenchmark {
 }
 
 function Measure-TrayLaunch([string]$App, [int]$Pair, [int]$Order) {
-    $isY = $App -eq 'ShareY'
-    $file = if ($isY) { $Y } else { $X }
+    $isY = $App -ne 'ShareX'
+    $file = if ($App -eq 'ShareY') { $Y } else { $X }
     $p = [Diagnostics.Process]::new()
     $p.StartInfo.FileName = $file
     $p.StartInfo.WorkingDirectory = Split-Path -LiteralPath $file
@@ -111,7 +114,7 @@ function Measure-TrayLaunch([string]$App, [int]$Pair, [int]$Order) {
 
 # Pair 0 warms both executables and the measurement code. Keep it in the CSV.
 for ($pair=0; $pair -le $Pairs; $pair++) {
-    $apps = if ($pair % 2) { 'ShareY','ShareX' } else { 'ShareX','ShareY' }
+    $apps = if ($pair % 2) { 'ShareY',$other } else { $other,'ShareY' }
     for ($i=0; $i -lt 2; $i++) {
         $rows = @(Measure-TrayLaunch -App $apps[$i] -Pair $pair -Order ($i+1))
         $rows | Export-Csv -Encoding utf8 -LiteralPath $Output -Append

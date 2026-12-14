@@ -41,11 +41,7 @@ static LPCWSTR lookText(int id){
 }
 
 // Keep this list explicit: adding an app preference must never make it public.
-static const int lookFields[]={
-    THEME,MODE,ACCENT,PAPER,INK,STYLE,RADIUS,SCALE,FACE_OPT,CAPTION_OPT,
-    HEAD_HEIGHT,HEAD_SIZE,SHOW_LOGO,SHOW_TITLE,HEAD_SIDE,HEAD_CENTER,
-    TOOLBAR_LINKED,TOOLBAR,COMPACT,HEAD_FACE,ACCENT_TITLES,PIXEL_STEP
-};
+#include "../shared/AppearanceFields.h"
 // The active palette stays in the original fields. Preserve which side it
 // belongs to even when exporting on a PC with a different Windows theme.
 enum { LOOK_CAP=4096, LOOK_FIELDS=ARRAYSIZE(lookFields), LOOK_SIDE=LOOK_FIELDS,

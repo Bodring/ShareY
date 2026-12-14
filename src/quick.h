@@ -135,12 +135,10 @@ static void cancelEarly(void){
     if(shot.ctl)InterlockedExchange(&shot.ctl->phase,CANCELLED);
     selectionFinished();
 }
-static const POINT ratios[]={{1,1},{1,1},{4,3},{16,9},{9,16}};
+#include "../shared/Geometry.h"
 static POINT fitRatio(POINT start,POINT end,int ratio){
-    if(ratio<1||ratio>4)return end;
-    POINT unit=ratios[ratio];
-    int count=min(labs(end.x-start.x)/unit.x,labs(end.y-start.y)/unit.y);
-    return (POINT){start.x+(end.x<start.x?-1:1)*count*unit.x,start.y+(end.y<start.y?-1:1)*count*unit.y};
+    SYPoint point=syFitRatio((SYPoint){start.x,start.y},(SYPoint){end.x,end.y},ratio);
+    return (POINT){point.x,point.y};
 }
 static POINT framePoint(POINT p){
     Session* s=shot.ctl;
@@ -292,7 +290,6 @@ static void paintEarly(HDC dc,RECT clip){
     if(shot.mark.active)paintRegion(dc);
     if(shot.pointerKnown)infoPlate(dc,shot.pointerBox,shot.pointerLabel);
 }
-enum { GRIP_LEFT=1, GRIP_RIGHT=2, GRIP_TOP=4, GRIP_BOTTOM=8, GRIP_MOVE=16 };
 static int gripAt(RECT r,POINT p){
     if(p.x<r.left-7||p.x>r.right+7||p.y<r.top-7||p.y>r.bottom+7)return 0;
     int dx=min(7,(r.right-r.left-2)/2),dy=min(7,(r.bottom-r.top-2)/2);
@@ -314,30 +311,8 @@ static void setFrameCursor(int grip){
 // All review edits start from the initial rectangle and cursor position.
 // Reversing the drag after reaching a boundary must restore the original.
 static RECT adjustFrame(RECT r,int grip,LONG dx,LONG dy,int ratio){
-    LONG w=shot.ctl->width,h=shot.ctl->height;
-    if(grip==GRIP_MOVE){
-        OffsetRect(&r,max(-r.left,min(dx,w-r.right)),max(-r.top,min(dy,h-r.bottom)));
-        return r;
-    }
-    BOOL left=(grip&GRIP_LEFT)!=0,top=(grip&GRIP_TOP)!=0;
-    if(left)r.left=max(0,min(r.left+dx,r.right-3));
-    if(top)r.top=max(0,min(r.top+dy,r.bottom-3));
-    if(grip&GRIP_RIGHT)r.right=min(w,max(r.left+3,r.right+dx));
-    if(grip&GRIP_BOTTOM)r.bottom=min(h,max(r.top+3,r.bottom+dy));
-    if(ratio>0&&ratio<(int)ARRAYSIZE(ratios)){
-        POINT unit=ratios[ratio];
-        LONG nx=(r.right-r.left+unit.x/2)/unit.x,ny=(r.bottom-r.top+unit.y/2)/unit.y;
-        LONG count=!(grip&(GRIP_LEFT|GRIP_RIGHT))?ny:
-                   !(grip&(GRIP_TOP|GRIP_BOTTOM))?nx:min(nx,ny);
-        LONG maxCount=min((left?r.right:w-r.left)/unit.x,(top?r.bottom:h-r.top)/unit.y);
-        LONG minCount=max((unit.x+2)/unit.x,(unit.y+2)/unit.y);
-        if(maxCount>=minCount){
-            count=max(minCount,min(maxCount,count));
-            if(left)r.left=r.right-count*unit.x;else r.right=r.left+count*unit.x;
-            if(top)r.top=r.bottom-count*unit.y;else r.bottom=r.top+count*unit.y;
-        }
-    }
-    return r;
+    SYBox box=syAdjustFrame((SYBox){r.left,r.top,r.right,r.bottom},grip,dx,dy,ratio,shot.ctl->width,shot.ctl->height);
+    return (RECT){box.left,box.top,box.right,box.bottom};
 }
 static BOOL reviewMouse(HWND w,UINT message,POINT p){
     RECT r=selectionRect();p=framePoint(p);
