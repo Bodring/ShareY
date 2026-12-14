@@ -120,16 +120,33 @@ actor Delivery {
                 UserDefaults.standard.set("Последний файл отправлен", forKey: "DeliveryStatus")
             }
         } catch {
-            UserDefaults.standard.set("Ошибка отправки. Файл в очереди. \(error.localizedDescription)", forKey: "DeliveryStatus")
+            UserDefaults.standard.set("\(uiString("Ошибка отправки. Файл в очереди.")) \(error.localizedDescription)", forKey: "DeliveryStatus")
         }
+    }
+
+    static func publish(_ file: URL, in folder: URL) throws {
+        let fm = FileManager.default
+        let output = folder.appending(path: file.lastPathComponent)
+        guard folder.resolvingSymlinksInPath().standardizedFileURL.path !=
+                file.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        if fm.fileExists(atPath: output.path) {
+            let info = try output.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard info.isRegularFile == true, info.isSymbolicLink != true,
+                  fm.contentsEqual(atPath: file.path, andPath: output.path) else { throw CocoaError(.fileWriteFileExists) }
+            return
+        }
+        let staging = folder.appending(path: ".sharey-" + UUID().uuidString + ".tmp")
+        try fm.copyItem(at: file, to: staging)
+        defer { try? fm.removeItem(at: staging) }
+        try fm.moveItem(at: staging, to: output)
     }
 
     private func deliver(_ file: URL, to target: Destination) async throws {
         guard let address = target.endpoint else { throw URLError(.badURL) }
         if target.kind == .folder {
-            let output = address.appending(path: file.lastPathComponent)
-            if FileManager.default.contentsEqual(atPath: file.path, andPath: output.path) { return }
-            try FileManager.default.copyItem(at: file, to: output)
+            try Self.publish(file, in: address)
             return
         }
         let post = target.kind == .post
@@ -139,6 +156,7 @@ actor Delivery {
         request.timeoutInterval = 60
         request.httpMethod = post ? "POST" : "PUT"
         if post {
+            request.setValue(file.deletingPathExtension().lastPathComponent, forHTTPHeaderField: "Idempotency-Key")
             let boundary = UUID().uuidString
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
             if !secret.isEmpty { request.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization") }
@@ -173,8 +191,8 @@ struct DeliverySettings: View {
     var body: some View {
         Section("Облако и сервер") {
             if let current {
-                Text("Автоотправка · \(current.address)").textSelection(.enabled)
-                Text(current.onlyRemote ? "После отправки снимок удаляется из очереди" : "Сохраняется локальная копия")
+                Text("\(uiString("Автоотправка")) · \(current.address)").textSelection(.enabled)
+                Text(uiString(current.onlyRemote ? "После отправки снимок удаляется из очереди" : "Сохраняется локальная копия"))
                 HStack {
                     Button("Повторить") { Task { await Delivery.shared.retry() } }
                     Button("Отключить и забыть") {
@@ -186,7 +204,7 @@ struct DeliverySettings: View {
                 }
             } else {
                 Picker("Назначение", selection: $draft.kind) {
-                    ForEach(Destination.Kind.allCases, id: \.self) { kind in Text(kind.rawValue).tag(kind) }
+                    ForEach(Destination.Kind.allCases, id: \.self) { kind in Text(uiString(kind.rawValue)).tag(kind) }
                 }.onChange(of: draft.kind) {
                     secret = ""
                     draft.user = ""
@@ -198,7 +216,7 @@ struct DeliverySettings: View {
                 }
                 if draft.kind == .folder {
                     HStack {
-                        Text(draft.address.isEmpty ? "Папка не выбрана" : draft.address).lineLimit(1).truncationMode(.middle)
+                        Text(draft.address.isEmpty ? uiString("Папка не выбрана") : draft.address).lineLimit(1).truncationMode(.middle)
                         Button("Выбрать…") {
                             let panel = NSOpenPanel()
                             panel.canChooseFiles = false
@@ -209,12 +227,12 @@ struct DeliverySettings: View {
                 } else {
                     TextField("HTTPS-адрес", text: $draft.address)
                     if draft.kind != .post { TextField("Логин", text: $draft.user) }
-                    SecureField(draft.kind == .post ? "Токен Bearer (необязательно)" : "Пароль приложения", text: $secret)
+                    SecureField(uiString(draft.kind == .post ? "Токен Bearer (необязательно)" : "Пароль приложения"), text: $secret)
                 }
                 Toggle("Хранить только в месте назначения", isOn: $draft.onlyRemote)
                 Button("Включить автоотправку…") { confirming = true }.disabled(draft.endpoint == nil)
             }
-            if !status.isEmpty { Text(status).textSelection(.enabled) }
+            if !status.isEmpty { Text(uiString(status)).textSelection(.enabled) }
             Button("Открыть очередь") {
                 do {
                     try FileManager.default.createDirectory(at: Delivery.queue, withIntermediateDirectories: true)

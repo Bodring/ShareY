@@ -257,11 +257,11 @@ private struct WorkspaceContents: View {
             Spacer()
             Circle().fill(model.recording != nil ? .red : !model.hasAccess || !model.conflicts.isEmpty ? .orange : .green)
                 .frame(width: 7, height: 7)
-            Text(model.status).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).help(model.status)
+            Text(uiString(model.status)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).help(uiString(model.status))
             if let key = model.recording {
                 Button("Остановить") { run(key) }.disabled(!model.enabled(key)).foregroundStyle(.red)
             } else if !model.hasAccess {
-                Button(model.requested ? "Настройки macOS…" : "Дать доступ…") { model.window?.requestAccess?() }
+                Button(uiString(model.requested ? "Настройки macOS…" : "Дать доступ…")) { model.window?.requestAccess?() }
                     .disabled(model.busy).foregroundStyle(accent)
             } else if !model.conflicts.isEmpty {
                 Button("Повторить") { model.window?.retryKeys?() }.foregroundStyle(accent)
@@ -280,7 +280,7 @@ private struct WorkspaceContents: View {
             HStack(spacing: 12) {
                 ShareGlyph(id.icon,railIcon).frame(width:max(20,railIcon))
                 if !compact {
-                    Text(id.rawValue).lineLimit(1).minimumScaleFactor(0.9)
+                    Text(id.title).lineLimit(1).minimumScaleFactor(0.9)
                     Spacer(minLength: 0)
                     if id == .search { Text("⌘F").font(.caption).foregroundStyle(.secondary) }
                     if id == .capture || id == .record { ShareGlyph("submenu", 13).opacity(0.7) }
@@ -293,7 +293,7 @@ private struct WorkspaceContents: View {
             .overlay(alignment: .leading) {
                 if active { Capsule().fill(accent).frame(width: 3, height: 22).offset(x: -5) }
             }
-        }.help(id.rawValue).accessibilityLabel(id.rawValue)
+        }.help(id.title).accessibilityLabel(id.title)
     }
 
     @ViewBuilder private func navigation(compact: Bool) -> some View {
@@ -357,7 +357,7 @@ private struct WorkspaceContents: View {
         let warning = scheme == .dark
             ? Color(.sRGB, red: 1, green: 0.76, blue: 0.38)
             : Color(.sRGB, red: 0.55, green: 0.24, blue: 0.02)
-        return Text(prefs[KEYS] == 0 ? "" : conflict ? "Занято" : key.label)
+        return Text(prefs[KEYS] == 0 ? "" : conflict ? uiString("Занято") : key.label)
             .font(.system(size: 13, weight: .medium)).foregroundStyle(conflict ? warning : foreground.opacity(0.62))
     }
 
@@ -374,7 +374,7 @@ private struct WorkspaceContents: View {
                         ShareGlyph("submenu", 12)
                     }
                 }
-                Text(model.page.rawValue).fontWeight(.semibold).foregroundStyle(accent)
+                Text(model.page.title).fontWeight(.semibold).foregroundStyle(accent)
                 Spacer()
                 if model.page == .capture || model.page == .record {
                     Button { model.go(model.page == .capture ? .region : .video) } label: {
@@ -418,8 +418,8 @@ private struct WorkspaceContents: View {
                     .background((primary ? accent : foreground).opacity(primary ? 0.14 : 0.055),
                                 in: RoundedRectangle(cornerRadius: prefs.corner(10)))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(name).font(uiFont(dense ? 14 : 15,weight:.semibold))
-                    Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(uiString(name)).font(uiFont(dense ? 14 : 15,weight:.semibold))
+                    Text(uiString(detail)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer()
                 if let key { shortcut(key) }
@@ -457,7 +457,7 @@ private struct WorkspaceContents: View {
                     .background(foreground.opacity(0.045), in: RoundedRectangle(cornerRadius: prefs.corner(10)))
             }
             HStack {
-                Button("Повторить область  " + Hotkey.repeatRegion.label) { run(.repeatRegion) }
+                Button(uiString("Повторить область") + "  " + Hotkey.repeatRegion.label) { run(.repeatRegion) }
                 Menu("Ещё") {
                     ForEach(NSScreen.screens.indices,id:\.self) { i in
                         if let screen = NSScreen.screens.dropFirst(i).first {
@@ -498,7 +498,7 @@ private struct WorkspaceContents: View {
                             }
                         }
                     }
-                    Button("Скопировать текст последнего снимка   " + Hotkey.ocr.label) { run(.ocr) }
+                    Button(uiString("Скопировать текст последнего снимка") + "   " + Hotkey.ocr.label) { run(.ocr) }
                         .disabled(!model.enabled(.ocr))
                 }
             }
@@ -516,9 +516,9 @@ private struct WorkspaceContents: View {
                     let gif = key == .gif
                     let format = gif ? "GIF" : "MP4"
                     VStack(spacing: 0) {
-                        action("Область в " + format, gif ? "record-gif" : "record", "Повторите сочетание для остановки", key: key) { run(key) }
+                        action(uiString("Область в") + " " + format, gif ? "record-gif" : "record", "Повторите сочетание для остановки", key: key) { run(key) }
                         Divider().padding(.leading, 73)
-                        action("Монитор в " + format, "capture-monitor", "Весь экран под указателем") { model.window?.fullRecording?(gif) }
+                        action(uiString("Монитор в") + " " + format, "capture-monitor", "Весь экран под указателем") { model.window?.fullRecording?(gif) }
                     }.background(foreground.opacity(0.045), in: RoundedRectangle(cornerRadius: prefs.corner(12)))
                 }
                 Text("Звук и качество MP4 настраиваются в «Видео и GIF». Пауза доступна в меню ShareY.").foregroundStyle(.secondary)
@@ -532,12 +532,12 @@ private struct WorkspaceContents: View {
                 .textFieldStyle(.roundedBorder).controlSize(.large).focused($searching).onAppear { searching = true }
             let hits = SectionID.allCases.filter { id in
                 id != .search && (id != .gallery || prefs[HISTORY_ON] == 1) &&
-                (query.isEmpty || (id.rawValue + " " + id.keywords).localizedCaseInsensitiveContains(query))
+                (query.isEmpty || (id.title + " " + id.rawValue + " " + id.keywords).localizedCaseInsensitiveContains(query))
             }
             if hits.isEmpty { Text("Ничего не найдено").foregroundStyle(.secondary) }
             ForEach(hits, id: \.self) { hit in
                 Button { model.go(hit) } label: {
-                    HStack { ShareGlyph(hit.icon); Text(hit.rawValue); Spacer(); ShareGlyph("submenu", 14) }.padding(6)
+                    HStack { ShareGlyph(hit.icon); Text(hit.title); Spacer(); ShareGlyph("submenu", 14) }.padding(6)
                 }.buttonStyle(WorkspaceButton.row)
             }
         }

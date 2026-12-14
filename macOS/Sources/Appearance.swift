@@ -46,15 +46,26 @@ extension Preferences {
     mutating func importAppearance(_ content:String) throws {
         let invalid = CocoaError(.fileReadCorruptFile)
         guard content.utf8.count <= 4096 else { throw invalid }
-        let lines = content.trimmingCharacters(in:CharacterSet(charactersIn:"\u{FEFF}")).split(whereSeparator:\.isNewline)
+        let body = content.hasPrefix("\u{FEFF}") ? String(content.dropFirst()) : content
+        let normalized = body.replacingOccurrences(of:"\r\n",with:"\n")
+        guard normalized.utf8.allSatisfy({ $0 == 10 || (32...126).contains($0) }) else { throw invalid }
+        let lines = normalized.split(separator:"\n")
+        var fontReferences = Set<String>()
         guard let header = lines.first,["[ShareY.Appearance.v1]","[ShareY.Appearance.v2]","[ShareX-Lite.Appearance.v1]"].contains(String(header)) else { throw invalid }
         var fields:[String:Int] = [:]
         for line in lines.dropFirst() {
             let parts = line.split(separator:"=",omittingEmptySubsequences:false)
             guard parts.count == 2 else { throw invalid }
             let key = String(parts[0])
-            if ["BodyFontSHA256","HeadingFontSHA256"].contains(key),parts[1].count == 64,parts[1].allSatisfy(\.isHexDigit) { continue }
-            guard fields[key] == nil,let value = Int(parts[1]) else { throw invalid }
+            if ["BodyFontSHA256","HeadingFontSHA256"].contains(key) {
+                guard fontReferences.insert(key).inserted, parts[1].count == 64,
+                      parts[1].allSatisfy(\.isHexDigit) else { throw invalid }
+                continue // Local font references never trigger a file lookup on another system.
+            }
+            let digits = parts[1].hasPrefix("-") ? parts[1].dropFirst() : parts[1]
+            guard fields[key] == nil, (1...9).contains(digits.count), digits.allSatisfy(\.isNumber),
+                  let value = Int(parts[1]) else { throw invalid }
+            if ["RaisedButtons","FillOnly"].contains(key), parts[1] != "1" { throw invalid }
             fields[key] = value
         }
         var draft = self
@@ -68,6 +79,7 @@ extension Preferences {
             return value
         }
         for key in Self.appearanceKeys { draft[key] = try read(key) }
+        draft.otherPalette = [draft[THEME],16777216,16777216,16777216]
         draft.paletteSide = 0
         if header == "[ShareY.Appearance.v2]" {
             guard let side = fields.removeValue(forKey:"PaletteSide"), [1,2].contains(side),
@@ -113,7 +125,7 @@ struct SidebarPreferences:View {
             ForEach(layout.order,id:\.self) { section in
                 HStack {
                     Image(systemName:"line.3.horizontal")
-                    Toggle(section.rawValue,isOn:Binding(get:{ !layout.hidden.contains(section) }, set:{ active in
+                    Toggle(section.title,isOn:Binding(get:{ !layout.hidden.contains(section) }, set:{ active in
                         var hidden = layout.hidden
                         if active { hidden.remove(section) } else { hidden.insert(section) }
                         value = SidebarLayout.encode(layout.order,hidden)

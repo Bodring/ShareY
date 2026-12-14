@@ -79,8 +79,9 @@ static void moveItems(void);
 static BOOL titleInBar(void);
 static BOOL alPickFolder(HWND,WCHAR*);
 static int alMenu(Entry*,int,POINT);
-static int alTop(void){return 200;}
-static int alLeft(void){return ui.rail+(ui.cw-ui.rail>=746?40:26);}
+static BOOL alStackFilters(void){return ui.workspace.stackFilters&&al&&al->tab!=2;}
+static int alTop(void){return alStackFilters()?238:200;}
+static int alLeft(void){return ui.rail+(ui.cw-ui.rail>=746?40:ui.workspace.inset);}
 static int alRight(void){return ui.cw-36;}
 static int alEnd(void){return alRight()-24;}
 static void alRedraw(void){

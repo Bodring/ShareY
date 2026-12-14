@@ -58,7 +58,7 @@ struct SettingsView: View {
     }
 
     private func toggle(_ label: String, _ id: Int) -> some View {
-        Toggle(label, isOn: Binding(get: { preferences[id] == 1 }, set: { value in
+        Toggle(uiString(label), isOn: Binding(get: { preferences[id] == 1 }, set: { value in
             preferences[id] = value ? 1 : 0
             if preferences[SAVE] == 0 && preferences[COPY] == 0 {
                 preferences[id == SAVE ? COPY : SAVE] = 1
@@ -76,17 +76,17 @@ struct SettingsView: View {
     }
 
     private func choice(_ title: String, _ selected: Binding<Int>, _ choices: [String]) -> some View {
-        Picker(title, selection: selected) {
-            ForEach(choices.indices, id: \.self) { i in Text(choices[i]).tag(i) }
+        Picker(uiString(title), selection: selected) {
+            ForEach(choices.indices, id: \.self) { i in Text(uiString(choices[i])).tag(i) }
         }
     }
 
     private func preset(_ label: String, _ selected: Binding<Int>, gif: Bool) -> some View {
-        Picker(label, selection: selected) {
+        Picker(uiString(label), selection: selected) {
             ForEach(0..<3, id: \.self) { i in
                 let options = RecordingOptions(gif: gif, preset: i, cursor: true)
-                let size = options.maxWidth == 0 ? "до 4K" : "\(options.maxWidth) px"
-                Text("\(["Компактный", "Баланс", "Высокое качество"][i]) · \(options.fps) к/с · \(size)").tag(i)
+                let size = options.maxWidth == 0 ? uiString("до 4K") : "\(options.maxWidth) px"
+                Text("\(uiString(["Компактный", "Баланс", "Высокое качество"][i])) · \(options.fps) \(uiString("кадр/с")) · \(size)").tag(i)
             }
         }
     }
@@ -115,12 +115,12 @@ struct SettingsView: View {
                     ToolStrip(tools: ToolbarOrder(order).visible)
                     Button("Настроить панель…") { navigate(.toolbar) }
                     toggle("Быстрый снимок при отпускании мыши", QUICK)
-                    Text(preferences[QUICK] == 1 ? "Удерживайте пробел при отпускании мыши, чтобы остаться в редакторе." :
-                         "После выделения добавьте разметку. Enter сохраняет результат, Esc отменяет снимок.")
+                    Text(uiString(preferences[QUICK] == 1 ? "Удерживайте пробел при отпускании мыши, чтобы остаться в редакторе." :
+                         "После выделения добавьте разметку. Enter сохраняет результат, Esc отменяет снимок."))
                         .foregroundStyle(.secondary)
                 }
                 Section("Выделение") {
-                    Stepper(delay == 0 ? "Без задержки" : "Задержка снимка — \(delay) с",value:$delay,in:0...10)
+                    Stepper(delay == 0 ? uiString("Без задержки") : "\(uiString("Задержка снимка")) — \(delay) \(uiString("с"))",value:$delay,in:0...10)
                     Toggle("Исключать окна Центра уведомлений",isOn:$excludeNotifications)
                     #if arch(arm64)
                     Toggle("Захватывать HDR на Apple Silicon",isOn:$hdr)
@@ -161,7 +161,7 @@ struct SettingsView: View {
                                 set: { preferences.clipboardSeconds = $0; save() }
                             )) {
                                 ForEach(Preferences.clipboardIntervals, id: \.self) { seconds in
-                                    Text(seconds < 60 ? "\(seconds) сек." : "\(seconds / 60) мин.").tag(seconds)
+                                    Text(seconds < 60 ? "\(seconds) \(uiString("с"))" : "\(seconds / 60) \(uiString("мин."))").tag(seconds)
                                 }
                             }
                             Text("ShareY удалит только свой снимок, если вы ничего не скопируете после него. Таймер работает, пока приложение запущено.")
@@ -198,7 +198,7 @@ struct SettingsView: View {
             else { preferences[RADIUS] = value }
             save()
         })
-        Toggle(toolbar ? "Скругление как в приложении" : "Стандартное скругление",
+        Toggle(uiString(toolbar ? "Скругление как в приложении" : "Стандартное скругление"),
                isOn: Binding(get: { radius < 0 }, set: { selection.wrappedValue = $0 ? -1 : inherited }))
         if radius >= 0 {
             HStack(spacing: 12) {
@@ -218,7 +218,7 @@ struct SettingsView: View {
             choice("Плотность",value(COMPACT),["Обычная","Плотная"])
             Picker("Шрифт",selection:value(FACE_OPT)) {
                 ForEach(Preferences.faces.keys.sorted(),id:\.self) { id in
-                    Text(Preferences.faces[id]!).tag(id)
+                    Text(uiString(Preferences.faces[id]!)).tag(id)
                 }
             }
             HStack {
@@ -311,7 +311,7 @@ struct SettingsView: View {
             Section("Хранение") {
                 Picker("Перемещать старые снимки в Корзину",selection:$expireDays) {
                     Text("Никогда").tag(0)
-                    ForEach([7,30,90],id:\.self) { Text("Через \($0) дн.").tag($0) }
+                    ForEach([7,30,90],id:\.self) { Text("\($0) \(uiString("дн."))").tag($0) }
                 }
                 if expireDays > 0 {
                     Text("При запуске проверяются последние 2048 снимков ShareY в основной папке. Только новые снимки с включённой историей и очисткой. Избранные и изменённые файлы сохраняются.").foregroundStyle(.secondary)
@@ -376,7 +376,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-                if !connection.isEmpty { Text(connection) }
+                if !connection.isEmpty { Text(uiString(connection)) }
             }
     }
     private var transferSettings: some View {
@@ -432,9 +432,9 @@ private struct RecordingSettings: View {
     @AppStorage("GIFColors") private var gifColors = 0
 
     private func choice(_ title:String,_ value:Binding<Int>,_ options:[Int],_ unit:String) -> some View {
-        Picker(title,selection:value) {
+        Picker(uiString(title),selection:value) {
             Text("По профилю").tag(0)
-            ForEach(options,id:\.self) { n in Text("\(n) \(unit)").tag(n) }
+            ForEach(options,id:\.self) { n in Text("\(n) \(uiString(unit))").tag(n) }
         }
     }
     var body:some View {

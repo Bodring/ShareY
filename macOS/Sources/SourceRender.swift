@@ -6,6 +6,9 @@ struct RenderRequest: Encodable {
     let x, y, w, h, percent, width, height: Int
 
     init(rect: CGRect, scale: Int) throws {
+        guard (100...800).contains(scale), rect.width > 0, rect.height > 0,
+              [rect.minX,rect.minY,rect.maxX,rect.maxY].allSatisfy({ (0...16384).contains($0) && $0.rounded() == $0 })
+        else { throw CocoaError(.fileReadTooLarge) }
         x = Int(rect.minX)
         y = Int(rect.minY)
         w = Int(rect.width)
@@ -13,8 +16,7 @@ struct RenderRequest: Encodable {
         percent = scale
         width = (w * scale + 50) / 100
         height = (h * scale + 50) / 100
-        guard x >= 0, y >= 0, (100...800).contains(scale),
-              Self.valid(width, height) else { throw CocoaError(.fileReadTooLarge) }
+        guard Self.valid(width, height) else { throw CocoaError(.fileReadTooLarge) }
     }
 
     static func valid(_ width: Int, _ height: Int) -> Bool {
@@ -82,11 +84,11 @@ enum SourceRender {
         preview.heightAnchor.constraint(equalToConstant: preview.frame.height).isActive = true
         stack.frame = CGRect(origin: .zero, size: stack.fittingSize)
         let alert = NSAlert()
-        alert.messageText = "Выберите область и масштаб"
-        alert.informativeText = "Потяните мышью для обрезки. Один щелчок вернёт исходную область."
+        alert.messageText = uiString("Выберите область и масштаб")
+        alert.informativeText = uiString("Потяните мышью для обрезки. Один щелчок вернёт исходную область.")
         alert.accessoryView = stack
-        alert.addButton(withTitle: "Открыть в редакторе")
-        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: uiString("Открыть в редакторе"))
+        alert.addButton(withTitle: uiString("Отмена"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         return try RenderRequest(rect: preview.crop, scale: [100, 150, 200, 300, 400, 600, 800][scale.indexOfSelectedItem])
@@ -103,12 +105,12 @@ enum SourceRender {
         var index = 1
         if document.numberOfPages > 1 {
             let alert = NSAlert()
-            alert.messageText = "Страница PDF от 1 до \(document.numberOfPages)"
+            alert.messageText = "\(uiString("Страница PDF от 1 до")) \(document.numberOfPages)"
             let field = NSTextField(string: "1")
             field.frame = NSRect(x: 0, y: 0, width: 160, height: 26)
             alert.accessoryView = field
-            alert.addButton(withTitle: "Открыть")
-            alert.addButton(withTitle: "Отмена")
+            alert.addButton(withTitle: uiString("Открыть"))
+            alert.addButton(withTitle: uiString("Отмена"))
             guard alert.runModal() == .alertFirstButtonReturn else { return nil }
             index = field.integerValue
         }
@@ -149,6 +151,8 @@ enum SourceRender {
         }
         let preview = try render(RenderRequest(rect: full, scale: 100))
         guard let selection = try select(preview) else { return nil }
+        guard selection.x + selection.w <= preview.width, selection.y + selection.h <= preview.height
+        else { throw CocoaError(.fileReadCorruptFile) }
         return try render(selection)
     }
 }

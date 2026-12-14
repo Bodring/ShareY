@@ -285,7 +285,7 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
         if(!testing)return 160;
         action(mainWnd,PAGE+13);
         WCHAR version[96];aboutVersion(version);
-        if(ui.tab!=13||railOrder[railIndex(ui.tab)]!=13||!wcsstr(version,ui.version+1)||
+        if(ui.tab!=13||ui.edit.rail.order[railIndex(ui.tab)]!=13||!wcsstr(version,ui.version+1)||
            lstrcmpW(aboutTelegram,L"https://t.me/bodr1ng"))return 181;
         if(!GetDlgItem(mainWnd,ABOUT_AUTHOR)||!GetDlgItem(mainWnd,ABOUT_LICENSES)||!GetDlgItem(mainWnd,ABOUT_FOLDER))return 182;
         preview(713);

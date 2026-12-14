@@ -150,7 +150,12 @@ internal static partial class Upload {
         if(temporary&&(!string.Equals(Path.GetDirectoryName(path),Pending,StringComparison.OrdinalIgnoreCase)||
             !Guid.TryParseExact(Path.GetFileNameWithoutExtension(path),"N",out _)||
             (File.GetAttributes(Pending)&FileAttributes.ReparsePoint)!=0))throw new InvalidDataException();
-        await Send(d,file,name,client,CancellationToken.None);
+        // The same job keeps its identity across .job, .sending and .failed.
+        string stem=Path.GetFileNameWithoutExtension(job);
+        if(!Guid.TryParseExact(stem.Substring(stem.LastIndexOf('-')+1),"N",out var jobId))throw new InvalidDataException();
+        if(temporary&&FolderKind(d.Kind)&&Path.GetFullPath(d.Address).TrimEnd('\\').Equals(Pending,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException();
+        await Send(d,file,name,client,CancellationToken.None,jobId);
         file.Dispose();
         if(temporary){
             // This path is generated solely for this job, never a gallery file.
@@ -201,9 +206,19 @@ internal static partial class Upload {
             return 0;
         }catch(Exception ex){Result(Error(ex));return 1;}
     }
-    static async Task Send(Destination d,Stream input,string name,HttpClient client,CancellationToken token){
+    static bool SameFile(string target,string temp){
+        if((File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0)return false;
+        using var prior=File.OpenRead(target);
+        using var copy=File.OpenRead(temp);
+        return prior.Length==copy.Length&&SHA256.HashData(prior).AsSpan().SequenceEqual(SHA256.HashData(copy));
+    }
+    static async Task Send(Destination d,Stream input,string name,HttpClient client,CancellationToken token,Guid? jobId=null){
         d.Validate();
-        if(d.Kind==Rclone){await SendRemote(d,input,name,token);return;}
+        if(string.IsNullOrEmpty(name)||Path.GetFileName(name)!=name||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+            throw new InvalidDataException();
+        string key=(jobId??Guid.NewGuid()).ToString("N");
+        string unique=Path.GetFileNameWithoutExtension(name)+"-"+key+Path.GetExtension(name);
+        if(d.Kind==Rclone){await SendRemote(d,input,unique,token);return;}
         if(FolderKind(d.Kind)){
             string dir=Path.GetFullPath(d.Address);
             if(!Directory.Exists(dir))throw new DirectoryNotFoundException();
@@ -215,18 +230,28 @@ internal static partial class Upload {
                 }
                 string target=Path.Combine(dir,name);
                 try{File.Move(temp,target);}
-                catch(IOException) when(File.Exists(target)){File.Move(temp,Path.Combine(dir,Unique(name)));}
+                catch(IOException) when(File.Exists(target)){
+                    // An interrupted worker may have committed the copy already.
+                    if(jobId.HasValue&&SameFile(target,temp))return;
+                    string alternate=Path.Combine(dir,unique);
+                    try{File.Move(temp,alternate);}
+                    catch(IOException) when(jobId.HasValue&&File.Exists(alternate)){
+                        if(!SameFile(alternate,temp))throw;
+                        return;
+                    }
+                }
                 staged=false;
             }finally{if(staged)File.Delete(temp);}
             return;
         }
         bool post=d.Kind==Post;
         var url=d.Url();
-        if(!post)url=new Uri(url.AbsoluteUri.TrimEnd('/')+"/"+Uri.EscapeDataString(Unique(name)));
+        if(!post)url=new Uri(url.AbsoluteUri.TrimEnd('/')+"/"+Uri.EscapeDataString(unique));
         using var req=new HttpRequestMessage(post?HttpMethod.Post:HttpMethod.Put,url);
         var part=new StreamContent(input,65536);part.Headers.ContentType=new MediaTypeHeaderValue(
             name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?"image/png":"image/jpeg");
         if(post){
+            if(jobId.HasValue)req.Headers.Add("Idempotency-Key",key);
             var form=new MultipartFormDataContent();req.Content=form;form.Add(part,"file",name);
             if(d.Secret.Length!=0)req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",d.Secret);
         }else{
@@ -250,7 +275,7 @@ internal static partial class Upload {
         string remote=d.Address.TrimEnd('/');
         var start=new ProcessStartInfo(d.User){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
             WorkingDirectory=Path.GetDirectoryName(d.User)};
-        foreach(string arg in new[]{"rcat",remote+(remote.EndsWith(':')?"":"/")+Unique(name),
+        foreach(string arg in new[]{"rcat",remote+(remote.EndsWith(':')?"":"/")+name,
             "--size",input.Length.ToString(CultureInfo.InvariantCulture),"--buffer-size","1M","--ask-password=false","--retries","1"})
             start.ArgumentList.Add(arg);
         using var child=Process.Start(start);
@@ -263,5 +288,4 @@ internal static partial class Upload {
             if(child.ExitCode!=0)throw new IOException("Remote transfer failed.");
         }finally{if(!child.HasExited)child.Kill();}
     }
-    static string Unique(string name)=>Path.GetFileNameWithoutExtension(name)+"-"+Guid.NewGuid().ToString("N").Substring(0,12)+Path.GetExtension(name);
 }

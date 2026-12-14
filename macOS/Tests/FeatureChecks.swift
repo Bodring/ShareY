@@ -15,7 +15,15 @@ extension LaunchChecks {
                 var check = Preferences()
                 try check.importAppearance(text)
                 precondition(check.appearanceFile(light:light) == text && check[ACCENT] == theme*1000)
-                for broken in [text+"Mode=1",text+"Path=1",text.replacingOccurrences(of:"Theme=",with:"Theme=-9999")] {
+                let hash = "BodyFontSHA256=" + String(repeating:"a", count:64) + "\r\n"
+                try check.importAppearance(text + hash)
+                let legacy = text.components(separatedBy:"PaletteSide=")[0]
+                    .replacingOccurrences(of:"Appearance.v2", with:"Appearance.v1")
+                var one = check
+                try one.importAppearance(legacy)
+                precondition(one.paletteSide == 0 && one[ACCENT] == check[ACCENT])
+                for broken in [text+hash+hash,text+"BodyFontSHA256=123",text+"FillOnly=01",
+                               text.replacingOccurrences(of:"Mode=",with:"Mode=+"),text+"Mode=1",text+"Path=1",text.replacingOccurrences(of:"Theme=",with:"Theme=-9999")] {
                     do { try check.importAppearance(broken); preconditionFailure("Malformed appearance accepted") }
                     catch { precondition(check.appearanceFile(light:light) == text) }
                 }
@@ -23,6 +31,19 @@ extension LaunchChecks {
         }
         precondition(!SidebarLayout("-appearance,-record-gif,record-gif").visible.contains(.video))
         precondition(SidebarLayout("-appearance,-record-gif,record-gif").visible.contains(.appearance))
+        let pending = root.appending(path:"retry.png")
+        let dest = root.appending(path:"delivered",directoryHint:.isDirectory)
+        try Data([1,2,3]).write(to:pending)
+        do { try Delivery.publish(pending,in:dest); preconditionFailure("Missing folder accepted") } catch {}
+        try FileManager.default.createDirectory(at:dest,withIntermediateDirectories:true)
+        try Delivery.publish(pending,in:dest)
+        try Delivery.publish(pending,in:dest)
+        let delivered = try FileManager.default.contentsOfDirectory(atPath:dest.path)
+        precondition(delivered == ["retry.png"])
+        try Data([4,5,6]).write(to:pending)
+        do { try Delivery.publish(pending,in:dest); preconditionFailure("Collision accepted") } catch {}
+        let original = try Data(contentsOf:dest.appending(path:"retry.png"))
+        precondition(original == Data([1,2,3]) && FileManager.default.fileExists(atPath:pending.path))
         for mask in 0..<8 {
             store.set(mask&1 != 0,forKey:"RecordMicrophone")
             store.set(mask&2 != 0,forKey:"RecordSound")

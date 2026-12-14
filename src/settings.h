@@ -27,9 +27,11 @@ static void cleanProfileName(WCHAR *s){
 #include "VideoPrefs.h"
 #include "FilePrefs.h"
 #include "SavedColors.h"
+#include "RailPrefs.h"
 typedef struct Settings {int v[NSET];HdrPrefs hdr;VideoPrefs video;FilePrefs file;WCHAR folder[MAX_PATH];CapturePreset preset[3];int side;BOOL hasOther;int other[4];
     // The worker still reads the resolved Radius. Only the local UI needs
     // the last slider position and whether a preset or the slider set it.
+    RailPrefs rail;
     ColorLibrary colors;
     int savedRadius;
     int extraKeys[2],captureDelay;
@@ -106,6 +108,9 @@ static int pixelStep;
 #endif
 #include "LocalFonts.h"
 static void readPrefs(void){
+   WCHAR sections[512];
+   GetPrivateProfileStringW(L"Lite",L"SidebarSections",L"",sections,ARRAYSIZE(sections),ini);
+   cfg.rail=railParse(sections,GetPrivateProfileIntW(L"Lite",L"SidebarDensity",0,ini));
    WCHAR folder[MAX_PATH]=L"";
    int days=GetPrivateProfileIntW(L"Lite",L"ExpireDays",0,ini);
    expireDays=days==7||days==30||days==90?days:0;
@@ -220,6 +225,7 @@ static BOOL storePrefs(const Settings* s){
        WCHAR key[64];StringCchPrintfW(key,64,L"%s=%d\r\n",meta[i].key,v);
        if(FAILED(StringCchCatW(line,ARRAYSIZE(line),key)))return FALSE;
    }
+   if(!railWrite(&s->rail,line,ARRAYSIZE(line)))return FALSE;
    if(!writeAfter(&s->after,line,ARRAYSIZE(line)))return FALSE;
    WCHAR capture[100];
    if(FAILED(StringCchPrintfW(capture,ARRAYSIZE(capture),L"KeyOCR=%d\r\nKeyRepeat=%d\r\nCaptureDelay=%d\r\n",

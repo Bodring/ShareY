@@ -24,6 +24,12 @@ xcrun swiftc -import-objc-header "$root/ShareYBridge.h" -swift-version 6 -warnin
     -module-cache-path "$dist/module-cache" -parse-as-library -O -whole-module-optimization \
     "${inputs[@]}" -o "$app/Contents/MacOS/ShareY"
 cp "$root/Info.plist" "$app/Contents/Info.plist"
+for locale in ru en de es fr zh-Hans; do
+    folder="$root/Resources/$locale.lproj"
+    plutil -lint "$folder/Localizable.strings"
+    mkdir -p "$app/Contents/Resources/$locale.lproj"
+    cp "$folder/Localizable.strings" "$app/Contents/Resources/$locale.lproj/"
+done
 sips -s format icns "$root/../src/ShareY.ico" --out "$app/Contents/Resources/ShareY.icns" >/dev/null
 cp "$root"/../engine/sounds/*.wav "$app/Contents/Resources/"
 icons="$app/Contents/Resources/Icons"

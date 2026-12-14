@@ -7,14 +7,17 @@ static LPCWSTR foldLabel(void){
         {L"Развернуть панель",L"Expand sidebar",L"Seitenleiste ausklappen",
          L"Expandir barra lateral",L"Développer le panneau latéral",L"展开侧边栏"}
     };
-    return labels[ui.edit.v[SIDEBAR_SLIM]][currentLanguage];
+    static const LPCWSTR customize[]={L"Настроить панель",L"Customize sidebar",L"Seitenleiste anpassen",
+        L"Personalizar barra lateral",L"Personnaliser le panneau",L"自定义侧边栏"};
+    if(ui.workspace.autoCompact)return customize[currentLanguage];
+    return labels[ui.rail==78][currentLanguage];
 }
 static void navTips(BOOL init){
     HWND button=GetDlgItem(mainWnd,SIDEBAR_FOLD);
     SetWindowTextW(button,foldLabel());
     if(!ui.tips)return;
     static WCHAR foldText[100];
-    StringCchPrintfW(foldText,ARRAYSIZE(foldText),L"%s  ·  Ctrl + B",foldLabel());
+    StringCchPrintfW(foldText,ARRAYSIZE(foldText),L"%s  ·  Ctrl + B  ·  Ctrl + Shift + B",foldLabel());
     // Compatible with the common-controls version shipped without a v6 manifest.
     TOOLINFOW info={0};info.cbSize=TTTOOLINFOW_V2_SIZE;info.hwnd=mainWnd;
     info.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
@@ -26,10 +29,10 @@ static void navTips(BOOL init){
         if(p->tab!=-2)continue;
         info.uId=(UINT_PTR)p->w;
         LPCWSTR label=NULL;
-        if(ui.edit.v[SIDEBAR_SLIM])label=p->msg?T(p->msg):NULL;
-        if(ui.edit.v[SIDEBAR_SLIM]&&p->id>=PAGE+10&&p->id<=PAGE+11)label=ST(p->id-PAGE-10);
-        if(ui.edit.v[SIDEBAR_SLIM]&&p->id==PAGE+12)label=ST(26);
-        if(ui.edit.v[SIDEBAR_SLIM]&&p->id==PAGE+13)label=aboutText(0);
+        if(ui.rail==78)label=p->msg?T(p->msg):NULL;
+        if((ui.rail==78)&&p->id>=PAGE+10&&p->id<=PAGE+11)label=ST(p->id-PAGE-10);
+        if((ui.rail==78)&&p->id==PAGE+12)label=ST(26);
+        if((ui.rail==78)&&p->id==PAGE+13)label=aboutText(0);
         else if(p->id>=101&&p->id<=103)label=T(96+p->id-101);
         if(!init)SendMessageW(ui.tips,TTM_DELTOOLW,0,(LPARAM)&info);
         if(!label)continue;
@@ -55,11 +58,48 @@ static BOOL titleInBar(void){
 }
 static int railTop(void){return ui.edit.v[HEAD_HEIGHT]+12;}
 static int railPage(int page){return page==STORAGE_PAGE?3:page==BAR_PAGE?1:appearanceChild(page)?7:page;}
-static const int railOrder[]={0,12,1,2,3,4,5,6,10,7,11,13};
-static int railIndex(int page){for(int i=0;i<(int)ARRAYSIZE(railOrder);i++)if(railOrder[i]==railPage(page))return i;return 0;}
+static int railIndex(int page){
+    for(int i=0;i<RAIL_COUNT;i++)if(ui.edit.rail.order[i]==railPage(page))return i;
+    return 0;
+}
+static int railNext(int page,int direction){
+    int i=railIndex(page);
+    do{i=(i+direction+RAIL_COUNT)%RAIL_COUNT;}while(ui.edit.rail.hidden&(1<<ui.edit.rail.order[i]));
+    return ui.edit.rail.order[i];
+}
+static int railHeight(void){return ui.edit.rail.density==1?30:ui.edit.rail.density==2?44:36;}
+static int railStart(void){return railTop()+(ui.rail==78?174:200);}
+static int railSlots(void){return max(1,(ui.ch-62-railStart())/railHeight());}
+static int railRow(int page){
+    int row=0;
+    for(int i=1;i<RAIL_COUNT;i++){
+        int p=ui.edit.rail.order[i];
+        if(ui.edit.rail.hidden&(1<<p))continue;
+        if(p==page)return row;
+        row++;
+    }
+    return page<0?row:-1;
+}
+static void railReveal(int page){
+    int row=railRow(railPage(page));
+    if(row>=0)ui.railScroll=max(row-railSlots()+1,min(row,ui.railScroll));
+}
 static int markerFor(int page){
-    page=railIndex(page);
-    return railTop()+(page?150+(ui.edit.v[SIDEBAR_SLIM]?24:50)+(page-1)*36:0);
+    if(!page)return railTop();
+    int row=railRow(railPage(page))-ui.railScroll;
+    return row<0||row>=railSlots()?-100:railStart()+row*railHeight();
+}
+static HWND railFocus(int page){
+    if(page==11)return GetDlgItem(mainWnd,800);
+    return GetDlgItem(mainWnd,markerFor(page)<0?SIDEBAR_FOLD:PAGE+railPage(page));
+}
+static void railTabOrder(void){
+    HWND prior=GetDlgItem(mainWnd,103);
+    for(int i=1;i<RAIL_COUNT;i++){
+        HWND b=GetDlgItem(mainWnd,PAGE+ui.edit.rail.order[i]);
+        SetWindowPos(b,prior,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+        prior=b;
+    }
 }
 static int railButtonY(int id){
     if(id==104)return ui.ch-48;
@@ -84,11 +124,13 @@ static void railControls(void){
     item(-2,104,T(60),10,0,220,36,7);
 }
 static void railLayout(void){
-    ui.rail=ui.edit.v[SIDEBAR_SLIM]?52:240;
-    int space=ui.cw-ui.rail;
-    // Cap the reading width of settings even when the 52 px rail is used.
-    // The gallery can use all additional space for larger thumbnails.
-    int gutter=ui.tab?max(28,(space-672)/2):space>=755?64:28;
+    int autoCompact=ui.workspace.autoCompact;
+    SYWorkspaceLayout plan=ui.workspace=syWorkspaceLayout(ui.cw,240,ui.edit.v[SIDEBAR_SLIM],0);
+    BOOL resized=ui.rail!=plan.sidebar;
+    ui.rail=plan.sidebar;
+    if(resized||autoCompact!=plan.autoCompact){navTips(FALSE);railReveal(ui.tab);}
+    ui.railScroll=min(ui.railScroll,max(0,railRow(-1)-railSlots()));
+    int gutter=ui.tab?max(plan.inset,(ui.cw-ui.rail-672)/2):plan.inset;
     ui.left=ui.rail+gutter;ui.right=ui.cw-gutter;
     int target=markerFor(ui.tab);
     if(target!=ui.to){
@@ -97,7 +139,7 @@ static void railLayout(void){
     }
 }
 static void railChrome(HDC d){
-    BOOL slim=ui.edit.v[SIDEBAR_SLIM];
+    BOOL slim=(ui.rail==78);
     int margin=slim?13:20;
     drawRect(d,margin,railTop()+162,ui.rail-2*margin,1,ui.line);
     if(!slim){
@@ -110,16 +152,21 @@ static void railChrome(HDC d){
         }else textAt(d,20,railTop()+170,ui.rail-40,24,T(138),ui.labelSmall?ui.labelSmall:ui.small,ui.dim,0);
     }
     drawRect(d,margin,ui.ch-60,ui.rail-2*margin,1,ui.line);
-    box(d,slim?3:5,ui.marker+9,3,18,1,ui.accent,ui.accent);
+    if(ui.marker>=0)box(d,slim?3:5,ui.marker+((ui.tab?railHeight():36)-18)/2,3,18,1,ui.accent,ui.accent);
+    int count=railRow(-1),slots=railSlots();
+    if(count>slots){
+        int span=slots*railHeight();
+        drawRect(d,ui.rail-5,railStart()+span*ui.railScroll/count,3,span*slots/count,ui.dim);
+    }
     if(ui.tab&&(ui.modified||ui.saved)){
-        if(ui.ch-96<markerFor(13)+38){
+        if(ui.ch-96<railStart()+min(slots,count)*railHeight()){
             if(!slim)textAt(d,ui.rail-48,railTop()+170,28,24,ui.modified?L"…":L"\xE73E",ui.modified?ui.small:ui.symbol,ui.modified?ui.dim:ui.accent,DT_CENTER);
         }else if(slim)textAt(d,0,ui.ch-96,ui.rail-1,25,ui.modified?L"…":L"\xE73E",ui.modified?ui.small:ui.symbol,ui.modified?ui.dim:ui.accent,DT_CENTER);
         else textAt(d,20,ui.ch-96,ui.rail-40,25,ui.modified?T(139):T(140),ui.small,ui.modified?ui.dim:ui.accent,0);
     }
 }
 static void drawRailButton(HDC dc,HWND c,int id,int img,int h,LPCWSTR title,BOOL hover,double heat){
-    BOOL slim=ui.edit.v[SIDEBAR_SLIM],selected=id==PAGE+railPage(ui.tab);
+    BOOL slim=(ui.rail==78),selected=id==PAGE+railPage(ui.tab);
     int w=slim?36:220,curve=radiusFor(h);
     COLORREF ink=selected?mix(ui.fg,ui.accent,46):ui.fg;
     if(c==menuAnchor)buttonBox(dc,0,0,w,h,curve,mix(ui.side,ui.accent,19),mix(ui.side,ui.accent,31),TRUE);

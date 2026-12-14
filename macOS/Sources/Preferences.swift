@@ -1,5 +1,11 @@
 import Foundation
 
+// Use the same bundle as SwiftUI for dynamic labels and AppKit controls.
+// Keys stay readable in standalone command-line checks without a bundle.
+func uiString(_ key: String) -> String {
+    Bundle.main.localizedString(forKey: key, value: key, table: nil)
+}
+
 func sharedName(_ pointer: UnsafePointer<wchar_t>?) -> String {
     guard let pointer else { return "" }
     return String(decoding: UnsafeBufferPointer(start: UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt32.self),

@@ -21,7 +21,7 @@ static int alLabelWidth(HDC d,HFONT font,LPCWSTR text){
 static int alBadgeWidth(HDC d,LPCWSTR ext){
     return alLabelWidth(d,ui.small,ext)+16;
 }
-static void alFilters(HDC d,int left,int right){
+static void alFilters(HDC d,int left,int right,int y){
     // Each filter hugs its label. Only reduce padding when space is scarce.
     const int gap=5;
     int sizes[4],total=0;
@@ -33,12 +33,12 @@ static void alFilters(HDC d,int left,int right){
     int room=max(4,space-8*padding);
     for(int k=0;k<4;k++){
         int width=2*padding+(room<total?MulDiv(sizes[k],room,total):sizes[k]);
-        BOOL over=alHit(AH_FILTER,k,left,154,width,32);
+        BOOL over=alHit(AH_FILTER,k,left,y,width,32);
         if(k==al->filter||over){
             COLORREF face=k==al->filter?mix(ui.bg,ui.accent,13):ui.fill;
-            buttonBox(d,left,155,width,30,radiusFor(30),face,face,k==al->filter);
+            buttonBox(d,left,y+1,width,30,radiusFor(30),face,face,k==al->filter);
         }
-        textAt(d,left+2,154,width-4,32,gw(GW_ANY+k),ui.small,k==al->filter?ui.activePage:over?ui.fg:ui.dim,DT_CENTER);
+        textAt(d,left+2,y,width-4,32,gw(GW_ANY+k),ui.small,k==al->filter?ui.activePage:over?ui.fg:ui.dim,DT_CENTER);
         left+=width+gap;
     }
 }
@@ -239,7 +239,7 @@ static void alAim(POINT p,int first){
 }
 static void alPaint(HDC d){
     int l=alLeft(),r=alRight(),e=alEnd();
-    if(!titleInBar())textAt(d,l,63,215,37,pages[0],ui.title,activeTitle(FALSE),0);
+    if(!titleInBar())textAt(d,l,63,min(215,r-l-330),37,pages[0],ui.title,activeTitle(FALSE),0);
     if(!al){
         textAt(d,l,145,r-l,30,cfg.v[HISTORY_ON]?gw(GW_ERR):T(252),ui.heading,ui.fg,0);
         if(!cfg.v[HISTORY_ON])textAt(d,l,176,r-l,27,T(253),ui.body,ui.dim,0);
@@ -293,7 +293,8 @@ static void alPaint(HDC d){
         BOOL hot=alHit(AH_DATE,0,l,154,165,33);
         textAt(d,l,154,142,33,label,ui.heading,hot||al->calendar?ui.activePage:ui.fg,0);
         textAt(d,l+140,154,20,33,L"\xE70D",ui.symbol,ui.dim,DT_CENTER);
-        alFilters(d,l+169,e-132);
+        if(alStackFilters())alFilters(d,l,e,192);
+        else alFilters(d,l+169,e-132,154);
     }
     BOOL over=alHit(AH_ZOOM,0,e-115,154,115,32);
     RECT track={u(e-111),u(163),u(e-4),u(177)};

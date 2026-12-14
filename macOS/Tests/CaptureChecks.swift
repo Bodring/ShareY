@@ -16,6 +16,16 @@ enum CaptureChecks {
         precondition(CaptureGeometry.pixelSize(for: reversed.size, scale: 1) == reversed.size)
         precondition(CaptureGeometry.pixelSize(for: reversed.size, scale: 2) == CGSize(width: 1560, height: 792))
 
+        // A drag across the origin is clipped against each display in points
+        // before conversion to its own device pixels. No implicit stitching.
+        let left = CGRect(x: -1440, y: -100, width: 1440, height: 900)
+        let a = CGPoint(x: -90, y: 40), b = CGPoint(x: 110, y: 90)
+        let first = CaptureGeometry.region(from: a, to: b, in: left)
+        let second = CaptureGeometry.region(from: b, to: a, in: bounds)
+        precondition(first.maxX == second.minX && first.width + second.width == 200)
+        precondition(CaptureGeometry.pixelSize(for:first.size, scale:1) == CGSize(width:90,height:50))
+        precondition(CaptureGeometry.pixelSize(for:second.size, scale:2) == CGSize(width:220,height:100))
+
         let temporary = URL.temporaryDirectory.appending(path: "ShareY-checks-\(UUID())")
         defer { try? FileManager.default.removeItem(at: temporary) }
         let url = try CaptureFiles.makeURL(extension: "png", in: temporary)
@@ -136,6 +146,16 @@ enum CaptureChecks {
                 precondition(y == 10 ? value < 5 : value > 250, "Wrong PDF crop at scale \(scale)")
             }
         }
+        for bad in [CGRect(x: -1, y: 0, width: 2, height: 2), .infinite, .null, .zero] {
+            precondition((try? RenderRequest(rect: bad, scale: 100)) == nil)
+        }
+        precondition((try? RenderRequest(rect: box, scale: Int.max)) == nil)
+        do {
+            _ = try SourceRender.renderPage(page) { _ in
+                try RenderRequest(rect: CGRect(x: 310, y: 0, width: 20, height: 10), scale: 100)
+            }
+            preconditionFailure("Crop outside preview accepted")
+        } catch {}
         let cancelled = try SourceRender.renderPage(page) { _ in nil }
         precondition(cancelled == nil)
         print("PDF preview, top and bottom crops, 7 scales and cancellation passed.")

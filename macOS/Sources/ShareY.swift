@@ -349,7 +349,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Открыть последний снимок в «Просмотре»", #selector(openScreenshot), enabled: lastScreenshot != nil)
         add("Разметить последний снимок…", #selector(editScreenshot), enabled: lastScreenshot != nil && canCapture)
         if !interruptedFiles.isEmpty {
-            add("Показать прерванные записи в Finder (\(interruptedFiles.count))", #selector(showInterrupted))
+            add("\(uiString("Показать прерванные записи в Finder")) (\(interruptedFiles.count))", #selector(showInterrupted))
         }
         add("Открыть проект…", #selector(openProject), enabled: canCapture)
         add("Открыть последнюю запись", #selector(openRecording), enabled: lastRecording != nil)
@@ -357,7 +357,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !unavailableHotkeys.isEmpty {
             menu.addItem(.separator())
             let keys = unavailableHotkeys.map(\.label).joined(separator: ", ")
-            add("Недоступны сочетания: \(keys)", nil, enabled: false)
+            add("\(uiString("Недоступны сочетания")) · \(keys)", nil, enabled: false)
             add("Повторить регистрацию", #selector(retryHotkeys), enabled: !busy)
         }
         menu.addItem(.separator())
@@ -365,7 +365,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func add(_ title: String, _ action: Selector?, key: Hotkey? = nil, enabled: Bool = true) {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        let item = NSMenuItem(title: uiString(title), action: action, keyEquivalent: "")
         item.target = self
         item.isEnabled = enabled
         if let key, Preferences()[KEYS] == 1, !unavailableHotkeys.contains(key) {
@@ -686,7 +686,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let recording else { return }
         let text = recording.indicator
         if controls?.state.stopping != recording.isStopping { controls?.state.stopping = recording.isStopping }
-        let status = recording.isStopping ? text : "Запись · " + text
+        let status = recording.isStopping ? text : uiString("Запись") + " · " + text
         if let button = statusItem.button, button.title != text {
             button.imagePosition = .imageLeading
             button.font = .monospacedDigitSystemFont(ofSize:12,weight:.medium)

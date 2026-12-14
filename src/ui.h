@@ -62,7 +62,8 @@ static struct {
     struct {RECT area[3];int page[3],count,hot,down;} crumb;
     BOOL switching,contrast,pressed,settingCorners,regionCorners,ownsClip;
     int cornerPref;
-    Item items[320];int n,tab,unit,cw,ch,offset,left,right,rail,hover,sampleFocus;
+    SYWorkspaceLayout workspace;
+    Item items[320];int n,tab,unit,cw,ch,offset,left,right,rail,railScroll,hover,sampleFocus;
     HFONT body,number,title,heading,brand,small,symbol,crumbParent,crumbCurrent,label,labelSmall;
     COLORREF activePage,activeRail,activeBar,onAccent;
     HBRUSH field;HWND tips;
@@ -342,6 +343,7 @@ static void radiusAt(HWND w,LPARAM p){
     if(adjustSlider(key,value))repaint();
     else InvalidateRect(w,NULL,FALSE);
 }
+static BOOL railMenu(HWND control,int id);
 static BOOL defaultsMenu(HWND control,int id);
 static void defaultsControls(void);
 static BOOL defaultsDraw(HDC dc,int id,int w,int h,BOOL hover);
@@ -408,7 +410,7 @@ static LRESULT CALLBACK hoverProc(HWND w,UINT msg,WPARAM a,LPARAM b,UINT_PTR sub
             return 0;
         }
     }
-    if(msg==WM_CONTEXTMENU&&defaultsMenu(w,id))return 0;
+    if(msg==WM_CONTEXTMENU&&(railMenu(w,id)||defaultsMenu(w,id)))return 0;
     if((sampleChoice(id)||previewTarget(id))&&msg==WM_SETFOCUS&&!(GetKeyState(VK_LBUTTON)&0x8000)){
         ui.sampleFocus=id;invalidateChoiceSample();
     }
@@ -608,8 +610,9 @@ static void moveItems(void){
         }
         if(a.id==OPT+HEAD_CENTER&&!bar.showName)visible=FALSE;
         if(a.tab==-2){
-            x=ui.edit.v[SIDEBAR_SLIM]?8:10;
+            x=ui.rail==78?21:10;
             y=railButtonY(a.id);width=ui.rail-2*x;
+            if(a.id>PAGE){visible=y>=0;ui.items[i].cy=a.cy=railHeight();}
             ui.items[i].cx=width;
         }
         if(a.tab>0){
@@ -677,7 +680,7 @@ static void moveItems(void){
 static void updateMarker(int page,BOOL animate){
     BOOL effects=FALSE;KillTimer(mainWnd,SLIDE);
     ui.from=ui.marker;ui.to=markerFor(page);
-    if(animate&&!testing&&ui.from!=ui.to&&IsWindowVisible(mainWnd)&&
+    if(animate&&ui.from>=0&&ui.to>=0&&!testing&&ui.from!=ui.to&&IsWindowVisible(mainWnd)&&
        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&effects,0)&&effects){
         ui.started=GetTickCount64();
         if(SetTimer(mainWnd,SLIDE,15,NULL))return;
@@ -698,6 +701,7 @@ static void enterPage(int page,BOOL push){
     stripCancel();
     BOOL redraw=page!=ui.tab&&IsWindowVisible(mainWnd);
     ui.switching=TRUE;
+    railReveal(page);
     updateMarker(page,ui.count&&page!=ui.tab);
     if(page==1||page==BAR_PAGE)barEnter(page);
     if(railPage(page)==7)packLabels();
@@ -732,7 +736,7 @@ static void enterPage(int page,BOOL push){
     ui.switching=FALSE;
     if(!testing&&changed&&IsWindowVisible(mainWnd)){
         SendMessageW(mainWnd,WM_CHANGEUISTATE,MAKEWPARAM(UIS_SET,UISF_HIDEFOCUS),0);
-        SetFocus(GetDlgItem(mainWnd,page==11?800:PAGE+railPage(page)));
+        SetFocus(railFocus(page));
     }
     repaint();
 }
@@ -807,7 +811,7 @@ static void layout(HWND w,int dpiNow,RECT *suggested){
     MONITORINFO mi={0};mi.cbSize=sizeof(mi);GetMonitorInfoW(MonitorFromRect(&bounds,MONITOR_DEFAULTTONEAREST),&mi);
     RECT area=mi.rcWork;
     ui.unit=dpiNow*ui.edit.v[SCALE];
-    ui.unit=min(ui.unit,min(MulDiv(area.right-area.left-12,9600,924),MulDiv(area.bottom-area.top-12,9600,728)));
+    ui.unit=min(ui.unit,min(MulDiv(area.right-area.left-12,9600,700),MulDiv(area.bottom-area.top-12,9600,728)));
     ui.unit=max(5400,ui.unit);
     int width=min(u(WIDE),area.right-area.left-8),height=min(u(TALL),area.bottom-area.top-8);
     int x=(bounds.left+bounds.right-width)/2,y=(bounds.top+bounds.bottom-height)/2;
@@ -1381,6 +1385,7 @@ static void useProfile(HWND w,int index,BOOL store){
 }
 static void action(HWND w,int id);
 #include "packCommands.h"
+#include "RailMenu.h"
 static void action(HWND w,int id){
     if(id==BAR_OPEN){changePage(BAR_PAGE);return;}
     if(id>=BAR_GROUP&&id<BAR_END){barChange(id,0);return;}
@@ -1399,6 +1404,7 @@ static void action(HWND w,int id){
     if(id==CLOSEBTN){if(saveChanged())DestroyWindow(w);return;}
     if(id==NAVBACK||id==NAVFORWARD){goHistory(id==NAVBACK?-1:1);return;}
     if(id==SIDEBAR_FOLD){
+        if(syWorkspaceLayout(ui.cw,240,0,0).autoCompact){railMenu(GetDlgItem(w,id),id);return;}
         if(!saveChanged())return;
         if(ui.tips)SendMessageW(ui.tips,TTM_POP,0,0);
         ui.edit.v[SIDEBAR_SLIM]=!ui.edit.v[SIDEBAR_SLIM];
@@ -1483,7 +1489,7 @@ static void action(HWND w,int id){
 }
 static BOOL navMessage(MSG *msg){
     if(msg->hwnd!=mainWnd&&!IsChild(mainWnd,msg->hwnd))return FALSE;
-    if(msg->message==WM_MOUSEWHEEL)return alWheel(msg->wParam,msg->lParam)||sliderWheel(msg->wParam,msg->lParam);
+    if(msg->message==WM_MOUSEWHEEL)return railWheel(msg->wParam,msg->lParam)||alWheel(msg->wParam,msg->lParam)||sliderWheel(msg->wParam,msg->lParam);
     if(msg->message!=WM_KEYDOWN&&msg->message!=WM_SYSKEYDOWN)return FALSE;
     UINT k=(UINT)msg->wParam;BOOL alt=GetKeyState(VK_MENU)<0,ctrl=GetKeyState(VK_CONTROL)<0;
     if(barDrag.tool){if(k==VK_ESCAPE)stripCancel();return TRUE;}
@@ -1500,6 +1506,13 @@ static BOOL navMessage(MSG *msg){
             return TRUE;
         }
     }
+    if(ctrl&&!alt&&k=='B'&&GetKeyState(VK_SHIFT)<0){
+        if(!(msg->lParam&(1L<<30)))railMenu(GetDlgItem(mainWnd,SIDEBAR_FOLD),SIDEBAR_FOLD);
+        return TRUE;
+    }
+    if(!ctrl&&!alt&&source>=PAGE&&source<=PAGE+13&&(k==VK_UP||k==VK_DOWN)){
+        changePage(railNext(source-PAGE,k==VK_UP?-1:1));return TRUE;
+    }
     if(galleryKey(msg,GetDlgCtrlID(msg->hwnd)))return TRUE;
     if(GetDlgCtrlID(msg->hwnd)==COLOR_NAME&&(k==VK_ESCAPE||k==VK_RETURN)){
         if(k==VK_RETURN)colorAction(mainWnd,COLOR_SAVE);else SetDlgItemTextW(mainWnd,COLOR_NAME,L"");
@@ -1507,7 +1520,7 @@ static BOOL navMessage(MSG *msg){
     }
     if(nameField(GetDlgCtrlID(msg->hwnd))&&(k==VK_ESCAPE||k==VK_RETURN)){
         if(k==VK_ESCAPE)profileNames();
-        SetFocus(GetDlgItem(mainWnd,PAGE+3));return TRUE;
+        SetFocus(railFocus(3));return TRUE;
     }
     if((GetDlgCtrlID(msg->hwnd)==HDR_COMPARE||GetDlgCtrlID(msg->hwnd)==FMT_COMPARE)&&k==VK_RETURN){moveSplit(msg->hwnd,50);return TRUE;}
     if(ctrl&&!alt&&k=='F'){
@@ -1528,8 +1541,7 @@ static BOOL navMessage(MSG *msg){
     if((alt&&(k==VK_LEFT||k==VK_RIGHT))||k==VK_BROWSER_BACK||k==VK_BROWSER_FORWARD){
         goHistory((k==VK_LEFT||k==VK_BROWSER_BACK)?-1:1);return TRUE;
     }
-    if(ctrl&&k==VK_TAB){int p=railIndex(ui.tab);
-        p=(p+(GetKeyState(VK_SHIFT)<0?ARRAYSIZE(railOrder)-1:1))%ARRAYSIZE(railOrder);changePage(railOrder[p]);return TRUE;}
+    if(ctrl&&k==VK_TAB){changePage(railNext(ui.tab,GetKeyState(VK_SHIFT)<0?-1:1));return TRUE;}
     if(ctrl&&!alt&&k>='1'&&k<='3'&&GetKeyState(VK_SHIFT)>=0){
         if(!(msg->lParam&(1L<<30))){changePage(3);useProfile(mainWnd,k-'1',FALSE);}return TRUE;}
     if(ctrl&&k=='S'){requestSave();return TRUE;}
@@ -1575,7 +1587,7 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(ui.ready&&!ui.tab&&!ui.switching){
             if(!a)alSuspend();else if(!al&&!IsIconic(w)){alEnter();moveItems();}
         }break;
-    case WM_MOUSEWHEEL:if(alWheel(a,b)||sliderWheel(a,b))return 0;break;
+    case WM_MOUSEWHEEL:if(railWheel(a,b)||alWheel(a,b)||sliderWheel(a,b))return 0;break;
     case WM_NCCALCSIZE:return 0;
     case WM_SETCURSOR:if((HWND)a==w&&LOWORD(b)==HTCLIENT){
         POINT p;GetCursorPos(&p);ScreenToClient(w,&p);
@@ -1619,7 +1631,7 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
         return HTCLIENT;
     }break;
     case WM_GETMINMAXINFO:if(ui.unit){
-        MINMAXINFO *p=(MINMAXINFO*)b;p->ptMinTrackSize=(POINT){u(924),u(728)};
+        MINMAXINFO *p=(MINMAXINFO*)b;p->ptMinTrackSize=(POINT){u(700),u(728)};
         MONITORINFO mi={0};mi.cbSize=sizeof(mi);GetMonitorInfoW(MonitorFromWindow(w,MONITOR_DEFAULTTONEAREST),&mi);
         p->ptMaxPosition=(POINT){mi.rcWork.left-mi.rcMonitor.left,mi.rcWork.top-mi.rcMonitor.top};
         p->ptMaxSize=(POINT){mi.rcWork.right-mi.rcWork.left,mi.rcWork.bottom-mi.rcWork.top};
@@ -1755,13 +1767,13 @@ static void showNative(int page){
               (r.left+r.right)/2-200,(r.top+r.bottom)/2-150,400,300,NULL,NULL,inst,NULL);
         if(!mainWnd){report(trayWnd,T(209));return;}
         if(testing)SetLayeredWindowAttributes(mainWnd,0,0,LWA_ALPHA);
-        ui.tab=page;ui.edit=cfg;controls();layout(mainWnd,GetDpiForWindow(mainWnd),NULL);hints();
+        ui.tab=page;ui.edit=cfg;controls();railTabOrder();layout(mainWnd,GetDpiForWindow(mainWnd),NULL);hints();
     }
     changePage(page);
     if(!testing){
         ShowWindow(mainWnd,IsIconic(mainWnd)?SW_RESTORE:SW_SHOW);SetForegroundWindow(mainWnd);
         SendMessageW(mainWnd,WM_CHANGEUISTATE,MAKEWPARAM(UIS_SET,UISF_HIDEFOCUS),0);
-        SetFocus(GetDlgItem(mainWnd,page==11?800:PAGE+railPage(page)));
+        SetFocus(railFocus(page));
     }
 }
 

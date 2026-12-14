@@ -7,6 +7,8 @@ enum SectionID: String, CaseIterable {
     case format = "Формат и качество", video = "Видео и GIF", appearance = "Внешний вид"
     case search = "Поиск настроек", about = "О программе"
 
+    var title: String { uiString(rawValue) }
+
     var icon: String {
         switch self {
         case .gallery: "recent"
