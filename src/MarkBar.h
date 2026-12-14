@@ -1,7 +1,7 @@
 #pragma once
 // Inline native properties. One geometry table for drawing and hit-testing.
 // No child windows or modal loop. The parent owns history and style persistence.
-#include "MarkApi.h"
+#include "MarkGeometry.h"
 #include "../shared/Tools.h"
 #include <stdlib.h>
 enum {
@@ -143,14 +143,14 @@ static void mbClose(HWND w){
     SetRectEmpty(&mbp.pop);
     ZeroMemory(&mbp.key[MBP_LAST],sizeof(RECT)*(MBP_LIMIT-MBP_LAST));
 }
-static void markBarLayout(HWND w,int tool){
+static void markBarLayout(HWND w,int tool,BOOL systemPointer){
     mbClose(w);mbp.pressed=FALSE;
     SetRectEmpty(&mbp.box);ZeroMemory(mbp.key,sizeof(mbp.key));
     mbp.tool=tool;
     if(!lb.visible||tool<5||tool>22||tool==18)return;
     int ids[12],count=0,wide=10;
     static const int sizes[]={0,44,44,44,61,63,54,113,64,28,48,80,72};
-    unsigned props=syToolProperties(tool);
+    unsigned props=tool==16&&systemPointer?0:syToolProperties(tool);
     if(props&SY_INK)ids[count++]=MBP_STROKE;
     if(props&SY_OUTLINE)ids[count++]=MBP_OUTLINE;
     if(props&SY_FILL)ids[count++]=MBP_FILL;
@@ -160,7 +160,7 @@ static void markBarLayout(HWND w,int tool){
     if(props&SY_FONT){
         ids[count++]=MBP_FACE;ids[count++]=MBP_SIZE;ids[count++]=MBP_BOLD;
     }
-    if(props&SY_SYMBOL)ids[count++]=MBP_SYMBOL;
+    if(tool==16||props&SY_SYMBOL){ids[count++]=MBP_SYMBOL;ids[count++]=MBP_SIZE;}
     if(props&SY_OPACITY)ids[count++]=MBP_OPACITY;
     if(props&SY_STRENGTH)ids[count++]=MBP_STRENGTH;
     if(!count)return;
@@ -202,7 +202,7 @@ static void mbOpen(HWND w,int key,MarkStyle *s){
         mbp.scroll=mbClamp(mbp.focus-2,0,max(0,mbp.total-MBP_ROWS));
         width=238;height=247;
     }else if(key==MBP_DASH){width=132;height=100;}
-    else if(key==MBP_SYMBOL){width=226;height=261;}
+    else if(key==MBP_SYMBOL){width=226;height=mbp.tool==16?86:261;}
     RECT anchor=mbp.key[key];
     int x=mbClamp((anchor.left+anchor.right-mbPx(width))/2,lb.work.left,lb.work.right-mbPx(width));
     int y=mbp.box.bottom+mbPx(3);
@@ -232,7 +232,7 @@ static void mbOpen(HWND w,int key,MarkStyle *s){
         mbPlace(MBP_PREV,178,7,25,24);mbPlace(MBP_NEXT,205,7,25,24);
         for(int i=0;i<MBP_ROWS;i++)mbPlace(MBP_ITEM+i,7,36+29*i,224,28);
     }else if(key==MBP_SYMBOL){
-        for(int i=0;i<42;i++)mbPlace(MBP_ITEM+i,8+i%6*35,8+i/6*35,34,34);
+        for(int i=0;i<(mbp.tool==16?12:42);i++)mbPlace(MBP_ITEM+i,8+i%6*35,8+i/6*35,34,34);
     }else if(key==MBP_DASH){
         for(int i=0;i<3;i++)mbPlace(MBP_ITEM+i,7,6+i*30,118,28);
     }else{
@@ -253,7 +253,10 @@ static void mbShowHelp(HWND w){
     int k=mbp.hover;
     if(!k||!mbp.body||mbp.drag||mbp.pressed||mbp.sampler)return;
     LPCWSTR caption=NULL;
-    if(k<MBP_LAST)caption=k==MBP_STRENGTH?barLabel(mbp.tool):mbLabel(k);
+    if(k==MBP_STRENGTH&&mbp.tool==22){
+        static LPCWSTR const light[LANG_COUNT]={L"Затемнение для всех подсветок",L"Dimming for all spotlights",L"Abdunklung für alle Spotlights",L"Atenuación de todos los focos",L"Assombrissement de tous les projecteurs",L"所有聚光区域的调暗程度"};
+        caption=light[currentLanguage];
+    }else if(k<MBP_LAST)caption=k==MBP_STRENGTH||(k==MBP_SYMBOL&&mbp.tool==16)?barLabel(mbp.tool):mbLabel(k);
     else if(k==MBP_SAMPLE)caption=T(18);
     else if(k==MBP_HEX)caption=L"#RRGGBBAA   ·   Enter";
     else if(k==MBP_VALUE)caption=L"0–9   ·   Enter";

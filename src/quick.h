@@ -154,8 +154,10 @@ static POINT framePoint(POINT p){
     if(local.y==s->height-1)local.y++;
     return local;
 }
+static POINT viewPoint(POINT p);
+static int viewScale(void);
 static void earlyPoint(POINT p){
-    shot.last=framePoint(p);
+    shot.last=viewPoint(framePoint(p));
     if(shot.down&&nativeFrame())shot.last=fitRatio(shot.start,shot.last,GetKeyState(VK_SHIFT)<0?1:shot.decision?cfg.v[FRAME_RATIO]:0);
 }
 static void dragDone(void){
@@ -280,6 +282,7 @@ static void invalidateMark(HWND w){
     if(!shot.haveFrame||!w)return;
     SelectionMark previous=shot.mark;shot.mark=selectionMark();
     studioRegionChange(w,previous.area,shot.mark.area);
+    if(viewScale()>1){InvalidateRect(w,NULL,FALSE);return;}
     if(previous.review!=shot.mark.review)redrawBarConfirm(w);
     RECT bands[20];int n=changedRegions(&previous,&shot.mark,bands);
     for(int i=0;i<n;i++)InvalidateRect(w,bands+i,FALSE);
@@ -322,7 +325,7 @@ static RECT adjustFrame(RECT r,int grip,LONG dx,LONG dy,int ratio){
     return (RECT){box.left,box.top,box.right,box.bottom};
 }
 static BOOL reviewMouse(HWND w,UINT message,POINT p){
-    RECT r=selectionRect();p=framePoint(p);
+    RECT r=selectionRect();p=viewPoint(framePoint(p));
     int grip=shot.grip?shot.grip:gripAt(r,p);
     setFrameCursor(grip);
     if(message==WM_LBUTTONDOWN){
@@ -368,13 +371,14 @@ static BOOL reviewFrame(HWND w,WPARAM key,LPARAM flags){
 #include "MarkApi.h"
 #include "MarkBar.h"
 #include "MarkScene.h"
+#include "MarkView.h"
 #include "MarkActions.h"
 #include "BarOptions.h"
 #include "FrameScale.h"
 static int currentPercent(void){return ed.scale?ed.scale:cfg.v[EXPORT_SCALE];}
 static void studioPaint(HDC dc,RECT r){
-    paintEarly(dc,r);
-    if(inStudio())assistPaint(dc);
+    paintView(dc,r);
+    if(inStudio()){assistPaint(dc);drawSelection(dc);}
     paintLaunchBar(dc,r);
     if(inStudio()){markControls(dc,r);optionsPaint(dc,r);scalePaint(dc,r);}
 }
@@ -496,6 +500,7 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         else if(m==WM_RBUTTONDOWN&&scaleMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)}))return 0;
         else if(m==WM_RBUTTONDOWN&&inStudio()&&optionsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
         else if(m==WM_RBUTTONDOWN&&propsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
+        else if(m==WM_RBUTTONDOWN&&markContext(w,viewPoint((POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)})))return 0;
         else cancelEarly();
         return 0;
     case WM_SETCURSOR:
@@ -510,13 +515,18 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
                 SetCursor(LoadCursorW(NULL,mbp.sampler?IDC_CROSS:IDC_HAND));return TRUE;
             }
         }
+        if(inStudio()&&ed.pick.count){
+            POINT p;if(GetCursorPos(&p)&&selectionCursor(viewPoint(framePoint(p))))return TRUE;
+        }
         if(shot.review){
-            POINT p;if(GetCursorPos(&p)){setFrameCursor(shot.grip?shot.grip:gripAt(selectionRect(),framePoint(p)));return TRUE;}
+            POINT p;if(GetCursorPos(&p)){setFrameCursor(shot.grip?shot.grip:gripAt(selectionRect(),viewPoint(framePoint(p))));return TRUE;}
         }
         setFrameCursor(0);return TRUE;
     case WM_MOUSEWHEEL:{
         POINT v=framePoint((POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)});
-        if(!lb.inspect&&!scaleWheel(w,v,GET_WHEEL_DELTA_WPARAM(a))&&!optionsMouse(w,m,v,GET_WHEEL_DELTA_WPARAM(a)))propsMouse(w,m,v,GET_WHEEL_DELTA_WPARAM(a));return 0;
+        int delta=GET_WHEEL_DELTA_WPARAM(a);
+        if(!lb.inspect&&!scaleWheel(w,v,delta)&&!optionsMouse(w,m,v,delta)&&!viewWheel(w,v,delta,a))propsMouse(w,m,v,delta);
+        return 0;
     }
     case WM_LBUTTONDOWN:
     case WM_MOUSEMOVE:
@@ -532,20 +542,21 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(lb.inspect){copyInput(w,m,framePoint(p));return 0;}
         POINT local=framePoint(p);
         if(inStudio()){
+            ed.mouse=local;ed.mouseKnown=TRUE;
             if(scaleMouse(w,m,local))return 0;
             if(optionsVisible()&&optionsMouse(w,m,local,0))return 0;
             BOOL over=barHit(local)||markBarHit(local)||lb.press;
-            assistMove(w,local,!over&&!ed.action&&!ed.text&&studioTool()<=3,
-                !over&&!ed.n&&!ed.action&&studioTool()==1&&!shot.down&&m==WM_MOUSEMOVE);
-            if(ed.action){studioMouse(w,m,local);return 0;}
+            assistMove(w,local,viewScale()==1&&!over&&!ed.action&&!ed.text&&studioTool()<=3,
+                viewScale()==1&&!over&&!ed.n&&!ed.action&&studioTool()==1&&!shot.down&&m==WM_MOUSEMOVE);
+            if(ed.action){studioMouse(w,m,viewPoint(local));return 0;}
             if(propsMouse(w,m,local,0))return 0;
         }else setPointerPlate(w,local,!barHit(local)&&!lb.press);
         BOOL moving=lb.drag;
         if(launchInput(w,m,local)){
-            if(moving&&inStudio())markBarLayout(w,focusedMark()?focusedMark()->tool:studioTool());
+            if(moving&&inStudio())layoutForPick(w);
             return 0;
         }
-        if(studioMouse(w,m,local))return 0;
+        if(studioMouse(w,m,viewPoint(local)))return 0;
         if(shot.review&&reviewMouse(w,m,p))return 0;
         if(m==WM_LBUTTONDOWN){
             shot.review=shot.down=FALSE;setFrameCursor(0);
@@ -806,7 +817,7 @@ static LRESULT sessionEvent(UINT m,WPARAM pid){
                         k=zoomPick.key[idx];at=(POINT){(k.left+k.right)/2,(k.top+k.bottom)/2};
                         scaleMouse(NULL,WM_MOUSEMOVE,at);scaleMouse(NULL,WM_LBUTTONDOWN,at);scaleMouse(NULL,WM_LBUTTONUP,at);
                         if(scaleVisible()||currentPercent()!=scaleSteps[idx]||!shot.review||studioTool()!=8||
-                           ed.n!=1||s->phase!=DRAGGING||ed.selected!=1){errors++;cancelEarly();return CANCELLED;}
+                           ed.n!=1||s->phase!=DRAGGING||ed.pick.focus!=1){errors++;cancelEarly();return CANCELLED;}
                     }
                     if(testFramePass==7)ed.kind=2;
                     if(testFramePass==8){

@@ -80,7 +80,7 @@ static BOOL markBarKey(HWND w,UINT msg,WPARAM key,MarkStyle *s){
     if(msg==WM_KEYDOWN){
         mbClearHelp(w);
         if(key=='V'&&mbIsColor(m)&&GetKeyState(VK_CONTROL)<0){
-            mbPasteHex(w);mbRefresh(w);return TRUE;
+            mbPasteHex(w);mbCommitInput(s);mbRefresh(w);return TRUE;
         }
         if(key==VK_ESCAPE){
             if(mbp.sampler){mbp.sampler=FALSE;mbRefresh(w);}
@@ -111,6 +111,10 @@ static BOOL markBarKey(HWND w,UINT msg,WPARAM key,MarkStyle *s){
             mbp.focus=MBP_VALUE;mbp.input[n++]=(WCHAR)key;
         }else if(m==MBP_FACE&&n<LF_FACESIZE-1)mbp.input[n++]=(WCHAR)key;
         mbp.input[n]=0;
+    }
+    if(mbp.focus==MBP_HEX&&(n==3||n==6||n==8)){
+        WCHAR pending[9];StringCchCopyW(pending,9,mbp.input);
+        mbCommitInput(s);StringCchCopyW(mbp.input,LF_FACESIZE,pending);
     }
     if(m==MBP_FACE&&n>0)for(int i=0;i<mbp.total;i++){
         if(lstrlenW(mbp.faces[i])<n)continue;
@@ -143,6 +147,7 @@ static void mbActivate(HWND w,int id,MarkStyle *s){
             if(j+mbp.scroll>=mbp.total)return;
             StringCchCopyW(s->font,LF_FACESIZE,mbp.faces[j+mbp.scroll]);
         }else if(menu==MBP_DASH)s->dash=j;
+        else if(menu==MBP_SYMBOL&&mbp.tool==16)s->pointer=j;
         else if(menu==MBP_SYMBOL)StringCchCopyW(s->emoji,ARRAYSIZE(s->emoji),mbSymbols[j]);
         else if(mbIsColor(menu)){
             *mbColor(s,menu)=mbSwatch(j);
@@ -151,6 +156,7 @@ static void mbActivate(HWND w,int id,MarkStyle *s){
         mbClose(w);
     }
 }
+static POINT viewPoint(POINT p);
 static BOOL markBarMouse(HWND w,UINT msg,POINT p,int wheel,MarkStyle *s){
     if(!s||IsRectEmpty(&mbp.box))return FALSE;
     if(msg==WM_RBUTTONDOWN&&mbp.menu){mbClose(w);return TRUE;}
@@ -161,6 +167,7 @@ static BOOL markBarMouse(HWND w,UINT msg,POINT p,int wheel,MarkStyle *s){
     if(mbp.sampler){
         if(msg==WM_LBUTTONDOWN){
             mbp.pressed=TRUE;
+            p=viewPoint(p);
             if(shot.bgra&&shot.ctl&&p.x>=0&&p.y>=0&&p.x<shot.ctl->width&&p.y<shot.ctl->height){
                 DWORD value=((const DWORD*)shot.bgra)[(size_t)p.y*shot.ctl->width+p.x];
                 *mbColor(s,mbp.menu)=RGB(value>>16,value>>8,value);

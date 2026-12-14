@@ -100,7 +100,7 @@ static void boApply(HWND w){
     if(!bo.p.on[studioTool()])shot.ctl->tool=region;
     if(ed.clone&&studioTool()!=14){ed.clone=FALSE;barRedraw(w,lb.desktop);}
     barRedraw(w,previous);barRedraw(w,lb.box);
-    markBarLayout(w,focusedMark()?focusedMark()->tool:studioTool());
+    layoutForPick(w);
     boClose(w);
 }
 static int boHit(POINT p){

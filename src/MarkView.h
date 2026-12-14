@@ -1,0 +1,58 @@
+#pragma once
+// View coordinates are for input and display only. Neither crop geometry nor
+// export scale is rewritten when the user zooms or pans the canvas.
+static int viewScale(void){return max(1,ed.zoom);}
+static POINT viewPoint(POINT p){
+    int z=viewScale();
+    return (POINT){p.x/z+ed.pan.x,p.y/z+ed.pan.y};
+}
+static POINT viewPixel(POINT p){
+    int z=viewScale();
+    return (POINT){(p.x-ed.pan.x)*z,(p.y-ed.pan.y)*z};
+}
+static void changeView(HWND w,int zoom,POINT anchor,int dx,int dy){
+    if(!shot.ctl||ed.action||shot.grip||lb.press||ed.modal||mbp.drag||lb.inspect||(shot.down&&!shot.review))return;
+    POINT at=viewPoint(anchor);int z=max(1,min(8,zoom));
+    ed.pan.x=max(0,min(shot.ctl->width-(shot.ctl->width+z-1)/z,at.x-anchor.x/z+dx));
+    ed.pan.y=max(0,min(shot.ctl->height-(shot.ctl->height+z-1)/z,at.y-anchor.y/z+dy));
+    if(z!=viewScale()){
+        WCHAR label[72];StringCchPrintfW(label,72,currentLanguage?L"View  %d%%    ·    Ctrl + 0":L"Просмотр  %d%%    ·    Ctrl + 0",z*100);
+        studioNotice(label);
+    }
+    ed.zoom=z;
+    assistMove(w,anchor,FALSE,FALSE);
+    barRedraw(w,lb.desktop);
+}
+static BOOL viewWheel(HWND w,POINT pt,int delta,WPARAM flags){
+    if(!inStudio()||barHit(pt)||markBarHit(pt)||mbp.menu||!delta)return FALSE;
+    int z=viewScale();
+    if(z==1&&!(flags&MK_CONTROL))return FALSE;
+    ed.wheel+=delta;
+    int step=ed.wheel/WHEEL_DELTA;ed.wheel%=WHEEL_DELTA;
+    if(step){
+        if(flags&MK_CONTROL)changeView(w,z+step,pt,0,0);
+        else changeView(w,z,pt,(flags&MK_SHIFT)?-step*64:0,(flags&MK_SHIFT)?0:-step*64);
+    }
+    return TRUE;
+}
+static void paintView(HDC dc,RECT r){
+    int z=viewScale();
+    if(z==1){paintEarly(dc,r);return;}
+    POINT a=viewPoint((POINT){r.left,r.top}),b=viewPoint((POINT){r.right+z-1,r.bottom+z-1});
+    RECT src={a.x,a.y,min(shot.ctl->width,b.x),min(shot.ctl->height,b.y)};
+    int width=src.right-src.left,height=src.bottom-src.top;
+    if(width<=0||height<=0)return;
+    HDC tile=CreateCompatibleDC(dc);
+    HBITMAP bmp=tile?CreateCompatibleBitmap(dc,width,height):NULL;
+    if(bmp){
+        HGDIOBJ old=SelectObject(tile,bmp);
+        SetViewportOrgEx(tile,-a.x,-a.y,NULL);
+        paintEarly(tile,src);
+        SetViewportOrgEx(tile,0,0,NULL);
+        POINT out=viewPixel(a);
+        int mode=SetStretchBltMode(dc,COLORONCOLOR);
+        StretchBlt(dc,out.x,out.y,width*z,height*z,tile,0,0,width,height,SRCCOPY);
+        SetStretchBltMode(dc,mode);SelectObject(tile,old);DeleteObject(bmp);
+    }
+    if(tile)DeleteDC(tile);
+}

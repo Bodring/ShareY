@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <wchar.h>
-#include "MarkApi.h"
+#include "MarkGeometry.h"
 #include "../shared/CaptureSeries.h"
 #include "ShotClipboard.h"
 
@@ -48,7 +48,7 @@ static DWORD mixPixels(DWORD d,DWORD s,int a){
                (t*(d&255)+a*(s&255)+127)/255);
 }
 static RECT markBox(const Mark &m){
-    return {lo(m.a.x,m.b.x),lo(m.a.y,m.b.y),hi(m.a.x,m.b.x),hi(m.a.y,m.b.y)};
+    return markLocalBox(&m);
 }
 static DWORD *pixel(const MarkCanvas &s,int x,int y){
     return s.pixels+(size_t)(y-s.y)*s.w+(x-s.x);
@@ -152,18 +152,6 @@ static void magnify(const MarkCanvas &s,RECT r,RECT b,int amount){
 static bool effect(const MarkCanvas &s,const Mark &m,RECT r,RECT bounds,bool rendered=false){
     int amount=clamp(m.style.amount,1,rendered&&(m.tool==19||m.tool==20)?400:50);
     if(IsRectEmpty(&r))return true;
-    if(m.tool==22){
-        const int light=256-(amount*256+25)/50;
-        for(int y=bounds.top;y<bounds.bottom;++y){
-            DWORD *d=pixel(s,bounds.left,y);
-            for(int x=bounds.left;x<bounds.right;++x,++d){
-                if(y>=r.top&&y<r.bottom&&x>=r.left&&x<r.right)continue;
-                DWORD c=*d;
-                *d=0xff000000u|((((c&0xff00ff)*light)>>8)&0xff00ff)|((((c&0x00ff00)*light)>>8)&0x00ff00);
-            }
-        }
-        return true;
-    }
     RECT d;
     if(!IntersectRect(&d,&bounds,&r))return true;
     if(!s.source||s.sourceW<=0||s.sourceH<=0)return false;
@@ -517,6 +505,36 @@ static FaceBitmap *face(const WCHAR *text){
     return rasterFace(v,text)?&v:nullptr;
 }
 
+// Draw the installed cursor over black and white to recover its coverage,
+// including monochrome system pointers. Shared cursor handles belong to Windows.
+static bool drawPointer(Graphics &g,RectF b,int id){
+    constexpr int side=48;
+    BITMAPINFO info={};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth=side;info.bmiHeader.biHeight=-2*side;
+    info.bmiHeader.biBitCount=32;info.bmiHeader.biPlanes=1;
+    HDC dc=CreateCompatibleDC(NULL);if(!dc)return false;
+    void *bits=nullptr;
+    HBITMAP bmp=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,NULL,0);
+    bool ok=false;
+    if(bmp&&bits){
+        auto old=SelectObject(dc,bmp);
+        PatBlt(dc,0,0,side,side,BLACKNESS);PatBlt(dc,0,side,side,side,WHITENESS);
+        HCURSOR cursor=markPointer(id);
+        if(cursor&&DrawIconEx(dc,0,0,cursor,side,side,0,NULL,DI_NORMAL)&&
+           DrawIconEx(dc,0,side,cursor,side,side,0,NULL,DI_NORMAL)){
+            GdiFlush();
+            DWORD *px=(DWORD*)bits;
+            for(int i=0;i<side*side;i++){
+                int a=alpha(255+int(px[i]&255)-int(px[i+side*side]&255));
+                px[i]=(px[i]&0xffffff)|(DWORD(a)<<24);
+            }
+            Bitmap icon(side,side,side*4,PixelFormat32bppPARGB,(BYTE*)bits);
+            ok=image(g,&icon,b,255);
+        }
+        SelectObject(dc,old);
+    }
+    if(bmp)DeleteObject(bmp);DeleteDC(dc);return ok;
+}
 static bool draw(Graphics &g,const Mark &m,RECT box){
     RectF b((float)box.left,(float)box.top,float(box.right-box.left),float(box.bottom-box.top));
     const MarkStyle &s=m.style;
@@ -547,6 +565,7 @@ static bool draw(Graphics &g,const Mark &m,RECT box){
     }
     case 13:return image(g,(Bitmap*)m.image,b,s.alpha);
     case 16:{
+        if(s.pointer&&drawPointer(g,b,s.pointer))return true;
         static const float points[][2]={{0,0},{.015f,.82f},{.29f,.63f},{.53f,1},{.73f,.91f},{.49f,.55f},{.88f,.51f}};
         PointF p[7];
         for(int i=0;i<7;++i)p[i]=PointF(b.X+b.Width*points[i][0],b.Y+b.Height*points[i][1]);
@@ -581,6 +600,7 @@ static void *detachedImage(Bitmap &src,int *w,int *h){
 }
 } // namespace
 
+#include "MarkEffects.h"
 BOOL markPaintStart(void){
     if(gdipToken)return TRUE;
     Gdiplus::GdiplusStartupInput input;
@@ -645,6 +665,11 @@ static BOOL paintVector(const MarkCanvas &s,const Mark *m,RECT box,const RECT *a
         Gdiplus::Matrix project(sx,0,0,sy,-area->left*sx,-area->top*sy);
         if(g.SetTransform(&project)!=Gdiplus::Ok)return FALSE;
     }else g.TranslateTransform(-float(s.x),-float(s.y));
+    if(m->angle){
+        Gdiplus::Matrix turn;
+        if(turn.RotateAt(float(m->angle*180/MARK_PI),Gdiplus::PointF(float(midX(box)),float(midY(box))))!=Gdiplus::Ok||
+           g.MultiplyTransform(&turn,Gdiplus::MatrixOrderPrepend)!=Gdiplus::Ok)return FALSE;
+    }
     return draw(g,*m,box);
 }
 BOOL markPaint(MarkCanvas *surface,const Mark *m){
@@ -653,7 +678,8 @@ BOOL markPaint(MarkCanvas *surface,const Mark *m){
     RECT box=markBox(*m);
     RECT bounds={s.x,s.y,s.x+s.w,s.y+s.h};
     if(m->tool==14||(m->tool>=18&&m->tool<=22)){
-        if(!effect(s,*m,box,bounds))return FALSE;
+        if(m->tool==22)return markPaintLights(surface,m,1,nullptr);
+        if(!maskedEffect(s,*m,box,bounds))return FALSE;
         if(m->tool!=21||!m->style.width||!m->style.alpha)return TRUE;
     }
     return paintVector(s,m,box,nullptr);
@@ -674,8 +700,24 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
         const Mark &m=marks[i];
         if(m.tool!=14&&(m.tool<18||m.tool>22))continue;
         RECT box=markBox(m),visible;
-        if(m.tool==22){dst[i]={px(box.left),py(box.top),px(box.right),py(box.bottom)};continue;}
-        if(!IntersectRect(&visible,&area,&box))continue;
+        if(m.tool==22)continue;
+        RECT footprint=turnedBox(box,m.angle);
+        if(!IntersectRect(&visible,&area,&footprint))continue;
+        if(m.angle){
+            RECT r={px(box.left),py(box.top),px(box.right),py(box.bottom)};
+            if(IsRectEmpty(&r))return FALSE;
+            dst[i]=r;
+            RECT full={0,0,w,h},needed=turnedBox(r,m.angle),clipped;
+            if(!IntersectRect(&clipped,&full,&needed)){dst[i]={};continue;}
+            UnionRect(&samples,&samples,&clipped);
+            if(m.tool==14){
+                src[i]={px(m.src.x),py(m.src.y)};
+                RECT sampleBox={src[i].x,src[i].y,src[i].x+r.right-r.left,src[i].y+r.bottom-r.top};
+                if(!IntersectRect(&clipped,&sampleBox,&full)||!EqualRect(&clipped,&sampleBox))return FALSE;
+                UnionRect(&samples,&samples,&sampleBox);
+            }
+            continue;
+        }
         if(m.tool!=14&&!EqualRect(&visible,&box))return FALSE;
         RECT r={px(visible.left),py(visible.top),px(visible.right),py(visible.bottom)};
         if(IsRectEmpty(&r))return FALSE;
@@ -710,7 +752,7 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
     BOOL ok=TRUE;
     for(int i=0;i<count&&ok;i++){
         const Mark &m=marks[i];
-        if((m.tool==10||m.tool==11)&&(!m.text||!*m.text))continue;
+        if(m.tool==22||((m.tool==10||m.tool==11)&&(!m.text||!*m.text)))continue;
         if(m.tool==14||(m.tool>=18&&m.tool<=22)){
             if(!IsRectEmpty(dst+i)){
                 Mark local=m;
@@ -720,11 +762,11 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
                     int amount=clamp(m.style.amount,m.tool==20?2:1,50);
                     local.style.amount=hi(MulDiv(amount,w,aw),MulDiv(amount,h,ah));
                 }
-                ok=effect(s,local,dst[i],bounds,true);
+                ok=maskedEffect(s,local,dst[i],bounds,true);
             }
             if(!ok||m.tool!=21||!m.style.width||!m.style.alpha)continue;
         }
         ok=paintVector(out,&m,markBox(m),&area);
     }
-    free(copy);return ok;
+    free(copy);return ok&&markPaintLights(surface,marks,count,&area);
 }

@@ -1,7 +1,7 @@
 #pragma once
 // Input is expressed in physical pixels throughout, including negative-origin
 // desktops. Moving a shape always transforms its original geometry once.
-enum { M_NEW=1,M_MOVE,M_RESIZE,M_LASSO };
+enum { M_NEW=1,M_MOVE,M_RESIZE,M_LASSO,M_MARQUEE,M_ROTATE };
 static POINT remapPt(POINT p,RECT from,RECT to){
     return (POINT){to.left+MulDiv(p.x-from.left,to.right-to.left,max(1,from.right-from.left)),
                    to.top+MulDiv(p.y-from.top,to.bottom-to.top,max(1,from.bottom-from.top))};
@@ -39,30 +39,10 @@ static void dimCut(HDC dc){
     SetDCBrushColor(dc,RGB(9,170,255));FrameRgn(dc,mask,GetStockObject(DC_BRUSH),1,1);
     DeleteObject(mask);
 }
+#include "MarkHandles.h"
 static void markControls(HDC dc,RECT clip){
-    Mark*m=focusedMark();
-    if(inStudio()&&m&&!ed.action){
-        RECT r=markBox(m);
-        int old=SaveDC(dc);
-        InflateRect(&r,4,4);SetDCBrushColor(dc,RGB(24,32,39));
-        FrameRect(dc,&r,GetStockObject(DC_BRUSH));InflateRect(&r,-1,-1);
-        SetDCBrushColor(dc,RGB(127,207,255));FrameRect(dc,&r,GetStockObject(DC_BRUSH));
-        for(int y=0;y<3;y++)for(int x=0;x<3;x++)if(x!=1||y!=1){
-            int cx=r.left+(r.right-r.left)*x/2,cy=r.top+(r.bottom-r.top)*y/2;
-            aaShape(dc,cx-4,cy-4,8,8,2,RGB(255,255,255),RGB(40,75,103),1,FALSE);
-        }
-        if(ed.text){
-            if(ed.anchor!=ed.caret){
-                SetDCBrushColor(dc,shot.accent);FrameRect(dc,&r,GetStockObject(DC_BRUSH));
-            }
-            RECT caret={r.right-2,r.top+4,r.right,r.bottom-4};
-            if(ed.caretAt&&m->text)ed.caretAt(m,ed.caret,&caret);
-            SetDCBrushColor(dc,RGB(9,170,255));FillRect(dc,&caret,GetStockObject(DC_BRUSH));
-        }
-        RestoreDC(dc,old);
-    }
     if(ed.clone){
-        int old=SaveDC(dc);int x=ed.source.x,y=ed.source.y;
+        int old=SaveDC(dc);POINT src=viewPixel(ed.source);int x=src.x,y=src.y;
         SetDCPenColor(dc,RGB(9,170,255));SelectObject(dc,GetStockObject(DC_PEN));SelectObject(dc,GetStockObject(NULL_BRUSH));
         Ellipse(dc,x-6,y-6,x+6,y+6);MoveToEx(dc,x-9,y,NULL);LineTo(dc,x+10,y);
         MoveToEx(dc,x,y-9,NULL);LineTo(dc,x,y+10);RestoreDC(dc,old);
@@ -73,11 +53,14 @@ static void markControls(HDC dc,RECT clip){
 static BOOL segmentHit(POINT p,POINT a,POINT b,double tol){
     return sySegmentHit(p.x,p.y,a.x,a.y,b.x,b.y,tol);
 }
-static int hitObject(POINT p){
+static int hitLayer(POINT at,BOOL locked){
     for(int i=ed.n-1;i>=0;i--){
-        Mark*m=&ed.list[i];RECT b=markBox(m);int tol=5+m->style.width/2;
+        Mark*m=&ed.list[i];if(m->locked!=locked)continue;
+        RECT b=markBox(m);POINT p=markTurn(at,b,-m->angle);
+        int tol=max(1,5/viewScale())+m->style.width/2;
         InflateRect(&b,tol,tol);if(!PtInRect(&b,p))continue;
-        if(m->tool==7||m->tool==8){if(segmentHit(p,m->a,m->b,tol))return i+1;continue;}
+        if(m->tool==22){InflateRect(&b,-2*tol,-2*tol);if(PtInRect(&b,p))continue;}
+        if(lineMark(m)){if(segmentHit(p,m->a,m->b,tol))return i+1;continue;}
         if(m->tool==9&&m->count>1){
             for(int j=1;j<m->count;j++)if(segmentHit(p,m->points[j-1],m->points[j],tol))return i+1;
             continue;
@@ -91,12 +74,18 @@ static int hitObject(POINT p){
     }
     return 0;
 }
+static int hitObject(POINT at){return hitLayer(at,FALSE);}
+static BOOL lockedAt(POINT at){return hitLayer(at,TRUE)!=0;}
 static void placeObject(Mark*m,const Mark*from,RECT after){
     RECT before=markBox(from);
     m->a=remapPt(from->a,before,after);m->b=remapPt(from->b,before,after);
     for(int i=0;i<m->count;i++)((POINT*)m->points)[i]=remapPt(from->points[i],before,after);
-    if(textTool(m->tool)&&after.bottom-after.top!=before.bottom-before.top)
+    if((textTool(m->tool)||m->tool==15||m->tool==16)&&after.bottom-after.top!=before.bottom-before.top)
         m->style.size=max(8,min(160,MulDiv(from->style.size,after.bottom-after.top,before.bottom-before.top)));
+}
+static SIZE symbolSize(const MarkStyle *s,int tool){
+    int side=s->size;
+    return (SIZE){tool==16&&!s->pointer?MulDiv(side,22,32):side,side};
 }
 static void fitMarkText(Mark*m){
     if(!ed.measure||!m)return;
@@ -104,9 +93,12 @@ static void fitMarkText(Mark*m){
     m->b.x=m->a.x+max(12,dim.cx);m->b.y=m->a.y+max(m->style.size,dim.cy);
 }
 static void removeSelected(HWND w){
-    if(!focusedMark())return;
-    int i=ed.selected-1;Mark old;
-    recordDelta(i,FALSE,TRUE);setFocusMark(w,0);popMark(i,&old);releaseMark(&old);
+    if(!recordBatch(ed.pick.mask,FALSE,TRUE))return;
+    MarkDelta *d=lastChange();setFocusMark(w,0);
+    for(int j=d->count-1;j>=0;j--){
+        Mark old;popMark(d->items[j].pos,&old);releaseMark(&old);
+    }
+    finishChange();
 }
 static void enterText(Mark*m){
     StringCchCopyW(ed.buffer,MARK_TEXT,m->text?m->text:L"");
@@ -118,14 +110,8 @@ static void leaveText(HWND w,BOOL cancel){
     if(!m)return;
     dirtyMark(m);
     if(cancel||!ed.buffer[0]){
-        if(ed.original.text){
-            releaseMark(m);*m=ed.original;ed.original=(Mark){0};dirtyMark(m);
-        }else if(ed.cursor&&ed.changes[ed.cursor-1].add){
-            undoMark(w,FALSE);
-            if(ed.used>ed.cursor)releaseMark(&ed.changes[--ed.used].m);
-        }else removeSelected(w);
+        undoMark(w,FALSE);trimRedo();
     }
-    releaseMark(&ed.original);
 }
 static void changeText(LPCWSTR insert){
     Mark*m=focusedMark();if(!m)return;
@@ -197,6 +183,7 @@ static BOOL imageAt(HWND w,POINT p,BOOL paste){
         if(data)ed.freeImage(data);
         studioNotice(currentLanguage?L"Cannot add this image":L"Не удалось добавить изображение");return FALSE;
     }
+    if(!recordDelta(ed.n,TRUE,FALSE)){ed.freeImage(data);return FALSE;}
     ed.imageBytes+=(UINT64)width*height*4;
     ed.images[ed.imageN++]=data;
     RECT r=shot.review?selectionRect():lb.desktop;
@@ -204,14 +191,14 @@ static BOOL imageAt(HWND w,POINT p,BOOL paste){
     width=max(1,lround(factor*width));height=max(1,lround(factor*height));
     p.x=max(r.left,min(r.right-width,p.x));p.y=max(r.top,min(r.bottom-height,p.y));
     Mark m={.a=p,.b={p.x+width,p.y+height},.tool=13,.style=ed.style[13],.image=data};
-    recordDelta(ed.n,TRUE,FALSE);ed.list[ed.n++]=m;
-    setFocusMark(w,ed.n);return TRUE;
+    ed.list[ed.n++]=m;
+    setFocusMark(w,ed.n);finishChange();return TRUE;
 }
 static void studioChoose(HWND w,int id){
     if(shot.ctl->cmd==SCROLL_REGION&&id!=1){studioNotice(captureLabel(PLAIN_SCROLL));return;}
     leaveText(w,FALSE);
     if(ed.message[0]){ed.message[0]=0;barRedraw(w,ed.notice);}
-    if(id>=5&&(!studioPrepare()||!startPaint())){
+    if(id>=4&&(!studioPrepare()||(id>=5&&!startPaint()))){
         if(renderSource){studioNotice(currentLanguage?L"Drawing module unavailable":L"Модуль разметки недоступен");return;}
         studioNotice(currentLanguage?L"Drawing module unavailable.":L"Модуль разметки недоступен.");
         return;
@@ -226,14 +213,33 @@ static void styleApplied(MarkStyle before){
     if(!memcmp(&before,s,sizeof(before))||id<5||id>22)return;
     if(m){
         MarkStyle now=*s;*s=before;
-        if(!ed.text&&!ed.stylus)recordDelta(ed.selected-1,FALSE,FALSE);
+        if(!ed.text&&!ed.stylus&&!ed.hexEdit){
+            if(id==22){
+                BYTE mask[MAX_MARKS]={0};
+                for(int i=0;i<ed.n;i++)mask[i]=ed.list[i].tool==22;
+                if(!recordBatch(mask,FALSE,FALSE))return;
+            }else if(!recordDelta(ed.pick.focus-1,FALSE,FALSE))return;
+        }
         dirtyMark(m);*s=now;
-        if(textTool(id))fitMarkText(m);dirtyMark(m);
+        if(id==22)for(int i=0;i<ed.n;i++)if(ed.list[i].tool==22)ed.list[i].style.amount=s->amount;
+        if(textTool(id)&&(s->size!=before.size||s->width!=before.width||
+           s->bold!=before.bold||lstrcmpW(s->font,before.font)))fitMarkText(m);
+        if((id==15||id==16)&&(before.size!=s->size||(id==16&&!!before.pointer!=!!s->pointer))){
+            SIZE size=symbolSize(s,id);
+            if(id==15){
+                RECT r=markBox(m);
+                m->a=(POINT){lround(midX(r)-size.cx*.5),lround(midY(r)-size.cy*.5)};
+            }
+            m->b=(POINT){m->a.x+size.cx,m->a.y+size.cy};
+        }
+        dirtyMark(m);
     }
     ed.style[id]=*s;ed.dirty|=1u<<id;
+    if(id==16&&!!before.pointer!=!!s->pointer)layoutForPick(shot.early);
 }
 static BOOL propsMouse(HWND w,UINT msg,POINT p,int wheel){
     if(!inStudio()||ed.action||lb.press||shot.grip||(shot.down&&!shot.review))return FALSE;
+    if(msg==WM_LBUTTONDOWN||msg==WM_MOUSEWHEEL)ed.hexEdit=FALSE;
     MarkStyle before=*activeStyle();
     BOOL handled=markBarMouse(w,msg,p,wheel,activeStyle());
     if(handled){
