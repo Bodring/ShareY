@@ -24,6 +24,7 @@ typedef struct {
     void *image; // markImage
     double angle; // clockwise radians around the local box centre
     BOOL locked;
+    int origin; // 1-based index of the original project layer, also carried by history
 } Mark;
 typedef struct {
     HDC dc; DWORD *pixels; int w,h; // top down DIB of size w*h, stride w

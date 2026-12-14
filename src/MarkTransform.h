@@ -57,7 +57,7 @@ static void scaleMark(Mark *m,const Mark *base,POINT anchor,double factor){
     for(int j=0;j<m->count;j++)((POINT*)m->points)[j]=scalePoint(base->points[j],anchor,factor);
     const MarkStyle *s=&base->style;
     m->style.width=s->width?max(1,min(40,lround(s->width*factor))):0;
-    m->style.size=max(8,min(160,lround(s->size*factor)));
+    m->style.size=max(8,min(384,lround(s->size*factor)));
     m->style.radius=min(200,lround(s->radius*factor));
 }
 static POINT angleStep(POINT start,POINT p){

@@ -12,7 +12,7 @@ static double pickAngle(void){
 static RECT pickBounds(void){return turnedBox(pickBox(),pickAngle());}
 static void dirtyPick(void){
     if(!ed.pick.count)return;
-    if(ed.zoom>1){barRedraw(shot.early,lb.desktop);return;}
+    if(inProject()||ed.zoom>1){barRedraw(shot.early,lb.desktop);return;}
     RECT b=pickBounds();InflateRect(&b,28,28);barRedraw(shot.early,b);
 }
 static MarkPick makePick(const BYTE *mask){
@@ -48,7 +48,7 @@ static size_t markBytes(const Mark *m){
 // Normal edits exchange only the affected marks. Layer moves store a
 // permutation and exchange no paths, strings, image handles or frame pixels.
 static void pushDelta(MarkDelta d){
-    ed.repeatKey=0;trimRedo();
+    ed.modified=TRUE;ed.repeatKey=0;trimRedo();
     size_t cost=d.cost;
     for(int i=0;i<ed.used;i++)cost+=ed.changes[i].cost;
     while(ed.used&&(ed.used>=MARK_HISTORY||cost>64u*1024*1024)){
@@ -90,7 +90,7 @@ static void applyOrder(const int *order,BOOL inverse){
 }
 static void undoMark(HWND w,BOOL redo){
     if(redo?ed.cursor==ed.used:!ed.cursor)return;
-    setFocusMark(w,0);
+    ed.modified=TRUE;setFocusMark(w,0);
     MarkDelta *d=&ed.changes[redo?ed.cursor++:--ed.cursor];
     if(d->order)applyOrder(d->order,!redo);
     else if(redo?d->remove:d->add){

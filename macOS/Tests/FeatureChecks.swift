@@ -104,6 +104,21 @@ extension LaunchChecks {
         let (_,restored) = try MarkProject.decode(project)
         precondition(restored[0].picture != nil && restored[0].locked && restored[0].rotation == 0.4)
         precondition(restored[1].text == label.text && restored[1].style.outline.markHex == label.style.outline.markHex)
+        // Both fixtures were written by the Windows editor, one from a Mac original.
+        let fixtures = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("shared/tests/projects")
+        let (canvas,imported) = try MarkProject.decode(Data(contentsOf:fixtures.appendingPathComponent("windows.sharey")))
+        precondition(canvas.width == 240 && canvas.height == 160 && imported.count == 2)
+        precondition(imported[0].locked && imported[0].rotation == 0.4 && imported[0].picture != nil)
+        precondition(imported[1].text == "Ёж 🐾!" && imported[1].style.outline.markHex == "#FF0000FF")
+        var revised = imported
+        revised[1].text = String(repeating:"Я",count:MARK_TEXT-1)
+        let (_,again) = try MarkProject.decode(MarkProject.encode(canvas,revised))
+        precondition(again[1].text == revised[1].text)
+        let (_,nativeLayers) = try MarkProject.decode(Data(contentsOf:fixtures.appendingPathComponent("native.sharey")))
+        precondition(nativeLayers.count == 19 && nativeLayers.last?.tool == .regionFreehand)
+        precondition(nativeLayers[8].picture != nil && nativeLayers[9].source == CGPoint(x:65,y:186))
+        precondition(nativeLayers[11].style.cursor == .pointing && nativeLayers[0].rotation == -0.25)
         let encoded = try MarkProject.encode(image,marks)
         for _ in 0..<(stress ? 50 : 1) {
             let (base,layers) = try MarkProject.decode(encoded)

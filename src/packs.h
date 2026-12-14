@@ -90,6 +90,7 @@ static LPCWSTR menuRole(const Entry *e){
       L"common/shortcuts",L"common/settings",L"sharey/window",L"common/exit",L"sharey/region",L"sharey/capture-monitor",
       L"sharey/capture-window",L"sharey/record",L"sharey/record-gif",L"sharey/record-stop"};
     if(e->id==SY_REPEAT||e->id==MULTI_REGION||e->id==SCROLL_REGION)return L"sharey/region";
+    if(e->id==OPEN_PROJECT)return L"common/open";
     if(e->id==SY_OCR)return L"common/copy";
     if(e->id==CHOOSE_MONITOR)return L"sharey/capture-monitor";
     if(e->id==SHOT_DELAY)return L"common/settings";

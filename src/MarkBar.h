@@ -62,7 +62,7 @@ static BOOL mbIsNumber(int c){
 static int mbMaximum(int c){
     switch(c){
         case MBP_WIDTH:return 40;
-        case MBP_SIZE:return 160;
+        case MBP_SIZE:return 384;
         case MBP_RADIUS:return 200;
         case MBP_STRENGTH:return 50;
         default:return 255;

@@ -1,6 +1,6 @@
 #pragma once
 enum { MC_ALIGN=1,MC_FRONT=9,MC_FORWARD,MC_BACKWARD,MC_BACK,MC_DUP,MC_DELETE,MC_LOCK,MC_UNLOCK,
-       MC_SAMPLE,MC_PASTE,MC_SAVE,MC_APPLY,MC_RESET,MC_GUIDES };
+       MC_SAMPLE,MC_PASTE,MC_SAVE,MC_APPLY,MC_RESET,MC_GUIDES,MC_SAVE_FILE,MC_PNG };
 static void editCommand(HWND w,int command){
     if(command>=MC_ALIGN&&command<MC_FRONT)alignPick(w,command-MC_ALIGN);
     else if(command>=MC_FRONT&&command<=MC_BACK)
@@ -13,6 +13,7 @@ static void editCommand(HWND w,int command){
         case MC_PASTE:case MC_APPLY:applyMarkStyle(command==MC_APPLY);break;
         case MC_SAVE:saveMarkStyle();break;
         case MC_RESET:resetAngle(w);break;
+        case MC_SAVE_FILE:case MC_PNG:saveDocument(w,command==MC_PNG);break;
         case MC_GUIDES:ed.guides=!ed.guides;ed.changedStyles|=1;break;
     }
 }
@@ -75,11 +76,14 @@ static HMENU editMenu(void){
     if(layer)editItem(menu,MC_LOCK,TRUE);
     editItem(menu,MC_UNLOCK,locked);
     AppendMenuW(menu,MF_STRING|(ed.guides?MF_CHECKED:0),MC_GUIDES,editLabel(MC_GUIDES));
+    AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+    AppendMenuW(menu,MF_STRING,MC_SAVE_FILE,currentLanguage?L"Save editable project…\tCtrl+S":L"Сохранить проект со слоями…\tCtrl+S");
+    if(inProject())AppendMenuW(menu,MF_STRING,MC_PNG,currentLanguage?L"Export PNG…\tCtrl+E":L"Экспортировать PNG…\tCtrl+E");
     return menu;
 }
 static BOOL markContext(HWND w,POINT p){
     if(!inStudio()||ed.action||shot.grip||(shot.down&&!shot.review)||ed.modal)return FALSE;
-    if(studioTool()!=4&&!ed.pick.count&&!hitObject(p)&&!lockedAt(p))return FALSE;
+    if(!inProject()&&studioTool()!=4&&!ed.pick.count&&!hitObject(p)&&!lockedAt(p))return FALSE;
     leaveText(w,FALSE);
     int pos=pickGrip(p)?0:hitObject(p);
     if(pos&&!ed.pick.mask[pos-1])setFocusMark(w,pos);

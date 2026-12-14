@@ -16,6 +16,7 @@ static void fitLasso(RECT r){
     for(int i=0;i<ed.pathN;i++)ed.shape[i]=remapPt(ed.path[i],ed.shapeBase,(RECT){0,0,r.right-r.left,r.bottom-r.top});
 }
 static void studioRegionChange(HWND w,RECT prior,RECT next){
+    if(inProject()&&!EqualRect(&prior,&next))ed.modified=TRUE;
     if(ed.kind<=1)return;
     fitLasso(next);barRedraw(w,prior);barRedraw(w,next);
 }
@@ -81,7 +82,7 @@ static void placeObject(Mark*m,const Mark*from,RECT after){
     m->a=remapPt(from->a,before,after);m->b=remapPt(from->b,before,after);
     for(int i=0;i<m->count;i++)((POINT*)m->points)[i]=remapPt(from->points[i],before,after);
     if((textTool(m->tool)||m->tool==15||m->tool==16)&&after.bottom-after.top!=before.bottom-before.top)
-        m->style.size=max(8,min(160,MulDiv(from->style.size,after.bottom-after.top,before.bottom-before.top)));
+        m->style.size=max(8,min(384,MulDiv(from->style.size,after.bottom-after.top,before.bottom-before.top)));
 }
 static SIZE symbolSize(const MarkStyle *s,int tool){
     int side=s->size;
@@ -90,6 +91,10 @@ static SIZE symbolSize(const MarkStyle *s,int tool){
 static void fitMarkText(Mark*m){
     if(!ed.measure||!m)return;
     SIZE dim=ed.measure(m);
+    // Keep imported long captions editable without growing a box beyond
+    // the v1 coordinate and area limits on the first keystroke.
+    if(textTool(m->tool)&&m->text&&m->b.x>m->a.x&&m->b.y>m->a.y&&
+       (m->a.x+dim.cx>65536||m->a.y+dim.cy>65536||(INT64)dim.cx*dim.cy>PROJECT_PIXELS))return;
     m->b.x=m->a.x+max(12,dim.cx);m->b.y=m->a.y+max(m->style.size,dim.cy);
 }
 static void removeSelected(HWND w){
@@ -101,7 +106,7 @@ static void removeSelected(HWND w){
     finishChange();
 }
 static void enterText(Mark*m){
-    StringCchCopyW(ed.buffer,MARK_TEXT,m->text?m->text:L"");
+    StringCchCopyW(ed.buffer,PROJECT_TEXT+1,m->text?m->text:L"");
     ed.text=TRUE;ed.caret=lstrlenW(ed.buffer);ed.anchor=0;
 }
 static void leaveText(HWND w,BOOL cancel){
@@ -116,8 +121,11 @@ static void leaveText(HWND w,BOOL cancel){
 static void changeText(LPCWSTR insert){
     Mark*m=focusedMark();if(!m)return;
     int from=min(ed.anchor,ed.caret),to=max(ed.anchor,ed.caret),len=lstrlenW(ed.buffer);
-    int n=min(lstrlenW(insert),MARK_TEXT-1-len+(to-from));
-    if(n&&IS_HIGH_SURROGATE(insert[n-1])&&insert[n])n--;
+    int n=lstrlenW(insert);
+    if(n>PROJECT_TEXT-len+(to-from)){
+        studioNotice(currentLanguage?L"Text is too long (65,536 UTF-16 units)":L"Слишком длинный текст (лимит 65 536 единиц UTF-16)");
+        return;
+    }
     memmove(ed.buffer+from+n,ed.buffer+to,(len-to+1)*sizeof(WCHAR));
     memcpy(ed.buffer+from,insert,n*sizeof(WCHAR));
     ed.anchor=ed.caret=from+n;
@@ -144,9 +152,12 @@ static BOOL textInput(HWND w,UINT msg,WPARAM key){
         if(h){
             const WCHAR *str=GlobalLock(h);
             if(str){
-                WCHAR data[MARK_TEXT];int n=0;
-                for(size_t i=0;i<GlobalSize(h)/2&&str[i]&&n<MARK_TEXT-1;i++)if(str[i]!=L'\r')data[n++]=str[i];
-                data[n]=0;GlobalUnlock(h);changeText(data);
+                WCHAR data[PROJECT_TEXT+1];int n=0;
+                size_t length=GlobalSize(h)/2;
+                for(size_t i=0;i<length&&str[i]&&n<=PROJECT_TEXT;i++)if(str[i]!=L'\r')data[n++]=str[i];
+                GlobalUnlock(h);
+                if(n>PROJECT_TEXT)studioNotice(currentLanguage?L"Clipboard text is too long":L"Текст в буфере слишком длинный");
+                else{data[n]=0;changeText(data);}
             }
         }
         CloseClipboard();

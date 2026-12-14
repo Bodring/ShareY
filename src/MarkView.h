@@ -10,11 +10,20 @@ static POINT viewPixel(POINT p){
     int z=viewScale();
     return (POINT){(p.x-ed.pan.x)*z,(p.y-ed.pan.y)*z};
 }
+static int projectPan(int pos,int pixels,int screen,int z,int padding){
+    int span=(screen+z-1)/z;
+    if(span>=pixels+2*padding/z)return (pixels-span)/2;
+    return max(-padding/z,min(pixels-span+padding/z,pos));
+}
 static void changeView(HWND w,int zoom,POINT anchor,int dx,int dy){
     if(!shot.ctl||ed.action||shot.grip||lb.press||ed.modal||mbp.drag||lb.inspect||(shot.down&&!shot.review))return;
     POINT at=viewPoint(anchor);int z=max(1,min(8,zoom));
     ed.pan.x=max(0,min(shot.ctl->width-(shot.ctl->width+z-1)/z,at.x-anchor.x/z+dx));
     ed.pan.y=max(0,min(shot.ctl->height-(shot.ctl->height+z-1)/z,at.y-anchor.y/z+dy));
+    if(inProject()){
+        ed.pan.x=projectPan(at.x-anchor.x/z+dx,shot.ctl->width,projectView.right,z,24);
+        ed.pan.y=projectPan(at.y-anchor.y/z+dy,shot.ctl->height,projectView.bottom,z,120);
+    }
     if(z!=viewScale()){
         WCHAR label[72];StringCchPrintfW(label,72,currentLanguage?L"View  %d%%    ·    Ctrl + 0":L"Просмотр  %d%%    ·    Ctrl + 0",z*100);
         studioNotice(label);
@@ -26,7 +35,7 @@ static void changeView(HWND w,int zoom,POINT anchor,int dx,int dy){
 static BOOL viewWheel(HWND w,POINT pt,int delta,WPARAM flags){
     if(!inStudio()||barHit(pt)||markBarHit(pt)||mbp.menu||!delta)return FALSE;
     int z=viewScale();
-    if(z==1&&!(flags&MK_CONTROL))return FALSE;
+    if(!inProject()&&z==1&&!(flags&MK_CONTROL))return FALSE;
     ed.wheel+=delta;
     int step=ed.wheel/WHEEL_DELTA;ed.wheel%=WHEEL_DELTA;
     if(step){
@@ -37,8 +46,10 @@ static BOOL viewWheel(HWND w,POINT pt,int delta,WPARAM flags){
 }
 static void paintView(HDC dc,RECT r){
     int z=viewScale();
-    if(z==1){paintEarly(dc,r);return;}
+    if(!inProject()&&z==1){paintEarly(dc,r);return;}
+    if(inProject()){SetDCBrushColor(dc,shot.paper);FillRect(dc,&r,GetStockObject(DC_BRUSH));}
     POINT a=viewPoint((POINT){r.left,r.top}),b=viewPoint((POINT){r.right+z-1,r.bottom+z-1});
+    a.x=max(0,a.x);a.y=max(0,a.y);
     RECT src={a.x,a.y,min(shot.ctl->width,b.x),min(shot.ctl->height,b.y)};
     int width=src.right-src.left,height=src.bottom-src.top;
     if(width<=0||height<=0)return;

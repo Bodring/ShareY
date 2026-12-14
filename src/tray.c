@@ -23,6 +23,7 @@
 typedef struct Entry {
     UINT id; int image; int msg;LPCWSTR command;
 } Entry;
+enum { OPEN_PROJECT=1002 };
 static Entry entries[]={
     {101,0,58,NULL}, {102,4,59,NULL},
     {SY_PICKER,6,18,NULL}, {104,7,60,NULL},
@@ -32,7 +33,7 @@ static Entry entries[]={
     {SY_REGION,1,65,L"region"}, {SY_MONITOR,2,14,L"monitor"},
     {SY_WINDOW,3,15,L"window"}, {SY_VIDEO,4,66,NULL},
     {SY_GIF,5,0,NULL}, {114,4,67,NULL},
-    {115,15,0,NULL}, {116,2,0,NULL}, {117,9,0,NULL},
+    {OPEN_PROJECT,7,0,NULL}, {115,15,0,NULL}, {116,2,0,NULL}, {117,9,0,NULL},
     {SY_REPEAT,1,0,NULL},{SY_OCR,2,0,NULL},{CHOOSE_MONITOR,3,0,NULL},
     {MULTI_REGION,1,0,NULL},{SCROLL_REGION,1,0,NULL},{SHOT_DELAY,4,0,NULL},{CANCEL_SHOT,5,0,NULL}
 };
@@ -44,6 +45,10 @@ static LPCWSTR menuTitle(const Entry *e){
     };
     if(e->id==SY_OCR||e->id==SY_REPEAT||(e->id>=CHOOSE_MONITOR&&e->id<=CANCEL_SHOT))return captureLabel(e->id);
     if(e->id>=4000||((e->id==112||e->id==301||e->id==302)&&e->msg==0&&e->command))return e->command;
+    if(e->id==OPEN_PROJECT){
+        static LPCWSTR const title[]={L"Открыть проект…",L"Open project…",L"Projekt öffnen…",L"Abrir proyecto…",L"Ouvrir un projet…",L"打开项目…"};
+        return title[currentLanguage];
+    }
     if(e->id==117)return ST(2);
     if(e->id==115||e->id==116)return sources[e->id-115][currentLanguage];
     if(e->msg>=300&&e->msg<=302)return galleryLabel(e->msg);return e->msg?T(e->msg):L"GIF";}
@@ -90,6 +95,7 @@ static void report(HWND w,LPCWSTR msg){
     MessageBoxW(mainWnd?mainWnd:w,msg,NAME,MB_ICONWARNING|MB_OK);
 }
 #include "quick.h"
+#include "ProjectEditor.h"
 #include "record.h"
 static void launch(HWND w,Entry* e){
     if(!fileExists(engine)||!beginSession(w,e,captureTarget)){
@@ -127,6 +133,7 @@ static void runItem(HWND w,UINT cmd){
             report(w,T(69));
         return;
     }
+    if(cmd==OPEN_PROJECT){if(!launchProject())report(w,T(68));return;}
     if(cmd==115||cmd==116){if(!openSource(cmd==116))report(w,T(68));return;}
     if(cmd==103){pickColor(w);return;}
     if(cmd>=112&&cmd<=114){if(!shot.busy&&!delayedAction){quitIdle();recordCommand(cmd);}return;}
@@ -346,7 +353,7 @@ static BOOL nextMessage(MSG *msg){
     }
 }
 static BOOL checkMenu(HMENU m){
-    if(!m||GetMenuItemCount(m)!=10||GetMenuItemCount(GetSubMenu(m,0))!=(delayedAction?15:14)||GetMenuItemCount(GetSubMenu(m,1))!=5)return FALSE;
+    if(!m||GetMenuItemCount(m)!=10||GetMenuItemCount(GetSubMenu(m,0))!=(delayedAction?16:15)||GetMenuItemCount(GetSubMenu(m,1))!=5)return FALSE;
     for(int i=0;i<(int)ARRAYSIZE(entries);i++){
         MENUITEMINFOW item={0};item.cbSize=sizeof(item);item.fMask=MIIM_DATA;
         if(entries[i].id==CANCEL_SHOT&&!delayedAction)continue;
@@ -365,6 +372,11 @@ static BOOL checkMenu(HMENU m){
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR args,int show){
     (void)prev;(void)show;
     inst=h;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    WCHAR projectPath[MAX_PATH];
+    if(!lstrcmpW(args,L"--project")||(SUCCEEDED(StringCchCopyW(projectPath,MAX_PATH,args))&&projectArgument(projectPath))){
+        if(!paths()||!loadIcons())return 2;
+        readPack();return runProject(!lstrcmpW(args,L"--project")?NULL:projectPath);
+    }
     if(!lstrcmpW(args,L"--render-tab")||!lstrcmpW(args,L"--render-page")||
        !lstrcmpW(args,L"--render-fixture")||!lstrcmpW(args,L"--render-cancel")||!lstrcmpW(args,L"--render-mark")){
         renderSource=!lstrcmpW(args,L"--render-page")?2:1;

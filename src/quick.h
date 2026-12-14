@@ -39,6 +39,10 @@ static struct {
 // Keep only coordinates, never pixels. The layout must still match on repeat.
 static RECT lastRegion,lastDesktop;
 // The source editor is a one-shot child. It shares no state with the tray.
+static RECT projectView; // Client bounds of the standalone document window, in screen pixels.
+static BOOL inProject(void){return projectView.right>0;}
+static BOOL saveDocument(HWND w,BOOL flattened);
+static BOOL confirmProjectClose(HWND w);
 static int renderSource; // 0 desktop, 1 browser tab, 2 PDF page
 static LPCWSTR scaleOrigin(void){
     static const LPCWSTR labels[LANG_COUNT]={L"Экран",L"Screen",L"Bild",L"Pantalla",L"Écran",L"屏幕"};
@@ -80,7 +84,7 @@ static void dropPixels(void){
         DeleteDC(shot.source);
     }
     if(shot.dib)DeleteObject(shot.dib);
-    else if(shot.bgra)UnmapViewOfFile(shot.bgra);
+    else if(shot.bgra&&!inProject())UnmapViewOfFile(shot.bgra);
     if(shot.tagFont)DeleteObject(shot.tagFont);
     shot.tagFont=NULL;shot.tagScale=0;
     shot.source=NULL;shot.dib=NULL;shot.oldDib=NULL;shot.bgra=NULL;
@@ -138,6 +142,7 @@ static void selectionFinished(void){
     if(shot.decision)SetEvent(shot.decision);
 }
 static void cancelEarly(void){
+    if(inProject()&&shot.early&&!confirmProjectClose(shot.early))return;
     if(shot.ctl)InterlockedExchange(&shot.ctl->phase,CANCELLED);
     selectionFinished();
 }
@@ -148,6 +153,7 @@ static POINT fitRatio(POINT start,POINT end,int ratio){
 }
 static POINT framePoint(POINT p){
     Session* s=shot.ctl;
+    if(inProject())return (POINT){p.x-s->left,p.y-s->top};
     POINT local={max(0,min(s->width,p.x-s->left)),max(0,min(s->height,p.y-s->top))};
     // Convert the desktop's final addressable pixel to an exclusive crop edge.
     if(local.x==s->width-1)local.x++;
@@ -158,9 +164,11 @@ static POINT viewPoint(POINT p);
 static int viewScale(void);
 static void earlyPoint(POINT p){
     shot.last=viewPoint(framePoint(p));
+    if(inProject()){shot.last.x=max(0,min(shot.ctl->width,shot.last.x));shot.last.y=max(0,min(shot.ctl->height,shot.last.y));}
     if(shot.down&&nativeFrame())shot.last=fitRatio(shot.start,shot.last,GetKeyState(VK_SHIFT)<0?1:shot.decision?cfg.v[FRAME_RATIO]:0);
 }
 static void dragDone(void){
+    if(inProject()&&shot.review){saveDocument(shot.early,TRUE);return;}
     Session* s=shot.ctl;
     RECT r=selectionRect();
     if(r.right-r.left>=3&&r.bottom-r.top>=3){
@@ -282,7 +290,7 @@ static void invalidateMark(HWND w){
     if(!shot.haveFrame||!w)return;
     SelectionMark previous=shot.mark;shot.mark=selectionMark();
     studioRegionChange(w,previous.area,shot.mark.area);
-    if(viewScale()>1){InvalidateRect(w,NULL,FALSE);return;}
+    if(inProject()||viewScale()>1){InvalidateRect(w,NULL,FALSE);return;}
     if(previous.review!=shot.mark.review)redrawBarConfirm(w);
     RECT bands[20];int n=changedRegions(&previous,&shot.mark,bands);
     for(int i=0;i<n;i++)InvalidateRect(w,bands+i,FALSE);
@@ -296,7 +304,8 @@ static void paintEarly(HDC dc,RECT clip){
        SetDIBitsToDevice(dc,0,0,s->width,s->height,0,0,0,s->height,shot.bgra,&shot.header,DIB_RGB_COLORS)>0)
         shot.drawn=TRUE;
     paintScene(dc,clip);
-    dimOutside(dc,clip);dimCut(dc);
+    if(!inProject()||shot.mark.active)dimOutside(dc,clip);
+    dimCut(dc);
     if(shot.mark.active)paintRegion(dc);
     if(shot.pointerKnown)infoPlate(dc,shot.pointerBox,shot.pointerLabel);
 }
@@ -345,6 +354,7 @@ static BOOL reviewMouse(HWND w,UINT message,POINT p){
 }
 static BOOL reviewFrame(HWND w,WPARAM key,LPARAM flags){
     if(!nativeFrame()||!shot.haveFrame)return FALSE;
+    if(inProject()&&key=='R')return FALSE;
     RECT screen=frameDesktop();
     if(key=='R'&&!renderSource&&!shot.down&&EqualRect(&screen,&lastDesktop)&&!IsRectEmpty(&lastRegion)&&
         (testing||canRepeat())){
@@ -470,6 +480,11 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         EndPaint(w,&ps);return 0;
     }
     if(w!=shot.early||!shot.ctl)return DefWindowProcW(w,m,a,b);
+    if(ed.modal&&(m==WM_CLOSE||m==WM_CANCELMODE||m==WM_DISPLAYCHANGE))return 0;
+    if(inProject()){
+        if(m==WM_SETFOCUS&&!ed.modal){SetCapture(w);return 0;}
+        if(m==WM_KILLFOCUS||m==WM_CAPTURECHANGED||m==WM_CANCELMODE)return 0;
+    }
     switch(m){
     case WM_TIMER:if(a==6604){KillTimer(w,a);ed.message[0]=0;barRedraw(w,ed.notice);return 0;}if(a==BAR_TOOLTIP){barTip(w);return 0;}break;
     case WM_CHAR:case WM_KEYDOWN:case WM_SYSKEYDOWN:case WM_KEYUP:case WM_SYSKEYUP:
@@ -546,8 +561,8 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
             if(scaleMouse(w,m,local))return 0;
             if(optionsVisible()&&optionsMouse(w,m,local,0))return 0;
             BOOL over=barHit(local)||markBarHit(local)||lb.press;
-            assistMove(w,local,viewScale()==1&&!over&&!ed.action&&!ed.text&&studioTool()<=3,
-                viewScale()==1&&!over&&!ed.n&&!ed.action&&studioTool()==1&&!shot.down&&m==WM_MOUSEMOVE);
+            assistMove(w,local,!inProject()&&viewScale()==1&&!over&&!ed.action&&!ed.text&&studioTool()<=3,
+                !inProject()&&viewScale()==1&&!over&&!ed.n&&!ed.action&&studioTool()==1&&!shot.down&&m==WM_MOUSEMOVE);
             if(ed.action){studioMouse(w,m,viewPoint(local));return 0;}
             if(propsMouse(w,m,local,0))return 0;
         }else setPointerPlate(w,local,!barHit(local)&&!lb.press);
@@ -556,6 +571,7 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
             if(moving&&inStudio())layoutForPick(w);
             return 0;
         }
+        if(inProject()&&m==WM_LBUTTONDOWN&&!shot.grip&&!PtInRect(&lb.desktop,viewPoint(local))&&!pickGrip(viewPoint(local))&&!gripAt(selectionRect(),viewPoint(local)))return 0;
         if(studioMouse(w,m,viewPoint(local)))return 0;
         if(shot.review&&reviewMouse(w,m,p))return 0;
         if(m==WM_LBUTTONDOWN){

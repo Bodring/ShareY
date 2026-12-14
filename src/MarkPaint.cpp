@@ -279,7 +279,7 @@ static bool line(Graphics &g,const Mark &m,Pen &pen){
 }
 static float labelPad(const Mark &m){
     int edge=m.style.outlineAlpha>0?clamp(m.style.width,0,40):0;
-    return float(edge+hi(3,clamp(m.style.size,8,160)/6));
+    return float(edge+hi(3,clamp(m.style.size,8,384)/6));
 }
 static float bubbleTail(const Mark &m){
     return m.tool==11?float(clamp(m.style.size/2,6,30)):0.f;
@@ -301,10 +301,40 @@ static bool textPath(GraphicsPath &path,RectF &ink,const Mark &m,int index=-1,Re
     FontFamily *f=family.GetLastStatus()==Ok?&family:&fallback;
     int style=(m.style.bold&&m.tool!=15)?FontStyleBold:FontStyleRegular;
     if(!f->IsStyleAvailable(style))style=FontStyleRegular;
-    int size=clamp(m.style.size,8,160);
+    int size=clamp(m.style.size,8,384);
     StringFormat fmt(StringFormatFlagsNoClip|StringFormatFlagsNoWrap|
                      StringFormatFlagsNoFitBlackBox|StringFormatFlagsMeasureTrailingSpaces);
-    if(path.AddString(txt,-1,f,style,(float)size,PointF(0,0),&fmt)!=Ok)return false;
+    // GraphicsPath has no automatic font fallback. Keep the caption font for
+    // ordinary text and use the system emoji outlines for pictograph runs.
+    auto pictograph=[](const WCHAR *p){
+        return (p[0]>=0xd83c&&p[0]<=0xd83e&&IS_LOW_SURROGATE(p[1]))||
+               (p[0]>=0x2600&&p[0]<=0x27bf);
+    };
+    const WCHAR *first=txt;
+    while(*first&&!pictograph(first))first++;
+    if(*first&&m.tool!=15){
+        FontFamily symbols(L"Segoe UI Emoji");
+        Bitmap surface(1,1,PixelFormat32bppRGB);
+        Graphics layout(&surface);layout.SetPageUnit(UnitPixel);
+        StringFormat typographic(StringFormat::GenericTypographic());
+        typographic.SetFormatFlags(typographic.GetFormatFlags()|StringFormatFlagsMeasureTrailingSpaces);
+        Font base(f,float(size),style,UnitPixel);
+        float x=0,y=0;
+        for(auto p=txt;*p;){
+            if(*p==L'\n'){x=0;y+=base.GetHeight(96.f);p++;continue;}
+            bool special=pictograph(p);auto begin=p;
+            do{
+                p+=IS_HIGH_SURROGATE(p[0])&&IS_LOW_SURROGATE(p[1])?2:1;
+                if(special&&*p==0xfe0f)p++;
+            }while(*p&&*p!=L'\n'&&pictograph(p)==special);
+            auto *family=special?&symbols:f;int weight=special?FontStyleRegular:style;
+            Font run(family,float(size),weight,UnitPixel);
+            RectF measured;
+            if(path.AddString(begin,int(p-begin),family,weight,float(size),PointF(x,y),&typographic)!=Ok||
+               layout.MeasureString(begin,int(p-begin),&run,PointF(0,0),&typographic,&measured)!=Ok)return false;
+            x+=measured.Width;
+        }
+    }else if(path.AddString(txt,-1,f,style,(float)size,PointF(0,0),&fmt)!=Ok)return false;
     if(path.GetPointCount()&&path.GetBounds(&ink)!=Ok)return false;
     if(m.tool!=10&&m.tool!=11)return true;
     // A typographic line box keeps the baseline fixed while the user types.
@@ -563,7 +593,7 @@ static bool draw(Graphics &g,const Mark &m,RECT box){
         }
         return label(g,b,m);
     }
-    case 13:return image(g,(Bitmap*)m.image,b,s.alpha);
+    case 13:return !m.image||image(g,(Bitmap*)m.image,b,s.alpha);
     case 16:{
         if(s.pointer&&drawPointer(g,b,s.pointer))return true;
         static const float points[][2]={{0,0},{.015f,.82f},{.29f,.63f},{.53f,1},{.73f,.91f},{.49f,.55f},{.88f,.51f}};
@@ -673,7 +703,7 @@ static BOOL paintVector(const MarkCanvas &s,const Mark *m,RECT box,const RECT *a
     return draw(g,*m,box);
 }
 BOOL markPaint(MarkCanvas *surface,const Mark *m){
-    if(!surface||!m||!surface->pixels||surface->w<=0||surface->h<=0||surface->w>32767||surface->h>32767)return FALSE;
+    if(!surface||!m||!surface->pixels||surface->w<=0||surface->h<=0||surface->w>32768||surface->h>32768)return FALSE;
     const MarkCanvas &s=*surface;
     RECT box=markBox(*m);
     RECT bounds={s.x,s.y,s.x+s.w,s.y+s.h};

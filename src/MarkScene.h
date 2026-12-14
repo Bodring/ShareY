@@ -2,6 +2,7 @@
 // A capture owns all live geometry, undo records and image resources. History
 // stores only changed objects, selection and ordering. It never stores a copy of the screen.
 #include "MarkGeometry.h"
+#include "ProjectApi.h"
 #include <stdlib.h>
 #include <commdlg.h>
 #include "../shared/Tools.h"
@@ -10,7 +11,12 @@ typedef struct { Mark m; int pos; } MarkEntry;
 typedef struct { MarkPick before,after; MarkEntry *items;int count,*order;size_t cost;BOOL add,remove; } MarkDelta;
 typedef struct {MarkCanvas c; HBITMAP bmp; HGDIOBJ prev;} Scratch;
 static struct {
-    HMODULE dll;
+    HMODULE dll,projectDLL;
+    ProjectRead loadFile;ProjectClose closeFile;
+    ProjectWrite saveFile;ProjectExport exportFile;
+    ProjectFrame doc;
+    int cropSlot;
+    BOOL modified;
     BOOL (*init)(void); void (*close)(void);
     BOOL (*paint)(MarkCanvas*,const Mark*);
     BOOL (*lights)(MarkCanvas*,const Mark*,int,const RECT*);
@@ -36,7 +42,7 @@ static struct {
     POINT start,source,*path,*shape; int pathN,pathCap,shapeN,shapeCap;
     RECT shapeBase;
     WPARAM repeatKey;
-    WCHAR buffer[MARK_TEXT];int caret,anchor;
+    WCHAR *buffer;int caret,anchor;
     void *images[64]; int imageN;
     SIZE imageSize[64];
     UINT64 imageBytes;
@@ -61,7 +67,7 @@ static void dropScratch(Scratch *z){
 }
 static BOOL makeScratch(Scratch *z,RECT area,HANDLE mapping){
     int w=area.right-area.left,h=area.bottom-area.top;
-    if(w<1||h<1||(UINT64)w*h>67108864)return FALSE;
+    if(w<1||h<1||(UINT64)w*h>PROJECT_PIXELS)return FALSE;
     if(!z->bmp||z->c.w<w||z->c.h<h||mapping){
         dropScratch(z);
         BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=w,.biHeight=-h,
@@ -82,7 +88,7 @@ static RECT markExtent(const Mark *m){
     RECT r=visualBox(m);int pad=max(28,m->style.width*(m->tool==8?4:1)+8);
     InflateRect(&r,pad,pad);return r;
 }
-static void dirtyMark(const Mark*m){if(m)barRedraw(shot.early,ed.zoom>1?lb.desktop:markExtent(m));}
+static void dirtyMark(const Mark*m){if(m)barRedraw(shot.early,inProject()||ed.zoom>1?lb.desktop:markExtent(m));}
 static Mark *focusedMark(void){return ed.pick.focus>0&&ed.pick.focus<=ed.n?&ed.list[ed.pick.focus-1]:NULL;}
 static BOOL textTool(int t){return t==10||t==11;}
 static MarkStyle *activeStyle(void){
@@ -111,8 +117,9 @@ static BOOL startPaint(void){
 static void styleFile(WCHAR path[MAX_PATH]){StringCchPrintfW(path,MAX_PATH,L"%s\\native-tools.ini",dataDir);}
 static BOOL studioPrepare(void){
     if(ed.list)return TRUE;
+    ed.buffer=calloc(PROJECT_TEXT+1,sizeof(WCHAR));
     ed.list=calloc(MAX_MARKS,sizeof(Mark));ed.changes=calloc(MARK_HISTORY,sizeof(MarkDelta));
-    if(!ed.list||!ed.changes){free(ed.list);free(ed.changes);ed.list=NULL;ed.changes=NULL;return FALSE;}
+    if(!ed.list||!ed.changes||!ed.buffer){free(ed.buffer);ed.buffer=NULL;free(ed.list);free(ed.changes);ed.list=NULL;ed.changes=NULL;return FALSE;}
     WCHAR path[MAX_PATH];styleFile(path);
     ed.guides=!testing&&GetPrivateProfileIntW(L"editor",L"SmartGuides",0,path)==1;
     for(int i=5;i<=22;i++){
@@ -130,7 +137,7 @@ static BOOL studioPrepare(void){
             BOOL loaded=GetPrivateProfileStructW(j?L"favorites":L"styles-v2",barIds[i-1],&saved,sizeof(saved),path);
             if(!loaded&&!j)loaded=GetPrivateProfileStructW(L"styles-v1",barIds[i-1],&saved,offsetof(MarkStyle,pointer),path);
             if(loaded&&(unsigned)saved.pointer<=11
-               &&saved.width>=0&&saved.width<=40&&saved.size>=8&&saved.size<=160&&saved.amount>0&&saved.amount<=50
+               &&saved.width>=0&&saved.width<=40&&saved.size>=8&&saved.size<=384&&saved.amount>0&&saved.amount<=50
                &&saved.dash>=0&&saved.dash<=2&&saved.radius>=0&&saved.radius<=200
                &&(unsigned)saved.alpha<=255&&(unsigned)saved.fillAlpha<=255&&(unsigned)saved.outlineAlpha<=255){
                 saved.font[LF_FACESIZE-1]=0;saved.emoji[15]=0;
@@ -167,8 +174,10 @@ static void studioEnd(void){
     for(int i=0;i<ed.n;i++)releaseMark(&ed.list[i]);
     for(int i=0;i<ed.used;i++)freeDelta(ed.changes+i);
     for(int i=0;i<ed.imageN;i++)ed.freeImage(ed.images[i]);
-    free(ed.list);free(ed.changes);free(ed.path);free(ed.shape);
+    free(ed.list);free(ed.changes);free(ed.buffer);free(ed.path);free(ed.shape);
     dropScratch(&ed.temp);
+    if(ed.doc.owner)ed.closeFile(&ed.doc);
+    if(ed.projectDLL)FreeLibrary(ed.projectDLL);
     if(ed.ready)ed.close();
     if(ed.dll)FreeLibrary(ed.dll);
     ZeroMemory(&ed,sizeof(ed));

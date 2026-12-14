@@ -153,6 +153,12 @@ static BOOL studioKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
         return TRUE;
     }
     ed.hexEdit=FALSE;
+    if(msg==WM_KEYDOWN&&GetKeyState(VK_CONTROL)<0&&(key=='S'||(key=='E'&&inProject()))){
+        if(!(flags&(1L<<30))&&!ed.action&&!shot.grip&&!lb.press&&(!shot.down||shot.review)){
+            leaveText(w,FALSE);saveDocument(w,key=='E');
+        }
+        return TRUE;
+    }
     if(textInput(w,msg,key))return TRUE;
     if(msg==WM_CHAR)return TRUE;
     if(ed.action||shot.grip||lb.press||(shot.down&&!shot.review))return key!=VK_ESCAPE;
@@ -166,7 +172,8 @@ static BOOL studioKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
     if(ctrl&&(key=='Z'||key=='Y')){undoMark(w,key=='Y'||shift);return TRUE;}
     if(ctrl&&(key==VK_OEM_PLUS||key==VK_ADD||key==VK_OEM_MINUS||key==VK_SUBTRACT||key=='0'||key==VK_NUMPAD0)){
         int z=key=='0'||key==VK_NUMPAD0?1:viewScale()+(key==VK_OEM_PLUS||key==VK_ADD?1:-1);
-        changeView(w,z,(POINT){lb.desktop.right/2,lb.desktop.bottom/2},0,0);return TRUE;
+        RECT viewport=inProject()?projectView:lb.desktop;
+        changeView(w,z,(POINT){viewport.right/2,viewport.bottom/2},0,0);return TRUE;
     }
     if(ctrl&&key=='A'){studioChoose(w,4);pickRegion(w,lb.desktop,TRUE);return TRUE;}
     if(ctrl&&key=='L'){lockPick(w,shift);return TRUE;}
@@ -191,6 +198,6 @@ static BOOL studioKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
         int id=key=='V'?4:key=='T'?10:key=='P'?9:key=='A'?8:key=='E'?18:key=='B'?19:key=='S'?1:0;
         if(id){studioChoose(w,id);return TRUE;}
     }
-    if(key==VK_RETURN&&t>3&&!shot.review&&!lb.hover&&ed.n){studioChoose(w,1);return TRUE;}
+    if(!inProject()&&key==VK_RETURN&&t>3&&!shot.review&&!lb.hover&&ed.n){studioChoose(w,1);return TRUE;}
     return FALSE;
 }

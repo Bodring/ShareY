@@ -9,7 +9,8 @@ static const wchar_t *const barIds[LB_TOOLS]={
     L"Image",L"Clone",L"Emoji",L"Cursor",L"Highlight",L"SmartEraser",L"Blur",
     L"Pixelate",L"Magnify",L"Spotlight"
 };
-enum { MAX_MARKS=256, MARK_HISTORY=64, MARK_PATH=32768, MARK_TEXT=4096 };
+enum { MAX_MARKS=256, MARK_HISTORY=64, MARK_PATH=32768, MARK_TEXT=65537 };
+enum { PROJECT_PIXELS=80000000, PROJECT_BYTES=256*1024*1024 };
 
 // Back-to-front order. Skip capture masks and fixed overlays.
 // A blocked move returns the current index so it never consumes an undo step.
