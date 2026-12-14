@@ -24,7 +24,7 @@ enum GIFExport {
             syGifPalette(rgba.assumingMemoryBound(to:UInt8.self), pixels, Int32(colors), &indices, &palette)
         }
         guard count > 0,
-              let space = CGColorSpace(indexedBase:rgb, last:max(1,Int(count) - 1), colorTable:palette),
+              let space = CGColorSpace(indexedBaseSpace:rgb, last:max(1,Int(count) - 1), colorTable:palette),
               let data = CGDataProvider(data:Data(indices) as CFData),
               let result = CGImage(width:width, height:height, bitsPerComponent:8, bitsPerPixel:8,
                                    bytesPerRow:width, space:space, bitmapInfo:CGBitmapInfo(rawValue:0),
