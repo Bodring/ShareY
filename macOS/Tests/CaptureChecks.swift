@@ -67,6 +67,17 @@ enum CaptureChecks {
         let video = RecordingOptions(gif: false, preset: 1, cursor: false)
         let gif = RecordingOptions(gif: true, preset: 1, cursor: true)
         precondition(video.fps == 30 && video.maxWidth == 1600 && gif.fps == 12 && gif.maxWidth == 800)
+        let suite = "ShareY-GIF-\(UUID())"
+        let settings = UserDefaults(suiteName:suite)!
+        defer { settings.removePersistentDomain(forName:suite) }
+        settings.set(true, forKey:"RecordSound")
+        settings.set(true, forKey:"RecordMicrophone")
+        for value in [64,128,256,17] {
+            settings.set(value, forKey:"GIFColors")
+            let options = RecordingOptions(gif:true, preset:1, cursor:false, settings:settings)
+            precondition(options.colors == (value == 17 ? 128 : value))
+            precondition(!options.microphone && !options.systemSound)
+        }
         let hsl = syHSL(255, 0, 128)
         precondition(hsl.h == 330 && hsl.s == 100 && hsl.l == 50)
         try CaptureFiles.encodePNG(image).write(to: url, options: .atomic)

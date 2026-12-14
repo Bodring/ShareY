@@ -7,6 +7,7 @@ typedef struct {WCHAR text[91];LPCWSTR words[46];int n;} SearchQuery;
 static struct {SearchHit hits[FIND_MAX];int n,offset;BOOL empty;} searchPage;
 static BOOL atSettingsRoot(void){return ui.tab==11&&searchPage.empty;}
 static int searchVideoFormat(int id){
+    if(id>=VIDEO_ID+VID_HEVC&&id<VIDEO_MP4_TAB)return 2;
     for(int f=0;f<2;f++){
         if(id==VIDEO_ID+VID_MP4_PRESET+f||id==VIDEO_MP4_TAB+f)return f;
         for(unsigned j=0;j<ARRAYSIZE(videoFields[f]);j++)
@@ -214,11 +215,13 @@ static void searchCollect(LPCWSTR phrase){
     static const LPCWSTR videoTags[]={
         [VID_DELAY]=L"запись видео таймер delay",[VID_POINTER]=L"курсор запись видео cursor",
         [VID_FRAME]=L"запись видео границы рамка border",[VID_SHADE]=L"запись видео затемнение dim",
-        [VID_MP4_FPS]=L"видео запись fps фпс кадры",[VID_MP4_CRF]=L"видео запись crf bitrate битрейт",
+        [VID_MP4_FPS]=L"видео запись fps фпс кадры",[VID_MP4_CRF]=L"видео запись crf",
         [VID_GIF_FPS]=L"гиф запись fps фпс кадры",[VID_GIF_COLORS]=L"гиф запись цвета цветов colors",
         [VID_MP4_WIDTH]=L"видео запись размер разрешение width",[VID_GIF_WIDTH]=L"гиф запись размер разрешение width",
         [VID_MP4_PRESET]=L"видео запись пресет сжатие preset compression",
-        [VID_GIF_PRESET]=L"гиф запись пресет сжатие preset compression"
+        [VID_GIF_PRESET]=L"гиф запись пресет сжатие preset compression",
+        [VID_HEVC]=L"кодек h264 hevc h265",[VID_BITRATE]=L"битрейт bitrate mbps",
+        [VID_MIC]=L"микрофон звук microphone",[VID_SOUND]=L"системный звук loopback system audio"
     };
     _Static_assert(ARRAYSIZE(videoTags)==VID_COUNT,"Update recording search aliases for the new video options");
     for(unsigned k=0;k<ARRAYSIZE(videoTags);k++){

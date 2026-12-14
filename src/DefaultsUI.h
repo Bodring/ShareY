@@ -79,6 +79,7 @@ static BOOL defaultsPatch(Settings *s,int page,int id){
             return TRUE;
         }
         int k=id-VIDEO_ID;
+        if(k>=VID_HEVC&&k<VID_COUNT){videoChange(&s->video,k,base.value[k]);return TRUE;}
         if(k<0||k>=VID_MP4_PRESET)return FALSE;
         if(k>=VID_MP4_FPS){
             int f=k==VID_GIF_FPS||k==VID_GIF_WIDTH||k==VID_GIF_COLORS;

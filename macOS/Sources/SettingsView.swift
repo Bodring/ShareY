@@ -429,6 +429,7 @@ private struct RecordingSettings: View {
     @AppStorage("GifFrames") private var gif = 0
     @AppStorage("VideoWidth") private var width = 0
     @AppStorage("GifWidth") private var gifWidth = 0
+    @AppStorage("GIFColors") private var gifColors = 0
 
     private func choice(_ title:String,_ value:Binding<Int>,_ options:[Int],_ unit:String) -> some View {
         Picker(title,selection:value) {
@@ -450,6 +451,7 @@ private struct RecordingSettings: View {
             if bitrate != 0 { Text("Ручной битрейт требует повторного кодирования после остановки и дополнительного места на диске.").foregroundStyle(.secondary) }
         }
         Section("GIF без звука") {
+            choice("Палитра",$gifColors,[64,128,256],"цветов")
             choice("Частота кадров",$gif,[5,8,10,12,15,20,25,30],"кадр/с")
             choice("Максимальная ширина",$gifWidth,[320,480,640,800,960,1280,1920],"px")
         }

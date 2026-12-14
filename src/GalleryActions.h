@@ -99,7 +99,7 @@ static void alExport(AlFile *one,POINT pt){
     }
     alRedraw();
 }
-enum { AL_STAR_ONE=4401,AL_STAR_MANY,AL_ADD_SET,AL_TIMELINE,AL_REMOVE_SET,AL_CLOUD,AL_TOGGLE,AL_OCR,AL_EXPORT,AL_ACTION_CAP=16 };
+enum { AL_STAR_ONE=4401,AL_STAR_MANY,AL_ADD_SET,AL_TIMELINE,AL_REMOVE_SET,AL_CLOUD,AL_TOGGLE,AL_OCR,AL_EXPORT,AL_TRIM,AL_ACTION_CAP=16 };
 static int alActionList(Entry items[AL_ACTION_CAP],BOOL starred,AlFile *hit){
     BOOL many=(!hit||hit->selected)&&al->selected>1;
     int n=0;
@@ -115,6 +115,11 @@ static int alActionList(Entry items[AL_ACTION_CAP],BOOL starred,AlFile *hit){
     if(!many&&(hit?hit->kind==1:al->selectedImages==1))items[n++]=(Entry){AL_OCR,3,0,gw(GW_OCR)};
     if(al->copies.done==al->copies.count&&(many||!hit?al->selectedImages>0:hit->kind==1))
         items[n++]=(Entry){AL_EXPORT,7,0,gj(GJ_EXPORT)};
+    if(!many){
+        BOOL all=FALSE;AlFile *file=hit?hit:alSelectedFile(&all);
+        if(file&&file->path&&file->kind==3&&!_wcsicmp(PathFindExtensionW(file->path),L".mp4"))
+            items[n++]=(Entry){AL_TRIM,7,0,videoLabel(41)};
+    }
     items[n++]=(Entry){AL_CLOUD,7,0,gw(GW_CLOUD)};
     items[n++]=(Entry){0};
     items[n++]=(Entry){many?AL_STAR_MANY:AL_STAR_ONE,7,0,many?
@@ -144,6 +149,7 @@ static void alContext(int idx,POINT pt){
     case AL_TIMELINE:al->tab=al->filter=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
         al->at=alWhich(f->date/100);al->focus=f;al->jump=f;break;
     case AL_OCR:alOcr(f);break;
+    case AL_TRIM:movieDialog(f->path);break;
     case AL_EXPORT:alExport(one,pt);break;
     case AL_CLOUD:alSendSelection(one);break;
     case AL_REMOVE_SET:alAssign(al->album,FALSE,one);break;

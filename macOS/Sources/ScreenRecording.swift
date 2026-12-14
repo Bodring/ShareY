@@ -170,7 +170,7 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
             let published: URL
             if options.gif {
                 gifProgress = 0
-                published = try await GIFExport.convert(temporaryURL, to:destination, fps:options.fps) { [weak self] value in
+                published = try await GIFExport.convert(temporaryURL, to:destination, fps:options.fps, colors:options.colors) { [weak self] value in
                     await self?.setProgress(value)
                 }
                 try? FileManager.default.removeItem(at: temporaryURL)

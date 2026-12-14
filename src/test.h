@@ -227,6 +227,15 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     for(int i=0;i<70;i++)changePage(1+i%7);
     if(ui.pos!=47||ui.count!=48)return 30;
     fprintf(f,"mouse=back+forward branch=ok nav=48\n");
+    changePage(10);videoAction(mainWnd,VIDEO_ADV_TAB);
+    if(videoTab!=2||!GetDlgItem(mainWnd,VIDEO_RECOVER))return 240;
+    int vx,vy,vw,vh;
+    for(int k=VID_HEVC;k<VID_COUNT;k++)
+        if(!videoPlace(VIDEO_ID+k,&vx,&vy,&vw,&vh)||!GetDlgItem(mainWnd,VIDEO_ID+k))return 241;
+    if(videoPlace(VIDEO_ID+VID_MP4_FPS,&vx,&vy,&vw,&vh))return 242;
+    videoAction(mainWnd,VIDEO_MP4_TAB);
+    if(videoPlace(VIDEO_ID+VID_MIC,&vx,&vy,&vw,&vh))return 243;
+    fprintf(f,"MP4 codec, rate, audio and recovery controls OK\n");
     if(images){
         changePage(9);
         RECT mode[3],bounds;GetWindowRect(mainWnd,&bounds);

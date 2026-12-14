@@ -195,6 +195,9 @@ struct RecordingOptions: Sendable {
         let widthKey = Int32(gif ? VID_GIF_WIDTH : VID_MP4_WIDTH)
         let allowed = videoAllowed(widthKey,Int32(clamping:width)) != 0 || (!gif && width == 3840)
         maxWidth = width > 0 && allowed ? width : Int(videoValue(&prefs,widthKey))
-        colors = Int(videoValue(&prefs, Int32(VID_GIF_COLORS)))
+        let requested = settings?.integer(forKey: "GIFColors") ?? 0
+        let colorKey = Int32(VID_GIF_COLORS)
+        colors = gif && videoAllowed(colorKey, Int32(clamping: requested)) != 0
+            ? requested : Int(videoValue(&prefs, colorKey))
     }
 }

@@ -307,6 +307,19 @@ static BOOL mouseNav(UINT m,WPARAM a,LPARAM b);
 static void requestSave(void);
 static void repaint(void);
 static HWND menuAnchor;
+static LPCWSTR videoLabel(int n);
+static void movieDialog(LPCWSTR source){
+    if(testing||recordActive())return;
+    WCHAR args[MAX_PATH*2+100],path[MAX_PATH];
+    if(FAILED(StringCchCopyW(path,MAX_PATH,source?source:cfg.folder))||wcschr(path,L'"'))return;
+    if(!source)PathRemoveBackslashW(path);
+    if(!alLocal(path)||(source&&!alSafeFile(path))||(!source&&!alSafeDir(path))) {report(mainWnd,T(207));return;}
+    if(FAILED(StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" %s \"%s%s\" %s",engine,
+        source?L"--movie-trim":L"--movie-recover",path,PathIsRootW(path)?L"\\":L"",languageTags[currentLanguage])))return;
+    STARTUPINFOW si={.cb=sizeof(si)};PROCESS_INFORMATION pi={0};
+    if(!CreateProcessW(engine,args,NULL,NULL,FALSE,0,NULL,NULL,&si,&pi)){report(mainWnd,T(207));return;}
+    CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
+}
 #include "gallery.h"
 #include "SliderDesign.h"
 #include "GalleryPaint.h"

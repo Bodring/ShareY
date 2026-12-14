@@ -55,6 +55,16 @@ enum MediaChecks {
               CGImageSourceCreateImageAtIndex(source, 5, nil)?.width == 128 else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        for limit in [64,128,256] {
+            let frame = CGImageSourceCreateImageAtIndex(source, 5, nil)!
+            let indexed = try GIFExport.indexed(frame, colors:limit)
+            precondition(indexed.colorSpace?.model == .indexed)
+            let output = directory.appending(path:"palette-\(limit).gif")
+            try await GIFExport.convert(movie, to:output, fps:12, colors:limit)
+            let gif = CGImageSourceCreateWithURL(output as CFURL, nil)!
+            precondition(CGImageSourceGetCount(gif) == 6)
+            precondition(CGImageSourceCreateImageAtIndex(gif, 5, nil)?.width == 128)
+        }
         let collision = directory.appending(path:"simultaneous.png")
         let writers = ProcessInfo.processInfo.environment["SHAREY_STRESS"] == "1" ? 128 : 12
         try await withThrowingTaskGroup(of:URL.self) { group in

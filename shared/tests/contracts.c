@@ -121,6 +121,24 @@ int main(void) {
     videoSelect(&prefs, 0, VID_HIGH);
     videoSelect(&prefs, 0, VID_CUSTOM);
     assert(videoValue(&prefs, VID_MP4_FPS) == 24);
+    videoChange(&prefs,VID_BITRATE,10);
+    videoChange(&prefs,VID_BITRATE,17);
+    videoChange(&prefs,VID_HEVC,1);
+    videoChange(&prefs,VID_MIC,1);
+    videoSelect(&prefs,0,VID_BALANCED);
+    assert(videoValue(&prefs,VID_BITRATE)==10 && videoValue(&prefs,VID_HEVC));
+    assert(videoValue(&prefs,VID_MIC) && !videoValue(&prefs,VID_SOUND));
+    assert(videoValue(&prefs,VID_MP4_CRF)==23);
+    uint8_t grid[1024*4],indices[1024],table[768];
+    for(int i=0;i<1024;i++){
+        grid[4*i]=(i%32)*8;grid[4*i+1]=(i/32)*8;grid[4*i+2]=0;grid[4*i+3]=255;
+    }
+    for(int limit=64;limit<=256;limit*=2){
+        assert(syGifPalette(grid,1024,limit,indices,table)==limit);
+        for(int i=0;i<1024;i++)assert(indices[i]<limit);
+    }
+    assert(syGifPalette(grid,1,64,indices,table)==1);
+    assert(!syGifPalette(grid,1,127,indices,table));
     assert(syHSL(0, 255, 0).h == 120 && syHSL(255, 0, 128).h == 330);
     SYPoint p = syFitRatio((SYPoint){200, 50}, (SYPoint){31, 160}, 3);
     assert(p.x == 40 && p.y == 140);

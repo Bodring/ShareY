@@ -1,9 +1,11 @@
 #pragma once
 #include <stddef.h>
+#include "GifPalette.h"
 // Keep recording options out of the capture preset and portable appearance fields.
 // Values in the INI are actual frame rates, CRF levels, palette sizes and seconds.
 enum { VID_DELAY, VID_POINTER, VID_FRAME, VID_SHADE, VID_MP4_FPS, VID_MP4_CRF,
-       VID_GIF_FPS, VID_GIF_COLORS, VID_MP4_WIDTH, VID_GIF_WIDTH, VID_MP4_PRESET, VID_GIF_PRESET, VID_COUNT };
+       VID_GIF_FPS, VID_GIF_COLORS, VID_MP4_WIDTH, VID_GIF_WIDTH, VID_MP4_PRESET, VID_GIF_PRESET,
+       VID_HEVC, VID_BITRATE, VID_MIC, VID_SOUND, VID_COUNT };
 enum { VID_SMALL, VID_BALANCED, VID_HIGH, VID_CUSTOM };
 typedef struct { int value[VID_COUNT],custom[2][3]; } VideoPrefs;
 static const struct {
@@ -21,7 +23,11 @@ static const struct {
     {L"MP4Width",0,8,{0,640,854,960,1280,1600,1920,2560}},
     {L"GIFWidth",0,8,{0,320,480,640,800,960,1280,1920}},
     {L"MP4Preset",VID_BALANCED,4,{VID_SMALL,VID_BALANCED,VID_HIGH,VID_CUSTOM}},
-    {L"GIFPreset",VID_BALANCED,4,{VID_SMALL,VID_BALANCED,VID_HIGH,VID_CUSTOM}}
+    {L"GIFPreset",VID_BALANCED,4,{VID_SMALL,VID_BALANCED,VID_HIGH,VID_CUSTOM}},
+    {L"UseHEVC",0,2,{0,1}},
+    {L"Bitrate",0,6,{0,2,5,10,20,40}},
+    {L"RecordMicrophone",0,2,{0,1}},
+    {L"RecordSound",0,2,{0,1}}
 };
 static const int videoFields[2][3]={
     {VID_MP4_FPS,VID_MP4_WIDTH,VID_MP4_CRF},{VID_GIF_FPS,VID_GIF_WIDTH,VID_GIF_COLORS}
@@ -50,6 +56,7 @@ static inline void videoSelect(VideoPrefs *p,int format,int preset){
 }
 static inline void videoChange(VideoPrefs *p,int key,int value){
     if((unsigned)key>=VID_COUNT||!videoAllowed(key,value))return;
+    if(key>=VID_HEVC){p->value[key]=value;return;}
     if(key>=VID_MP4_PRESET){videoSelect(p,key-VID_MP4_PRESET,value);return;}
     p->value[key]=value;
     if(key>=VID_MP4_FPS){

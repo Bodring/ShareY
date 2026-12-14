@@ -18,7 +18,12 @@ static int recMeasure(HFONT font,LPCWSTR text){
     SelectObject(dc,old);return extent.cx;
 }
 static LPCWSTR recKeyHint(int i){return i?L"Esc":L"Enter";}
-static LPCWSTR recFormat(void){return rec.gif?L"GIF":L"MP4";}
+static LPCWSTR recFormat(void){
+    if(rec.gif)return L"GIF";
+    const VideoPrefs *p=rec.ownsStage?&rec.options:&cfg.video;
+    BOOL mic=videoValue(p,VID_MIC),sound=videoValue(p,VID_SOUND);
+    return mic?(sound?L"MP4 · MIC + SYS":L"MP4 · MIC"):(sound?L"MP4 · SYS":L"MP4");
+}
 
 static BOOL recSetupPanel(int dpi,int maxWidth){
     RecLayout *p=&rec.layout;
@@ -52,14 +57,14 @@ static BOOL recSetupPanel(int dpi,int maxWidth){
         x=p->time.right+recDip(compact?18:24);
         p->dimensions=(RECT){x,0,x+recMeasure(p->body,p->size)+recDip(3),p->cy};
         x=p->dimensions.right+recDip(compact?10:16);
-        for(int i=0;i<2;i++){
-            p->label[i]=recMeasure(p->body,recWord(i))+recDip(2);
-            if((i?rec.keyEsc:rec.keyEnter)&&pass<3)p->hint[i]=recMeasure(p->body,recKeyHint(i))+recDip(2);
+        for(int i=0;i<(rec.gif?2:3);i++){
+            p->label[i]=(i==2?max(recMeasure(p->body,videoLabel(39)),recMeasure(p->body,videoLabel(40))):recMeasure(p->body,recWord(i)))+recDip(2);
+            if(i<2&&(i?rec.keyEsc:rec.keyEnter)&&pass<3)p->hint[i]=recMeasure(p->body,recKeyHint(i))+recDip(2);
             int w=p->label[i]+(p->hint[i]?p->hint[i]+recDip(8):0)+recDip(compact?20:26);
             p->button[i]=(RECT){x,p->pad,x+w,p->pad+h};
             x+=w+p->gap;
         }
-        p->cx=p->button[1].right+p->pad;
+        p->cx=p->button[rec.gif?1:2].right+p->pad;
         if(p->cx>maxWidth){
             unit=max(6720,MulDiv(unit,maxWidth-4,p->cx));compact=TRUE;continue;
         }
@@ -77,7 +82,7 @@ static BOOL recSetupPanel(int dpi,int maxWidth){
 }
 static int recHit(HWND panel,POINT pt){
     if(panel!=rec.panel||rec.state!=REC_LIVE)return 0;
-    for(int i=0;i<2;i++)if(PtInRect(&rec.layout.button[i],pt))return i+1;
+    for(int i=0;i<(rec.gif?2:3);i++)if(PtInRect(&rec.layout.button[i],pt))return i+1;
     return 0;
 }
 static void recLabel(RECT r,HFONT font,COLORREF ink,LPCWSTR text){
@@ -104,7 +109,7 @@ static void recDrawAction(int i){
         recLabel(key,p->body,mix(fill,s.fg,73),recKeyHint(i));
         r.left=x;r.right=x+p->label[i];
     }
-    recLabel(r,p->body,s.fg,recWord(i));
+    recLabel(r,p->body,s.fg,i==2?(rec.pausing?L"…":videoLabel(rec.paused?40:39)):recWord(i));
 }
 static BOOL recPaintSurface(void){
     RecLayout *p=&rec.layout;SurfaceStyle s=p->style;
@@ -113,11 +118,11 @@ static BOOL recPaintSurface(void){
     SetDCBrushColor(dc,s.bg);aaBar(dc,0,0,p->cx,p->cy);
     if(!smoothBoxStep(dc,0,0,p->cx,p->cy,p->radius,s.bg,noOutline()?s.bg:s.edge,recDip(pixelStep)))return FALSE;
     int n=recDip(8),mid=p->cy/2;
-    COLORREF dot=rec.state==REC_SAVING?s.dim:(s.light?RGB(213,41,53):RGB(255,88,95));
+    COLORREF dot=rec.state==REC_SAVING||rec.paused?s.dim:(s.light?RGB(213,41,53):RGB(255,88,95));
     aaShape(dc,p->format.left-recDip(17),mid-n/2,n,n,n/2,dot,dot,1,FALSE);
     recLabel(p->format,p->body,s.fg,recFormat());
     WCHAR t[40];
-    if(rec.state==REC_LIVE)p->elapsed=(GetTickCount64()-rec.began)/1000;
+    if(rec.state==REC_LIVE)p->elapsed=recTime()/1000;
     StringCchPrintfW(t,ARRAYSIZE(t),L"%02llu:%02llu:%02llu",p->elapsed/3600,(p->elapsed/60)%60,p->elapsed%60);
     // Keep each digit in its own cell even with a proportional UI font.
     HGDIOBJ old=SelectObject(dc,p->body);SetTextColor(dc,s.fg);
@@ -133,9 +138,9 @@ static BOOL recPaintSurface(void){
     aaBar(dc,(p->time.right+p->dimensions.left)/2,mid-recDip(8),max(1,recDip(1)),2*recDip(8));
     recLabel(p->dimensions,p->body,s.dim,p->size);
     if(rec.state==REC_SAVING){
-        RECT r=p->button[0];r.right=p->button[1].right;
+        RECT r=p->button[0];r.right=p->button[rec.gif?1:2].right;
         recLabel(r,p->body,s.dim,rec.cancelled?recWord(3):T(52));
-    }else{recDrawAction(0);recDrawAction(1);}
+    }else{recDrawAction(0);recDrawAction(1);if(!rec.gif)recDrawAction(2);}
     // GDI text clears alpha. Restore the opaque interior and premultiply
     // the four exterior arcs for compositing on any desktop background.
     GdiFlush();
