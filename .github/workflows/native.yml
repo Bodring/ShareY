@@ -83,24 +83,18 @@ jobs:
             SHAREY_CHECK_IMAGE=macOS/dist/ShareY-preview.png bash macOS/test.sh
             SHAREY_RESIZE_CHECK=1 bash macOS/memory.sh
           fi
-      - name: Build both macOS architectures and verify the universal application
+      - name: Build and verify the Apple Silicon application
         run: |
-          SHAREY_MAC_ARCH=x86_64 bash macOS/build.sh
-          app=macOS/dist/ShareY.app
-          bin="$app/Contents/MacOS/ShareY"
-          cp "$bin" "$RUNNER_TEMP/ShareY-intel"
           SHAREY_MAC_ARCH=arm64 bash macOS/build.sh
-          lipo -create "$RUNNER_TEMP/ShareY-intel" "$bin" -output "$RUNNER_TEMP/ShareY-universal"
-          install -m 755 "$RUNNER_TEMP/ShareY-universal" "$bin"
-          lipo -verify_arch arm64 x86_64 "$bin"
-          codesign --force --sign - --timestamp=none "$app"
+          app=macOS/dist/ShareY.app
+          test "$(lipo -archs "$app/Contents/MacOS/ShareY")" = arm64
           codesign --verify --deep --strict "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" macOS/dist/ShareY-macOS-universal.zip
-          unzip -tq macOS/dist/ShareY-macOS-universal.zip
+          ditto -c -k --sequesterRsrc --keepParent "$app" macOS/dist/ShareY-macOS-arm64.zip
+          unzip -tq macOS/dist/ShareY-macOS-arm64.zip
       - uses: actions/upload-artifact@v6
         with:
-          name: macos-universal
-          path: macOS/dist/ShareY-macOS-universal.zip
+          name: macos-arm64
+          path: macOS/dist/ShareY-macOS-arm64.zip
           if-no-files-found: error
           compression-level: 0
       - name: Test with synthetic data

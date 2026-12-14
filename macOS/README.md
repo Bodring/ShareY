@@ -1,6 +1,6 @@
 # ShareY для macOS
 
-[Скачать ShareY 0.8.1 Preview для Apple Silicon и Intel](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-universal.zip)
+[Скачать ShareY 0.8.1 Preview для Apple Silicon](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip)
 
 Для запуска нужна macOS 15 или новее. Распакуйте ZIP и перенесите ShareY в «Программы». Приложение подписано локально (ad hoc) и не прошло нотариальное заверение Apple. Gatekeeper может заблокировать первый запуск.
 
