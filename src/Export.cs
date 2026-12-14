@@ -99,7 +99,10 @@ internal static partial class LiteCapture {
                 catch(IOException ex) when (i<9999&&((ex.HResult&65535)==80||(ex.HResult&65535)==183)){continue;}
                 staged=false;
                 if(destination!=null)Upload.AfterSave(path,destination,temporary,leaf+extension);
-                if(!temporary&&kind!=0)RememberOutput(path);
+                if(!temporary){
+                    RememberOutput(path);
+                    ReportSavedShot(path);
+                }
                 return path;
             }
         }finally{if(staged)try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}

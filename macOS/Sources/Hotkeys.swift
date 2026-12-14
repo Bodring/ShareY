@@ -19,8 +19,8 @@ enum Hotkey: UInt32, CaseIterable {
         case .recording: UInt32(SY_VIDEO)
         case .gif: UInt32(SY_GIF)
         case .picker: UInt32(SY_PICKER)
-        case .repeatRegion: 1001
-        case .ocr: 1000  // Local shortcut for the gallery OCR action.
+        case .repeatRegion: UInt32(SY_REPEAT)
+        case .ocr: UInt32(SY_OCR)
         }
     }
 

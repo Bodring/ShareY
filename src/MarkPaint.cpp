@@ -12,6 +12,14 @@
 #include <stdlib.h>
 #include <wchar.h>
 #include "MarkApi.h"
+#include "../shared/CaptureSeries.h"
+
+extern "C" int markOverlapRows(const uint8_t *a,const uint8_t *b,int height){
+    return syOverlapRows(a,b,height);
+}
+extern "C" int markSeriesFits(int count,int width,int height){
+    return sySeriesFits(count,width,height);
+}
 
 namespace {
 using namespace Gdiplus;

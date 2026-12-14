@@ -136,11 +136,11 @@ static void searchCollect(LPCWSTR phrase){
     }
     FIND(4,OPT+KEYS,T(20),L"комбинации сочетания хоткеи hotkeys shortcuts клавиатура");
     for(int i=0;i<KEY_COUNT;i++){
-        WCHAR key[88],alias[180];int value=ui.edit.v[BIND_REGION+i];
+        WCHAR key[88],alias[180];int value=keyValue(&ui.edit,i);
         keyDescription(value,key,ARRAYSIZE(key));
         StringCchPrintfW(alias,ARRAYSIZE(alias),L"%s %s %s",key,
             (value&255)==VK_SNAPSHOT?L"prtsc prtscr printscreen print screen принтскрин":L"",
-            i==4?L"гиф":i==3?L"mp4":L"");
+            i==6?L"ocr текст распознать":i==7?L"повтор область repeat region":i==4?L"гиф":i==3?L"mp4":L"");
         searchOffer(&query,4,KEY_BUTTON+i,keyName[i],T(20),alias);
     }
     FIND(4,KEY_RETRY,T(22),L"конфликт занято conflict retry");
@@ -249,7 +249,7 @@ static LPCWSTR searchHint(const SearchHit *hit,WCHAR text[128]){
     }
     if(hit->page==4&&hit->id>=KEY_BUTTON&&hit->id<KEY_BUTTON+KEY_COUNT){
         WCHAR shortcut[88];
-        keyDescription(ui.edit.v[BIND_REGION+hit->id-KEY_BUTTON],shortcut,ARRAYSIZE(shortcut));
+        keyDescription(keyValue(&ui.edit,hit->id-KEY_BUTTON),shortcut,ARRAYSIZE(shortcut));
         StringCchPrintfW(text,128,L"%s   ·   %s",T(20),shortcut);return text;
     }
     if(hit->page==10&&hit->id>=VIDEO_ID+VID_MP4_FPS)return hit->hint;

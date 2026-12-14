@@ -61,7 +61,7 @@ internal static partial class LiteCapture {
                 var expected=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
                 bounds=HdrCamera.DesktopBounds(expected);
                 if(bounds!=expected)throw new IOException("Во время выделения изменилась конфигурация дисплеев. Повторите снимок.");
-                image=Camera().CaptureFullscreen(bounds);
+                image=Camera().CaptureFullscreen(bounds,ReadInt(8) is MultiRegion or ScrollRegion);
             }
             if(image==null||image.IsEmpty)throw new IOException("Не удалось получить кадр.");
             if(mapping!=IntPtr.Zero&&Phase!=Cancelled&&Phase!=Cropped&&bounds.Left==ReadInt(32)&&bounds.Top==ReadInt(36)&&
@@ -90,7 +90,7 @@ internal static partial class LiteCapture {
     }
     // The native editor publishes a separate, final crop only when it actually
     // changed pixels. Original pixels, rulers, grips and UI never enter this mapping.
-    static void NativeResult(IntPtr handle,int w,int h,int percent){
+    static void NativeResult(IntPtr handle,int w,int h,int percent,SeriesParts series){
         try{
             bool masked=ReadInt(3956)!=0;
             var ptr=MapViewOfFile(handle,4,0,0,(UIntPtr)checked((uint)(w*h*4)));
@@ -98,6 +98,7 @@ internal static partial class LiteCapture {
             using var bitmap=new SKBitmap();
             if(!bitmap.InstallPixels(new SKImageInfo(w,h,SKColorType.Bgra8888,masked?SKAlphaType.Premul:SKAlphaType.Opaque),
                 ptr,w*4,static(address,_)=>UnmapViewOfFile(address)))throw new IOException("Не удалось прочитать разметку.");
+            if(series!=null){series.Append(bitmap,percent,masked);return;}
             if(testing){
                 int originalWidth=w,originalHeight=h;
                 using var resized=OutputScale.Resize(bitmap,percent,0);
@@ -117,15 +118,16 @@ internal static partial class LiteCapture {
             Finish(bitmap,ProcessName(foreground),percent,masked);
         }finally{CloseHandle(handle);Marshal.WriteIntPtr(shared,3960,IntPtr.Zero);}
     }
-    static void QuickResult(SKBitmap screen){
+    static void QuickResult(SKBitmap screen,SeriesParts series){
         int x=ReadInt(48),y=ReadInt(52),w=ReadInt(56),h=ReadInt(60);
         if(x<0||y<0||w<1||h<1||x>screen.Width-w||y>screen.Height-h||bounds.Left!=ReadInt(32)||bounds.Top!=ReadInt(36))
             throw new IOException("Во время выделения изменилась конфигурация дисплеев. Повторите снимок.");
         int scale=ReadInt(3968);if(scale<100||scale>800)scale=ExportPercent();
         var flattened=Marshal.ReadIntPtr(shared,3960);
-        if(flattened!=IntPtr.Zero){NativeResult(flattened,w,h,scale);return;}
+        if(flattened!=IntPtr.Zero){NativeResult(flattened,w,h,scale,series);return;}
         using var subset=new SKBitmap();
         if(!screen.ExtractSubset(subset,new SKRectI(x,y,x+w,y+h)))throw new IOException("Не удалось выделить область.");
+        if(series!=null){series.Append(subset,scale,false);return;}
         if(testing){
             if(w!=90||h!=45||subset.GetPixel(20,20)!=new SKColor(12,130,200))throw new Exception("Quick crop");
             Trace("Early crop: 90x45, pixels OK");return;
@@ -134,6 +136,14 @@ internal static partial class LiteCapture {
     }
     static void PlainCapture(int cmd){
         if(testing)throw new Exception("Synthetic test may not capture desktop");
+        if(cmd==LastOcr){
+            LocalOcr.CopyLatest(LatestPath(),Pref("Language","ru"));
+            CaptureChime();return;
+        }
+        if(cmd is RepeatRegion or MonitorChoice){
+            using var area=GrabArea(false);
+            Finish(area,ProcessName(foreground),cmd==RepeatRegion?ExportPercent():WholePercent());return;
+        }
         using var image=cmd==111?Camera().CaptureWindow(foreground):Camera().CaptureActiveMonitor();
         Finish(image,ProcessName(foreground),WholePercent());
     }
@@ -204,22 +214,26 @@ internal static partial class LiteCapture {
             Marshal.WriteInt32(shared,12,0);
         }
     }
+    static bool NativeFrame(SeriesParts series){
+        foreground=Marshal.ReadIntPtr(shared,16);
+        using(var screen=StartFrame()){
+            if(testing)Report("native "+(pass+1));
+            while(presentedNative&&(Phase is NativeShown or Dragging)){
+                ConsumePanelCopy();
+                if(Phase is not (NativeShown or Dragging))break;
+                uint result=WaitForSingleObject(decision,1000);
+                if(result==258){if(!IsWindow(trayWindow))return false;continue;}
+                if(result!=0)throw new IOException("Не удалось дождаться результата выделения.");
+            }
+            ConsumePanelCopy();
+            if(screen!=null&&Phase==Cropped)QuickResult(screen,series);
+            else if(Phase!=Cancelled)throw new IOException("Не удалось получить кадр.");
+        }
+        return Phase==Cropped;
+    }
     static void NativeRegions(){
         do{
-            foreground=Marshal.ReadIntPtr(shared,16);
-            using(var screen=StartFrame()){
-                if(testing)Report("native "+(pass+1));
-                while(presentedNative&&(Phase is NativeShown or Dragging)){
-                    ConsumePanelCopy();
-                    if(Phase is not (NativeShown or Dragging))break;
-                    uint result=WaitForSingleObject(decision,1000);
-                    if(result==258){if(!IsWindow(trayWindow))return;continue;}
-                    if(result!=0)throw new IOException("Не удалось дождаться результата выделения.");
-                }
-                ConsumePanelCopy();
-                if(screen!=null&&Phase==Cropped)QuickResult(screen);
-                else if(Phase!=Cancelled)throw new IOException("Не удалось получить кадр.");
-            }
+            NativeFrame(null);
             ++pass;
             if(testing)Report("native done "+pass);
             if(!testing&&!Flag("KeepWarm"))break;
@@ -237,11 +251,13 @@ internal static partial class LiteCapture {
         try{
             foreground=Marshal.ReadIntPtr(shared,16);
             int cmd=ReadInt(8);
-            if(cmd==109){
+            if(cmd is 109 or MultiRegion or ScrollRegion){
                 decision=Marshal.ReadIntPtr(shared,64);
                 if(decision==IntPtr.Zero)return 3;
-                NativeRegions();
-            }else if(cmd==110||cmd==111)PlainCapture(cmd);
+                if(cmd==109)NativeRegions();
+                else if(testing && cmd==MultiRegion)CheckSeries();
+                else CaptureSeries(cmd==ScrollRegion);
+            }else if(cmd is 110 or 111 or MonitorChoice or LastOcr or RepeatRegion)PlainCapture(cmd);
             else return 2;
         }catch(Exception ex){Fail(ex);}
         finally{

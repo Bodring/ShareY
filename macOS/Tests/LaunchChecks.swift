@@ -352,7 +352,7 @@ enum LaunchChecks {
             window.performClose(nil)
             precondition(!window.isVisible)
         }
-        let shortcuts = Hotkey.allCases.filter { $0 != .ocr && $0 != .repeatRegion }.map(\.commandID)
+        let shortcuts = Hotkey.allCases.map(\.commandID)
         let shared = (0..<KEY_COUNT).map { syCommand(UInt32($0)) }
         precondition(shortcuts.sorted() == shared.sorted() && Set(shared).count == shared.count)
         precondition(Tool.ordered.count == LB_TOOLS && Tool.ordered.count == Tool.allCases.count)

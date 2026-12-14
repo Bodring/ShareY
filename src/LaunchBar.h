@@ -63,7 +63,11 @@ static void arrangeLaunchBar(RECT bounds,int scale){
 static void beginLaunchBar(void){
     endLaunchBar();readBarLayout();
     Session *s=shot.ctl;
-    if(shot.decision&&!s->tool&&!shot.down){
+    // A scrolling series always uses an unmarked rectangle, even when the
+    // user hid that tool in their normal capture toolbar.
+    if(s->cmd==SCROLL_REGION){
+        lb.count=1;lb.order[0]=1;s->tool=1;
+    }else if(shot.decision&&!s->tool&&!shot.down){
         int region=0;
         for(int i=0;i<lb.count;i++)if(lb.order[i]<=3&&(!region||lb.order[i]==1))region=lb.order[i];
         if(region>1)s->tool=region;
@@ -104,6 +108,7 @@ static LPCWSTR scaleTip(void);
 static LPCWSTR barLabel(int id){
     if(id==LB_SCALE)return scaleTip();
     if(id>0&&id<=LB_TOOLS)return roleText(35+id);
+    if(id==LB_MOVE&&shot.ctl&&shot.ctl->cmd==SCROLL_REGION)return captureLabel(PLAIN_SCROLL);
     if(id==LB_MOVE)return currentLanguage?L"Right-click to customize":L"Правая кнопка — настроить панель";
     if(id==LB_OK)return L"Enter";
     if(id==LB_CANCEL)return L"Esc";

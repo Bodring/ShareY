@@ -1,7 +1,7 @@
 // One private command page per child. Each interactive frame gets
 // its own short-lived mapping. Neither section has a name or a disk file.
 #pragma once
-enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94 };
+enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94, NEXT_REGION=WM_APP+95, SHOT_SAVED=WM_APP+96, CHECK_LAYOUT=WM_APP+97 };
 enum { STARTING, PRESENTED, CANCELLED, CROPPED, DRAGGING, FRAME_FAILED };
 typedef struct {
     LONG state,phase,cmd,reserved;
@@ -10,13 +10,15 @@ typedef struct {
     INT64 decision;
     INT64 reserved72;
     LONG tool;
-    BYTE reserved84[3936-84]; // Keep the worker's fixed result offsets.
+    WCHAR file[MAX_PATH];
+    LONG layoutChanged;
+    BYTE reserved608[3936-88-MAX_PATH*sizeof(WCHAR)]; // Keep the worker's fixed result offsets.
     INT64 panelFrame;
     LONG panelWidth,panelHeight,confirm,masked;
     INT64 output;
     LONG percent;
 } Session;
-_Static_assert(sizeof(Session)<=4096&&offsetof(Session,decision)==64&&offsetof(Session,panelFrame)==3936&&offsetof(Session,output)==3960&&offsetof(Session,percent)==3968,"Shared layout must match CaptureSession.cs");
+_Static_assert(sizeof(Session)<=4096&&offsetof(Session,file)==84&&offsetof(Session,decision)==64&&offsetof(Session,panelFrame)==3936&&offsetof(Session,output)==3960&&offsetof(Session,percent)==3968,"Shared layout must match CaptureSession.cs");
 typedef struct { RECT area,tag; WCHAR label[176]; BOOL active,review,holdCue; } SelectionMark;
 static struct {
     Session *ctl;HANDLE section,wake,pixels,decision;DWORD pid;BOOL busy;
@@ -48,6 +50,7 @@ static RECT frameDesktop(void){
     Session *s=shot.ctl;
     return (RECT){s->left,s->top,s->left+s->width,s->top+s->height};
 }
+#include "CaptureTargets.h"
 static int testStep,testFramePass;
 static void previewPixels(int n,const DWORD *pixels,int stride,RECT crop);
 static ULONGLONG testRender;
@@ -163,7 +166,8 @@ static void dragDone(void){
             invalidateMark(shot.early);return;
         }
         shot.down=FALSE;
-        if(nativeFrame()&&!testing){lastRegion=r;lastDesktop=frameDesktop();}
+        if(nativeFrame()&&!testing&&!renderSource&&s->cmd==SY_REGION&&!s->masked&&!s->layoutChanged)
+            rememberRegion(r,frameDesktop());
         s->x=r.left;s->y=r.top;s->w=r.right-r.left;s->h=r.bottom-r.top;
         InterlockedExchange(&s->phase,CROPPED);
         selectionFinished();
@@ -336,7 +340,8 @@ static BOOL reviewMouse(HWND w,UINT message,POINT p){
 static BOOL reviewFrame(HWND w,WPARAM key,LPARAM flags){
     if(!nativeFrame()||!shot.haveFrame)return FALSE;
     RECT screen=frameDesktop();
-    if(key=='R'&&!shot.down&&EqualRect(&screen,&lastDesktop)&&!IsRectEmpty(&lastRegion)){
+    if(key=='R'&&!renderSource&&!shot.down&&EqualRect(&screen,&lastDesktop)&&!IsRectEmpty(&lastRegion)&&
+        (testing||canRepeat())){
         shot.start=(POINT){lastRegion.left,lastRegion.top};shot.last=(POINT){lastRegion.right,lastRegion.bottom};
         shot.review=shot.down=TRUE;InterlockedExchange(&shot.ctl->phase,DRAGGING);
     }else if(!shot.review||shot.grip)return FALSE;
@@ -665,10 +670,34 @@ static BOOL makeSession(void){
     shot.ctl=shot.section?MapViewOfFile(shot.section,FILE_MAP_WRITE,0,0,4096):NULL;
     return shot.ctl&&shot.wake;
 }
+static void allocateCaptureFrame(Session *s,BOOL reuse){
+    DWORD64 size=(DWORD64)s->width*s->height*4;
+    if(size>0&&size<=256ull*1024*1024){
+        SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
+        shot.pixels=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,(DWORD)size,NULL);
+        if(mapFrame(shot.pixels)){
+            HANDLE dest=shot.pixels;
+            if(!reuse||DuplicateHandle(GetCurrentProcess(),shot.pixels,worker,&dest,0,FALSE,DUPLICATE_SAME_ACCESS))
+                s->frame=(INT64)(INT_PTR)dest;
+        }
+    }
+}
+static BOOL nextRegion(Session *s){
+    if(s->cmd!=MULTI_REGION||s->phase!=CROPPED||s->layoutChanged||shot.pixels||shot.early||!shot.decision)return FALSE;
+    RECT old=frameDesktop(),now=virtualDesktop();
+    if(!EqualRect(&old,&now))return FALSE;
+    ResetEvent(shot.decision);
+    s->phase=STARTING;s->frame=s->output=0;s->masked=s->tool=s->percent=0;
+    allocateCaptureFrame(s,TRUE);
+    if(!s->frame){dropPixels();return FALSE;}
+    SetHandleInformation(shot.pixels,HANDLE_FLAG_INHERIT,0);
+    beginEarly();
+    return TRUE;
+}
 static BOOL beginSession(HWND owner,Entry* entry,HWND target){
     if(shot.busy)return FALSE;
-    shot.quick=entry->id==109;
-    if(shot.quick!=(shot.decision!=NULL))quitIdle();
+    shot.quick=entry->id==SY_REGION||entry->id==MULTI_REGION||entry->id==SCROLL_REGION;
+    if(entry->id!=SY_REGION||!shot.decision)quitIdle();
     BOOL reuse=worker&&WaitForSingleObject(worker,0)==WAIT_TIMEOUT&&shot.ctl&&
         InterlockedCompareExchange(&shot.ctl->state,0,1)==1;
     if(!reuse){
@@ -686,17 +715,9 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
         .decision=(INT64)(INT_PTR)shot.decision,
         .left=GetSystemMetrics(SM_XVIRTUALSCREEN),.top=GetSystemMetrics(SM_YVIRTUALSCREEN),
         .width=GetSystemMetrics(SM_CXVIRTUALSCREEN),.height=GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+    if(!fillCaptureTarget(s,entry->id)){freeSession();report(owner,captureLabel(DISPLAY_CHANGED));return TRUE;}
     if(shot.quick){
-        DWORD64 size=(DWORD64)s->width*s->height*4;
-        if(size>0&&size<=256ull*1024*1024){
-            SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
-            shot.pixels=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,(DWORD)size,NULL);
-            if(mapFrame(shot.pixels)){
-                HANDLE dest=shot.pixels;
-                if(!reuse||DuplicateHandle(GetCurrentProcess(),shot.pixels,worker,&dest,0,FALSE,DUPLICATE_SAME_ACCESS))
-                    s->frame=(INT64)(INT_PTR)dest;
-            }
-        }
+        allocateCaptureFrame(s,reuse);
         if(!s->frame){
             dropPixels();
             if(reuse){InterlockedExchange(&s->state,2);SetEvent(shot.wake);}
@@ -717,7 +738,7 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
         if(shot.decision)SetHandleInformation(shot.decision,HANDLE_FLAG_INHERIT,0);
     }
     if(shot.pixels)SetHandleInformation(shot.pixels,HANDLE_FLAG_INHERIT,0);
-    if(entry->id==109)beginEarly();
+    if(shot.quick)beginEarly();
     AllowSetForegroundWindow(shot.pid);
     if(reuse)SetEvent(shot.wake);
     return TRUE;
@@ -731,8 +752,18 @@ static BOOL captureOverlay(UINT cmd){
     return FALSE;
 }
 static LRESULT sessionEvent(UINT m,WPARAM pid){
-    if(!shot.ctl||shot.pid!=(DWORD)pid||!shot.busy)return CANCELLED;
+    if(!shot.ctl||shot.pid!=(DWORD)pid||!shot.busy)return m==FRAME_READY?CANCELLED:0;
     Session *s=shot.ctl;
+    if(m==NEXT_REGION)return nextRegion(s);
+    if(m==SHOT_SAVED){
+        if(s->file[0]&&!s->file[MAX_PATH-1])StringCchCopyW(latestShot,MAX_PATH,s->file);
+        return TRUE;
+    }
+    if(m==CHECK_LAYOUT){
+        RECT expected=frameDesktop(),actual=virtualDesktop();
+        return !s->layoutChanged&&EqualRect(&expected,&actual)&&
+            (s->cmd!=CHOOSE_MONITOR||displayMatches(&selectedDisplay))&&(s->cmd!=SY_REPEAT||canRepeat());
+    }
     if(m==FRAME_READY){
         if(testing){
             testReady=testMicros()-testStart;

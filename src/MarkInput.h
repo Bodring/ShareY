@@ -208,6 +208,7 @@ static BOOL imageAt(HWND w,POINT p,BOOL paste){
     setFocusMark(w,ed.n);return TRUE;
 }
 static void studioChoose(HWND w,int id){
+    if(shot.ctl->cmd==SCROLL_REGION&&id!=1){studioNotice(captureLabel(PLAIN_SCROLL));return;}
     leaveText(w,FALSE);
     if(ed.message[0]){ed.message[0]=0;barRedraw(w,ed.notice);}
     if(id>=5&&(!studioPrepare()||!startPaint())){

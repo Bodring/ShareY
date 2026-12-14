@@ -239,6 +239,9 @@ static BOOL stageResult(RECT area){
     if(!shot.decision||!shot.haveFrame)return TRUE;
     if(ed.kind==3){fitLasso(area);if(!ed.shape||ed.shapeN<3)return FALSE;}
     Session *s=shot.ctl;
+    if(s->cmd==SCROLL_REGION&&(ed.n||ed.kind>1)){
+        studioNotice(captureLabel(PLAIN_SCROLL));return FALSE;
+    }
     s->percent=currentPercent();
     if(renderSource){
         // Only coordinates and geometry cross this boundary. In particular

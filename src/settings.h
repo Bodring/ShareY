@@ -13,7 +13,9 @@ static LPCWSTR appFaces[FIRST_USER_FACE+USER_FACE_COUNT]={L"Segoe UI",L"Segoe UI
 #define SY_LANG_COUNT LANG_COUNT
 #define SY_FACE_COUNT FIRST_USER_FACE
 #define SY_KEY_PREFS KEY_PREFS
+#include "../shared/Commands.h"
 #include "../shared/Preferences.h"
+#include "../shared/Adjustments.h"
 typedef struct {int values[ARRAYSIZE(profileKeys)];BOOL custom;WCHAR name[25];} CapturePreset;
 static void cleanProfileName(WCHAR *s){
     for(WCHAR *p=s;*p;p++)if(*p<32)*p=L' ';
@@ -29,8 +31,31 @@ typedef struct Settings {int v[NSET];HdrPrefs hdr;VideoPrefs video;FilePrefs fil
     // the last slider position and whether a preset or the slider set it.
     ColorLibrary colors;
     int savedRadius;
+    int extraKeys[2],captureDelay;
     BOOL manualRadius,hideTips,roundWindow,raised,fillOnly;
 } Settings;
+enum { LEGACY_KEYS=BIND_PICK-BIND_REGION+1 };
+_Static_assert(LEGACY_KEYS==6 && KEY_COUNT==LEGACY_KEYS+2,"Check shortcut migration");
+static int keyDefault(int i){
+    return i<LEGACY_KEYS?meta[BIND_REGION+i].def:KEY_COMBO(i==LEGACY_KEYS?'5':'8',MOD_CONTROL|MOD_SHIFT);
+}
+static int keyValue(const Settings *s,int i){
+    return i<LEGACY_KEYS?s->v[BIND_REGION+i]:s->extraKeys[i-LEGACY_KEYS];
+}
+static void setKeyValue(Settings *s,int i,int value){
+    if(i<LEGACY_KEYS)s->v[BIND_REGION+i]=value;
+    else s->extraKeys[i-LEGACY_KEYS]=value;
+}
+static void loadExtraKeys(Settings *s,LPCWSTR path){
+    s->captureDelay=syCaptureDelay((int)GetPrivateProfileIntW(L"Lite",L"CaptureDelay",0,path));
+    for(int i=LEGACY_KEYS;i<KEY_COUNT;i++){
+        int v=(int)GetPrivateProfileIntW(L"Lite",i==LEGACY_KEYS?L"KeyOCR":L"KeyRepeat",keyDefault(i),path);
+        if((unsigned)v>4095)v=0;
+        // Never take a combination already assigned in the user's old profile.
+        for(int j=0;j<i;j++)if(v==keyValue(s,j))v=0;
+        setKeyValue(s,i,v);
+    }
+}
 static BOOL intermediateRadius(int n){return n>0&&n<meta[RADIUS].max;}
 static void syncRadiusChoice(Settings *s,BOOL manual){
     int n=s->v[RADIUS];
@@ -111,6 +136,7 @@ static void readPrefs(void){
        int n=(int)GetPrivateProfileIntW(L"Lite",meta[i].key,i==LANG_OPT?systemLanguage():i==TOOLBAR_LINKED?(cfg.v[TOOLBAR]==100):meta[i].def,ini);
        cfg.v[i]=(n<meta[i].min||n>meta[i].max)?meta[i].def:n;
    }
+   loadExtraKeys(&cfg,ini);
    readColors(&cfg.colors,ini);
    int saved=(int)GetPrivateProfileIntW(L"Lite",L"LastCustomRadius",-1,ini);
    cfg.savedRadius=(saved>=0&&saved<=meta[RADIUS].max)?saved:-1;
@@ -188,6 +214,10 @@ static BOOL storePrefs(const Settings* s){
        WCHAR key[64];StringCchPrintfW(key,64,L"%s=%d\r\n",meta[i].key,v);
        if(FAILED(StringCchCatW(line,ARRAYSIZE(line),key)))return FALSE;
    }
+   WCHAR capture[100];
+   if(FAILED(StringCchPrintfW(capture,ARRAYSIZE(capture),L"KeyOCR=%d\r\nKeyRepeat=%d\r\nCaptureDelay=%d\r\n",
+       s->extraKeys[0],s->extraKeys[1],syCaptureDelay(s->captureDelay)))||
+       FAILED(StringCchCatW(line,ARRAYSIZE(line),capture)))return FALSE;
    WCHAR guidance[128];
    StringCchPrintfW(guidance,128,L"FillOnly=%d\r\nRaisedButtons=%d\r\nRoundedWindow=%d\r\nHideCaptureTips=%d\r\nHoldHintUses=%d\r\n",!!s->fillOnly,!!s->raised,!!s->roundWindow,!!s->hideTips,guideUses);
    if(FAILED(StringCchCatW(line,ARRAYSIZE(line),guidance)))return FALSE;

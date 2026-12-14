@@ -4,7 +4,23 @@
 #include <wchar.h>
 #include "../Portable.h"
 
+static void seriesTests(void){
+    uint8_t rows[32*200]={0};
+    assert(!syOverlapRows(rows,rows+32,96)); // flat and indistinguishable
+    for(int y=0;y<200;y++)for(int x=0;x<32;x++)rows[32*y+x]=(uint8_t)(y*79+x*17);
+    assert(syOverlapRows(rows,rows+64*32,96)==32);
+    assert(!syOverlapRows(rows,rows,96));
+    assert(!syOverlapRows(rows,rows+96*32,96));
+    assert(!syOverlapRows(rows,rows,47)&&!syOverlapRows(rows,rows,16385));
+    for(int y=0;y<200;y++)for(int x=0;x<32;x++)rows[32*y+x]=(uint8_t)((y%8)*30);
+    assert(!syOverlapRows(rows,rows+32*8,96)); // repeating lines
+    assert(sySeriesFits(24,2000,24000)&&sySeriesFits(1,10,32768));
+    assert(!sySeriesFits(25,1,1)&&!sySeriesFits(2,2001,24000));
+    assert(!sySeriesFits(2,1,32769)&&!sySeriesFits(2,2147483647,32768));
+    assert(!sySeriesFits(0,1,1)&&!sySeriesFits(1,0,1));
+}
 int main(void) {
+    seriesTests();
     for(int i=-50000;i<=50000;i++) {
         SYSnap initial = {0,0,4,0};
         SYSnap match=sySnapAxis(initial,i,20,i+23,10);
@@ -64,7 +80,8 @@ int main(void) {
         assert(sySymbol(i) && *sySymbol(i) && wcslen(sySymbol(i)) < 16);
         assert(sySwatch(i) <= 0xffffff);
     }
-    assert(KEY_COUNT == 6 && LB_TOOLS == 22);
+    assert(KEY_COUNT == 8 && LB_TOOLS == 22);
+    assert(syCommand(5)==103 && syCommand(6)==1000 && syCommand(7)==1001);
     for (unsigned i = 0; i < KEY_COUNT; ++i) {
         assert(syCommand(i));
         for (unsigned j = 0; j < i; ++j) assert(syCommand(i) != syCommand(j));

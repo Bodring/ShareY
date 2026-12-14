@@ -41,7 +41,7 @@ static void preview(int n){
 // Probe registers and immediately releases defaults, without a message loop or capture.
 static int keyProbe(void){
     cfg.v[KEYS]=1;
-    for(int i=0;i<KEY_COUNT;i++)cfg.v[BIND_REGION+i]=meta[BIND_REGION+i].def;
+    for(int i=0;i<KEY_COUNT;i++)setKeyValue(&cfg,i,keyDefault(i));
     testing=FALSE;
     syncKeys();
     unsigned busy=keyConflicts();
@@ -175,13 +175,13 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     }
     measure(f,"start");
     if(!keySelfTest())return 24;
-    for(int j=0;j<6;j++){
-        int value=meta[BIND_REGION+j].def;cfg.v[BIND_REGION+j]=value;
+    for(int j=0;j<KEY_COUNT;j++){
+        setKeyValue(&cfg,j,keyDefault(j));
     }
     cfg.v[KEYS]=1;syncKeys();
-    for(int j=0;j<6;j++){int val=boundKeys[j];SendMessageW(w,WM_HOTKEY,KEY_ID+j,MAKELPARAM(val>>8,val&255));}
-    if(rawActions!=6)return 33;rawActions=0;
-    fprintf(f,"keys=6 conflict=isolated reassignment=ok\n");
+    for(int j=0;j<KEY_COUNT;j++){int val=boundKeys[j];SendMessageW(w,WM_HOTKEY,KEY_ID+j,MAKELPARAM(val>>8,val&255));}
+    if(rawActions!=KEY_COUNT)return 33;rawActions=0;
+    fprintf(f,"keys=8 conflict=isolated reassignment=ok\n");
     POINT pt={0};setup(pt);HMENU m=makeMenu();
     if(!checkMenu(m))return 8;
     DestroyMenu(m);releaseStyle();

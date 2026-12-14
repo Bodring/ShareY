@@ -36,6 +36,25 @@ internal static class LocalOcr {
         foreach(var line in result.Lines)text.AppendLine(line.Text);
         return text.ToString().TrimEnd();
     }
+    internal static string ReadLatest(string path,string tag){
+        var s=labels[Math.Max(0,Array.IndexOf(new[]{"ru","en","de","es","fr","zh-CN"},tag))];
+        string text;
+        try{
+            var available=OcrEngine.AvailableRecognizerLanguages;
+            if(available.Count==0)throw new NotSupportedException();
+            var preferred=new Language(tag);
+            var lang=OcrEngine.IsLanguageSupported(preferred)?preferred:available[0];
+            text=Task.Run(()=>Read(path,lang)).GetAwaiter().GetResult();
+        }catch(NotSupportedException){throw new IOException(s[8]);}
+        catch(Exception){throw new IOException(s[7]);}
+        if(string.IsNullOrWhiteSpace(text))throw new IOException(s[6]);
+        return text;
+    }
+    internal static void CopyLatest(string path,string tag){
+        string text=ReadLatest(path,tag);
+        try{Clipboard.SetText(text);}
+        catch(System.Runtime.InteropServices.ExternalException){throw new IOException("Буфер обмена занят. Не удалось скопировать снимок.");}
+    }
     static Color ColorArg(string arg){
         int n=int.Parse(arg,System.Globalization.CultureInfo.InvariantCulture);
         return Color.FromArgb(n&255,(n>>8)&255,(n>>16)&255);
@@ -47,7 +66,7 @@ internal static class LocalOcr {
         var s=labels[Math.Max(0,Array.IndexOf(new[]{"ru","en","de","es","fr","zh-CN"},lang))];
         try{
             if(test){
-                var result=Read(args[1],new Language(lang)).GetAwaiter().GetResult();
+                var result=ReadLatest(args[1],lang);
                 return result.Contains(args[3],StringComparison.OrdinalIgnoreCase)?0:4;
             }
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);

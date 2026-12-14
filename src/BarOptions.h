@@ -162,6 +162,7 @@ static BOOL optionsMouse(HWND w,UINT msg,POINT p,int wheel){
     if(!optionsVisible()){
         if(msg!=WM_RBUTTONDOWN||!inStudio()||!barHit(p)||lb.inspect||lb.press||shot.grip||
            ed.action||(shot.down&&!shot.review))return FALSE;
+        if(shot.ctl->cmd==SCROLL_REGION){studioNotice(captureLabel(PLAIN_SCROLL));return TRUE;}
         boOpen(w,p);return TRUE;
     }
     int key=boHit(p);

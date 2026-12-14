@@ -89,6 +89,11 @@ static LPCWSTR menuRole(const Entry *e){
     static const LPCWSTR commands[]={L"sharey/capture",L"sharey/record",L"sharey/eyedropper",L"common/open-folder",
       L"common/shortcuts",L"common/settings",L"sharey/window",L"common/exit",L"sharey/region",L"sharey/capture-monitor",
       L"sharey/capture-window",L"sharey/record",L"sharey/record-gif",L"sharey/record-stop"};
+    if(e->id==SY_REPEAT||e->id==MULTI_REGION||e->id==SCROLL_REGION)return L"sharey/region";
+    if(e->id==SY_OCR)return L"common/copy";
+    if(e->id==CHOOSE_MONITOR)return L"sharey/capture-monitor";
+    if(e->id==SHOT_DELAY)return L"common/settings";
+    if(e->id==CANCEL_SHOT)return L"common/close";
     if(e->id==117)return L"common/settings";
     if(e->id==115)return L"sharey/after-capture";
     if(e->id==116)return L"sharey/capture-monitor";

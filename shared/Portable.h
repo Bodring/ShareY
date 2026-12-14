@@ -56,6 +56,7 @@ static inline int syRandomLength(unsigned index) {
 }
 #include "Geometry.h"
 #include "Adjustments.h"
+#include "CaptureSeries.h"
 
 #include "MarkPalette.h"
 static inline unsigned sySymbolCount(void) { return sizeof(mbSymbols) / sizeof(*mbSymbols); }

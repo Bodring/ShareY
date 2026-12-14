@@ -14,24 +14,13 @@ enum CaptureSeries {
             return Array(UnsafeBufferPointer(start:data.assumingMemoryBound(to:UInt8.self),count:h*32))
         }
         guard let first = rows(a), let next = rows(b) else { return nil }
-        var best = 5.0, second = 5.0, match = 0
-        for count in max(24,h/8)...h {
-            var sum = 0
-            for i in 0..<32 {
-                let base = ((count-1)*i/31)*32
-                for x in 1..<31 { sum += abs(Int(first[(h-count)*32+base+x])-Int(next[base+x])) }
-                if sum > 4800 { break }
-            }
-            let score = Double(sum)/960
-            if score < best { second = best; best = score; match = count }
-            else { second = min(second,score) }
-        }
-        return match < h && best < 3 && second-best > 0.1 ? match : nil
+        let match = Int(syOverlapRows(first, next, Int32(h)))
+        return match > 0 ? match : nil
     }
 
     static func stack(_ images:[CGImage]) throws -> CGImage {
         let w = images.map(\.width).max() ?? 0, h = images.reduce(0) { $0+$1.height }
-        guard w > 0,h > 0,h <= 32768,w*h <= 48_000_000,
+        guard sySeriesFits(Int32(clamping:images.count),Int32(clamping:w),Int32(clamping:h)) != 0,
               let ctx = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:0,
                                   space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)
         else { throw CocoaError(.fileReadTooLarge) }
@@ -50,7 +39,7 @@ enum CaptureSeries {
         var previous:CGImage?
         var region:CGRect?
         var failed = false
-        while parts.count < 24 {
+        while parts.count < Int(SY_SERIES_PARTS) {
             if !parts.isEmpty {
                 let alert = NSAlert()
                 alert.messageText = failed ? "Не удалось точно совместить фрагменты" : "Добавлено фрагментов — \(parts.count)"

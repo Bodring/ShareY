@@ -114,10 +114,12 @@ internal static partial class LiteCapture {
             }
             return CaptureHelpers.GetActiveScreenBounds();
         }
-        public SKBitmap CaptureFullscreen(Rectangle area)=>CaptureBounded(area,Rectangle.Empty);
-        SKBitmap CaptureBounded(Rectangle area,Rectangle forHdr){
+        public SKBitmap CaptureFullscreen(Rectangle area,bool hidePointer=false)=>CaptureBounded(area,Rectangle.Empty,hidePointer);
+        public SKBitmap CaptureArea(Rectangle area,bool hidePointer=false)=>CaptureBounded(area,area,hidePointer);
+        SKBitmap CaptureBounded(Rectangle area,Rectangle forHdr,bool hidePointer=false){
             var camera=For(forHdr);
-            // Only for an entire desktop or one of its monitors. ShareX would otherwise
+            if(hidePointer)camera.CaptureCursor=false;
+            // The caller already validated desktop bounds. ShareX would otherwise
             // start its desktop UI service to intersect this with the same bounds again.
             // Windows may extend off-screen, so CaptureWindow keeps the default clipping.
             camera.RemoveOutsideScreenArea=false;
