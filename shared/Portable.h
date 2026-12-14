@@ -1,5 +1,6 @@
 #pragma once
 #include "Commands.h"
+#include "ImageOutput.h"
 #include "Recording.h"
 #include "Tools.h"
 #include "ToolNames.h"

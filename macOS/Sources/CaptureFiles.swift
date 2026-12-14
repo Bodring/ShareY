@@ -125,11 +125,11 @@ enum CaptureFiles {
     }
 
     static func outputSize(_ size: CGSize, percent: Int) -> CGSize? {
-        let factor = Double(percent)/100
-        let width = (size.width * factor).rounded(), height = (size.height * factor).rounded()
-        let limit: CGFloat = percent > 100 ? 33_554_432 : 64_000_000
-        guard width > 0, height > 0, width * height <= limit else { return nil }
-        return CGSize(width: width,height: height)
+        guard let width = Int32(exactly: size.width), let height = Int32(exactly: size.height),
+              let scale = Int32(exactly: percent) else { return nil }
+        let output = syOutputSize(width, height, scale, 0)
+        guard output.width > 0, Int64(output.width) * Int64(output.height) <= 64_000_000 else { return nil }
+        return CGSize(width: Int(output.width), height: Int(output.height))
     }
 
     static func scaled(_ image: CGImage, preferences: Preferences, region: Bool) throws -> CGImage {
@@ -156,7 +156,7 @@ enum CaptureFiles {
         let bytes: Data
         let ext: String
         let source = try png ?? (format == 1 ? Data() : encodePNG(image))
-        if format == 1 || (format == 2 && source.count > preferences[THRESHOLD] * 1000) {
+        if syUseJpeg(Int32(format), Int64(source.count), Int32(preferences[THRESHOLD])) != 0 {
             let options = [kCGImageDestinationLossyCompressionQuality: Double(preferences[QUALITY]) / 100]
             bytes = try encode(image, as: .jpeg, options: options as CFDictionary)
             ext = "jpg"

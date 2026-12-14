@@ -429,6 +429,8 @@ extension LaunchChecks {
         let size = CGSize(width: 3840,height: 2160)
         precondition(CaptureFiles.outputSize(size,percent:200) == CGSize(width:7680,height:4320))
         precondition(CaptureFiles.outputSize(size,percent:300) == nil)
+        precondition(CaptureFiles.outputSize(CGSize(width: 3, height: 7), percent: 150) == CGSize(width: 5, height: 11))
+        precondition(syUseJpeg(2, 2048000, 2048) == 0 && syUseJpeg(2, 2048001, 2048) == 1)
         let restore = MarkCanvas(image)
         restore.previousRegion = last
         restore.tool = .regionRectangle

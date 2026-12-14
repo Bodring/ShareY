@@ -101,7 +101,7 @@ internal static partial class LiteCapture {
             if(series!=null){series.Append(bitmap,percent,masked);return;}
             if(testing){
                 int originalWidth=w,originalHeight=h;
-                using var resized=OutputScale.Resize(bitmap,percent,0);
+                using var resized=NativeExport.Resize(bitmap,percent,0);
                 var name=Save(resized??bitmap,root,"Native",0,2048);
                 w=(w*percent+50)/100;h=(h*percent+50)/100;
                 using var check=SKBitmap.Decode(name);

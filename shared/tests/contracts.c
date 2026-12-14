@@ -174,6 +174,11 @@ int main(void) {
     assert(syHSL(0, 255, 0).h == 120 && syHSL(255, 0, 128).h == 330);
     SYPoint p = syFitRatio((SYPoint){200, 50}, (SYPoint){31, 160}, 3);
     assert(p.x == 40 && p.y == 140);
+    assert(syOutputSize(3,7,150,0).width==5&&syOutputSize(3,7,150,0).height==11);
+    assert(!syOutputSize(3840,2160,300,0).width&&syOutputSize(3840,2160,300,1).width==11520);
+    assert(!syOutputSize(INT32_MAX,1,800,1).width&&!syOutputSize(2,3,99,0).width);
+    assert(!syUseJpeg(2,2048000,2048)&&syUseJpeg(2,2048001,2048));
+    assert(!syUseJpeg(0,9000000,1)&&syUseJpeg(1,0,2048));
     puts("ShareY shared contracts passed.");
     return 0;
 }

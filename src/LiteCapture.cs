@@ -5,8 +5,8 @@ using System.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using ShareX.ScreenCaptureLib;
-using ShareX.HelpersLib;
 using SkiaSharp;
+using ShareX.HelpersLib;
 
 internal static partial class LiteCapture {
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern uint GetPrivateProfileString(string section,string key,string def,StringBuilder buf,uint size,string filename);
@@ -60,27 +60,6 @@ internal static partial class LiteCapture {
         if(testing) Trace(e.ToString()); else MessageBox(IntPtr.Zero,LiteMessages.Localized(e.GetBaseException().Message,Pref("Language","ru")),"ShareY",0x30);
     }
     static HdrCamera Camera()=>new HdrCamera();
-    // Both real captures and the settings sample use the same encoders and
-    // the same decimal-kilobyte cutoff. The sample never invokes Save.
-    static bool EncodeShot(SKBitmap image,MemoryStream stream,int fmt,int threshold,int quality,int compression) {
-        if(fmt!=1){
-            var enc=new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters,compression);
-            if(!SkiaImageHelpers.SavePNG(image,stream,PNGBitDepth.Default,long.MaxValue,enc)||stream.Length==0)
-                throw new IOException("Не удалось записать PNG.");
-        }
-        bool jpeg=fmt==1||(fmt==2&&stream.Length>threshold*1000L);
-        if(jpeg){
-            stream.SetLength(0);
-            SkiaImageHelpers.SaveJPEG(image,stream,quality,SKJpegEncoderDownsample.Downsample420);
-            if(stream.Length==0) throw new IOException("Не удалось записать JPEG.");
-        }
-        return jpeg;
-    }
-    static string Save(SKBitmap image,string folder,string process,int fmt,int threshold) {
-        using var stream=new MemoryStream();
-        bool jpeg=EncodeShot(image,stream,fmt,threshold,fmt==0?100:Number("Quality",100,1,100),fmt==1?1:Number("Compression",1,0,9));
-        return WriteShot(folder,process,jpeg?".jpg":".png",stream.WriteTo);
-    }
     static string ProcessName(IntPtr h){
         try { var win=new ShareX.HelpersLib.WindowInfo(h); return string.IsNullOrWhiteSpace(win.Text)?null:win.ProcessName; } catch {return null;}
     }
@@ -99,18 +78,25 @@ internal static partial class LiteCapture {
     }
     static void FinishReady(SKBitmap image,string process,bool save,bool copy,int format,Action<SKBitmap,SKData,bool> writer=null){
         Exception issue=null;
-        if(save)try{Save(image,Folder(),process,format,Number("Threshold",2048,1,100000));}catch(Exception e){issue=e;}
         int flags=AfterFlags;
         bool expires=copy&&(flags&2)!=0,preview=(flags&1)!=0;
         SKData png=null;
         try{
+            if(save){
+                // Share a single PNG with the file, clipboard and preview. If the
+                // in-memory path fails, still try the streaming file writer.
+                if(format!=1&&(copy||preview))try{
+                    png=NativeExport.Encode(image,new NativeExport.Settings(0,100,Number("Compression",1,0,9),2048));
+                }catch(IOException){}catch(InvalidOperationException){}catch(OutOfMemoryException){}
+                try{Save(image,Folder(),process,format,Number("Threshold",2048,1,100000),png);}catch(Exception e){issue=e;}
+            }
             if(copy)try{
-                if(expires)png=image.Encode(SKEncodedImageFormat.Png,100)??throw new IOException("Не удалось записать PNG.");
+                png??=NativeExport.Png(image);
                 (writer??CopyResult)(image,png,expires);
             }catch(Exception e){issue??=e;}
             if(issue!=null)throw issue;
             if(preview&&(save||copy)){
-                png??=image.Encode(SKEncodedImageFormat.Png,100)??throw new IOException("Не удалось записать PNG.");
+                png??=NativeExport.Png(image);
                 PublishPreview(image,png);
             }
         }finally{png?.Dispose();}
@@ -122,7 +108,6 @@ internal static partial class LiteCapture {
         if(args.Length==3&&(args[0]=="--movie-trim"||args[0]=="--movie-recover"))return MovieTools.Run(args);
         if(args.Length==1&&args[0]=="--deliver")return Upload.Drain();
         if(args.Length>0&&args[0]=="--storage")return Upload.Settings(args);
-        if(args.Length>0&&args[0]=="--format-preview")return FormatPreview(args);
         if(SourceCommand(args)){
             SetProcessDpiAwarenessContext(new IntPtr(-4));
             return SourceMain(args);
@@ -183,11 +168,9 @@ internal static partial class LiteCapture {
                 Report("disposed");
                 using var sample=new SKBitmap(96,64);
                 sample.Erase(SKColors.CornflowerBlue);
-                using var data=new MemoryStream();
                 foreach(int format in new[]{0,1}){
-                    data.SetLength(0);
-                    EncodeShot(sample,data,format,100,90,3);
-                    using var decoded=SKBitmap.Decode(data.ToArray());
+                    using var data=NativeExport.Encode(sample,new NativeExport.Settings(format,90,3,100));
+                    using var decoded=SKBitmap.Decode(data);
                     if(decoded?.Width!=96||decoded.Height!=64)throw new IOException("Encoder test");
                 }
                 Report("PNG + JPEG OK");

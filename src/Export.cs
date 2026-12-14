@@ -78,101 +78,33 @@ internal static partial class LiteCapture {
             finally{if(File.Exists(tmp))File.Delete(tmp);}
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
-    static string WriteShot(string folder,string process,string extension,Action<Stream> encode){
-        var now=DateTime.Now;int kind=FileOption("FileDir",6);
+    // Folder policy, delivery and the capture session belong to LiteCapture.
+    // Native code owns encoding, staging and collision-safe publication.
+    static string WriteShot(SKBitmap image,string folder,string process,NativeExport.Settings options,SKData cached=null){
+        var now=DateTime.Now;
         bool temporary=false;
         string destination=testing?null:Upload.Plan(out temporary);
-        var dir=temporary?Upload.Pending:ShotDir(folder,now,kind);
-        var name=ShotName(now,process);
-        var temp=Path.Combine(dir,".sy-"+Guid.NewGuid().ToString("N")+".tmp");
-        bool staged=false;
-        try{
-            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536)){
-                staged=true;
-                encode(output);
-                if(output.Length<50)throw new IOException("Не удалось записать изображение.");
-            }
-            for(int i=1;;i++){
-                string leaf=i==1?name:name+" ("+i.ToString(CultureInfo.InvariantCulture)+")";
-                string path=Path.Combine(dir,(temporary?Guid.NewGuid().ToString("N"):leaf)+extension);
-                try{File.Move(temp,path);}
-                catch(IOException ex) when (i<9999&&((ex.HResult&65535)==80||(ex.HResult&65535)==183)){continue;}
-                staged=false;
-                if(destination!=null)Upload.AfterSave(path,destination,temporary,leaf+extension);
-                if(!temporary){
-                    RememberOutput(path);
-                    ReportSavedShot(path);
-                }
-                return path;
-            }
-        }finally{if(staged)try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        string dir=temporary?Upload.Pending:ShotDir(folder,now,FileOption("FileDir",6));
+        string name=ShotName(now,process);
+        string path=NativeExport.Publish(image,options,dir,temporary?Guid.NewGuid().ToString("N"):name,cached);
+        if(destination!=null)Upload.AfterSave(path,destination,temporary,
+            temporary?name+Path.GetExtension(path):Path.GetFileName(path));
+        if(!temporary){
+            RememberOutput(path);
+            ReportSavedShot(path);
+        }
+        return path;
     }
-    static string StreamPng(SKBitmap source,string folder,string process,int percent,int filter,int compression) {
-        OutputScale.Validate(source.Width,source.Height,percent,true);
-        return WriteShot(folder,process,".png",s=>OutputScale.WritePng(source,s,percent,filter,compression));
-    }
-    [DllImport("kernel32.dll",EntryPoint="MapViewOfFile")]
-    static extern IntPtr SampleMap(IntPtr handle,uint access,uint high,uint low,UIntPtr size);
-    [DllImport("kernel32.dll",EntryPoint="UnmapViewOfFile")]
-    static extern bool SampleUnmap(IntPtr ptr);
-    // Decode only the bundled example. Decode at the nearest useful JPEG
-    // scale before fitting a centered crop, so large originals stay cheap.
-    static bool SamplePhoto(SKBitmap sample){
-        using var codec=SKCodec.Create(Path.Combine(AppContext.BaseDirectory,"Example.jpg"));
-        if(codec==null||codec.EncodedFormat!=SKEncodedImageFormat.Jpeg)return false;
-        int w=sample.Width,h=sample.Height;
-        int sw=codec.Info.Width,sh=codec.Info.Height;
-        if(sw<1||sh<1||(long)sw*sh>64000000)return false;
-        float scale=Math.Max((float)w/sw,(float)h/sh);
-        var size=codec.GetScaledDimensions(Math.Min(1f,scale));
-        if(size.Width<1||size.Height<1||(long)size.Width*size.Height>4000000)return false;
-        using var photo=new SKBitmap(size.Width,size.Height,SKColorType.Bgra8888,SKAlphaType.Opaque);
-        if(codec.GetPixels(photo.Info,photo.GetPixels())!=SKCodecResult.Success)return false;
-        using var image=SKImage.FromBitmap(photo);
-        using var canvas=new SKCanvas(sample);
-        float fit=Math.Max((float)w/size.Width,(float)h/size.Height);
-        float x=(size.Width-w/fit)*.5f,y=(size.Height-h/fit)*.5f;
-        var crop=new SKRect(x,y,size.Width-x,size.Height-y);
-        canvas.DrawImage(image,crop,new SKRect(0,0,w,h),new SKSamplingOptions(SKFilterMode.Linear));
-        return true;
-    }
-    // A one-shot preview. No preferences, clipboard or desktop access.
-    // The parent passes only a bounded anonymous section.
-    static unsafe int FormatPreview(string[] args){
-        if(args.Length!=9||!long.TryParse(args[1],out var handle)||handle<=0)return 2;
-        int[] low={0,1,0,1,100,0,0},high={2,100,9,100000,800,3,1},p=new int[7];
-        for(int i=0;i<7;i++)if(!int.TryParse(args[2+i],out p[i])||p[i]<low[i]||p[i]>high[i])return 2;
-        const int w=336,h=144,bytes=w*h*4;
-        var view=SampleMap((IntPtr)handle,2,0,0,(UIntPtr)(16+2*bytes));if(view==IntPtr.Zero)return 3;
-        try{
-            var info=new SKImageInfo(w,h,SKColorType.Bgra8888,SKAlphaType.Opaque);
-            using var sample=new SKBitmap(info);
-            if(!SamplePhoto(sample))return 7;
-            using var stream=new MemoryStream();
-            bool jpeg=false;
-            if(p[0]==0&&p[4]>100&&p[6]==0)OutputScale.WritePng(sample,stream,p[4],p[5],p[2]);
-            else{
-                using var enlarged=OutputScale.Resize(sample,p[4],p[5]);
-                jpeg=EncodeShot(enlarged??sample,stream,p[0],p[3],p[1],p[2]);
-            }
-            int encodedBytes=checked((int)stream.Length);stream.Position=0;
-            using var decoded=SKBitmap.Decode(stream);
-            if(decoded==null)return 4;
-            using var small=decoded.Resize(info,new SKSamplingOptions(SKFilterMode.Linear));
-            if(small==null||small.RowBytes!=w*4||sample.RowBytes!=w*4)return 5;
-            int* header=(int*)view;header[0]=encodedBytes;header[1]=jpeg?1:0;
-            header[2]=decoded.Width;header[3]=decoded.Height;
-            Buffer.MemoryCopy((void*)sample.GetPixels(),(byte*)view+16,bytes,bytes);
-            Buffer.MemoryCopy((void*)small.GetPixels(),(byte*)view+16+bytes,bytes,bytes);
-            return 0;
-        }catch(Exception){return 6;}
-        finally{SampleUnmap(view);}
-    }
+    static string Save(SKBitmap image,string folder,string process,int fmt,int threshold,SKData cached=null)=>
+        WriteShot(image,folder,process,new NativeExport.Settings(fmt,fmt==0?100:Number("Quality",100,1,100),
+            fmt==1?1:Number("Compression",1,0,9),threshold),cached);
+    static string StreamPng(SKBitmap image,string folder,string process,int percent,int filter,int compression)=>
+        WriteShot(image,folder,process,new NativeExport.Settings(0,100,compression,2048,percent,filter));
     static void FinishEnlarged(SKBitmap source,string process,int percent,int filter,bool save,bool copy,int format){
-        var (width,height)=OutputScale.Validate(source.Width,source.Height,percent,true);
+        var (width,height)=NativeExport.Validate(source.Width,source.Height,percent,true);
         bool stream=save&&!copy&&format==0;
         if(!stream&&(long)width*height>33554432){
-            if(!save||testing)throw new InvalidOperationException(OutputScale.BufferLimit);
+            if(!save||testing)throw new InvalidOperationException(NativeExport.BufferLimit);
             var question=LiteMessages.Localized("Сохранить большой снимок как PNG без копирования?",Pref("Language","ru"));
             if(MessageBox(IntPtr.Zero,question,"ShareY · "+width+" × "+height,0x124)!=6)return;
             stream=true;
@@ -188,7 +120,7 @@ internal static partial class LiteCapture {
             CaptureChime();
             return;
         }
-        using var enlarged=OutputScale.Resize(source,percent,filter);
+        using var enlarged=NativeExport.Resize(source,percent,filter);
         FinishReady(enlarged??source,process,save,copy,format);
     }
 
@@ -205,9 +137,9 @@ internal static partial class LiteCapture {
             using var crop=new SKBitmap();
             if(!full.ExtractSubset(crop,new SKRectI(11,12,411,312)))throw new Exception("crop");
             crop.Erase(new SKColor(16,131,217));crop.SetPixel(6,8,SKColors.Yellow);
-            if(OutputScale.Resize(crop,100,0)!=null)throw new Exception("1x allocation");
+            if(NativeExport.Resize(crop,100,0)!=null)throw new Exception("1x allocation");
             for(int i=0;i<4;i++){
-                using var scaled=OutputScale.Resize(crop,150,i);
+                using var scaled=NativeExport.Resize(crop,150,i);
                 if(scaled.Width!=600||scaled.Height!=450||scaled.GetPixel(599,449)!=crop.GetPixel(399,299))
                     throw new Exception("scale or crop edge");
                 if(i==3&&scaled.GetPixel(9,12)!=SKColors.Yellow)throw new Exception("nearest");
@@ -217,14 +149,20 @@ internal static partial class LiteCapture {
                 if(decoded.Width!=1600||decoded.Height!=1200||decoded.GetPixel(1599,1199)!=crop.GetPixel(399,299))
                     throw new Exception("PNG dimensions, stride or border");
             }
-            using var image=OutputScale.Resize(crop,200,2);
+            using var image=NativeExport.Resize(crop,200,2);
             var jpg=Save(image,root,"JPEG",1,2048);
             using(var decoded=SKBitmap.Decode(jpg))if(decoded.Width!=800||decoded.Height!=600)throw new Exception("JPEG");
             var png=Save(image,root,"PNG",2,2048);
             if(!png.EndsWith(".png"))throw new Exception("automatic");
+            using var transparent=new SKBitmap(16,16,SKColorType.Bgra8888,SKAlphaType.Premul);
+            transparent.Erase(SKColors.Transparent);
+            using(var data=NativeExport.Encode(transparent,new NativeExport.Settings(1,100,1,2048)))
+            using(var white=SKBitmap.Decode(data))
+                if(white.GetPixel(8,8)!=SKColors.White)throw new Exception("JPEG matte");
+            Trace("Transparent JPEG over white OK");
             bool limited=false;
-            try{OutputScale.Validate(5120,1440,800,false);}catch(InvalidOperationException e){limited=e.Message==OutputScale.BufferLimit;}
-            if(!limited||OutputScale.Validate(5120,1440,800,true).Width!=40960)throw new Exception("size limit");
+            try{NativeExport.Validate(5120,1440,800,false);}catch(InvalidOperationException e){limited=e.Message==NativeExport.BufferLimit;}
+            if(!limited||NativeExport.Validate(5120,1440,800,true).Width!=40960)throw new Exception("size limit");
             if(Directory.GetFiles(root,"*.tmp",SearchOption.AllDirectories).Length!=0)throw new Exception("partial file");
             Trace("1x no allocation, 4 filters, PNG 1600x1200, JPEG 800x600, automatic, limits, cleanup OK");
             return 0;

@@ -14,6 +14,7 @@
 #include <thread>
 #include <vector>
 #include "OcrWords.h"
+#include "ImageOptions.h"
 #include "GalleryWinRT.h"
 #include "GalleryProtocol.h"
 
@@ -245,7 +246,31 @@ static int run(HANDLE in,HANDLE out,LPCWSTR tag){
         if(!WriteFile(out,&result,1,&n,nullptr)||n!=1)return 1;
     }
 }
+static int formatPreview(WCHAR **args){
+    WCHAR *end=nullptr;
+    auto section=wcstoull(args[2],&end,10);
+    if(!section||end==args[2]||*end)return 2;
+    const int low[]={0,1,0,1,100,0,0},high[]={2,100,9,100000,800,3,1};
+    int p[7];
+    for(int i=0;i<7;i++){
+        long value=wcstol(args[3+i],&end,10);
+        if(end==args[3+i]||*end||value<low[i]||value>high[i])return 2;
+        p[i]=int(value);
+    }
+    output::Settings opt{p[0],p[1],p[2],p[3],p[4],p[5]};
+    WCHAR photo[MAX_PATH];
+    DWORD n=GetModuleFileNameW(nullptr,photo,MAX_PATH);
+    if(!n||n>=MAX_PATH||!PathRemoveFileSpecW(photo)||!PathAppendW(photo,L"Example.jpg"))return 3;
+    HMODULE dll=LoadLibraryExW(L"ImageExport.dll",nullptr,LOAD_LIBRARY_SEARCH_APPLICATION_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if(!dll)return 4;
+    using Preview=int (*)(HANDLE,LPCWSTR,const output::Settings*);
+    auto run=reinterpret_cast<Preview>(GetProcAddress(dll,"imagePreview"));
+    int result=run?run(reinterpret_cast<HANDLE>(section),photo,&opt):5;
+    FreeLibrary(dll);
+    return result;
+}
 static int dispatch(int argc,WCHAR **argv){
+    if(argc==10&&!wcscmp(argv[1],L"--format-preview"))return formatPreview(argv);
     if(argc!=5)return 1;
     if(!wcscmp(argv[1],L"--ocr-test")){
         std::wstring text;

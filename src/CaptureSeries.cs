@@ -16,7 +16,7 @@ internal static partial class LiteCapture {
     static extern int markOverlapRows(byte[] previous,byte[] current,int height);
 
     sealed class SeriesLimitException : IOException {
-        public SeriesLimitException():base(OutputScale.SizeLimit){}
+        public SeriesLimitException():base(NativeExport.SizeLimit){}
     }
     sealed class SeriesParts : IDisposable {
         readonly List<SKBitmap> parts=new();
