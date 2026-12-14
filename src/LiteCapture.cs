@@ -120,7 +120,6 @@ internal static partial class LiteCapture {
     static extern IntPtr CreateFileMappingW(IntPtr file,IntPtr sa,uint protection,uint hi,uint lo,string name);
     [STAThread] static int Main(string[] args) {
         if(args.Length==3&&(args[0]=="--movie-trim"||args[0]=="--movie-recover"))return MovieTools.Run(args);
-        if(args.Length==4&&args[0]=="--gallery-job")return GalleryJob.Run(args);
         if(args.Length==1&&args[0]=="--deliver")return Upload.Drain();
         if(args.Length>0&&args[0]=="--storage")return Upload.Settings(args);
         if(args.Length>0&&(args[0]=="--ocr"||args[0]=="--ocr-test"))return LocalOcr.Run(args);

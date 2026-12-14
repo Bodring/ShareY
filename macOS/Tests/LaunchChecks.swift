@@ -385,6 +385,21 @@ enum LaunchChecks {
         let months = try await Archive.scan([folder, older.deletingLastPathComponent(), aliasFolder, folder])
             .sorted { $0.id < $1.id }
         precondition(months.count == 2)
+        let now = Date(timeIntervalSince1970: 1_740_000_000)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.startOfDay(for: now)
+        let sample = Archive.Entry(url: older, date: start.addingTimeInterval(-6 * 86400))
+        let recent = Archive.Filter(query: " JPG  Fixt ", kind: 1, members: [sample.id], days: 7,
+                                    ocr: true, now: now, calendar: calendar)
+        precondition(recent.includes(sample) && !recent.needsOCR(sample))
+        precondition(!recent.includes(.init(url: older, date: sample.date.addingTimeInterval(-1))))
+        precondition(!recent.includes(.init(url: older, date: start.addingTimeInterval(86400))))
+        precondition(!recent.includes(.init(url: file, date: now)))
+        let textFilter = Archive.Filter(query: "CAPTURE  share", kind: 0, members: nil, days: 0, ocr: true)
+        precondition(textFilter.needsOCR(sample) && textFilter.matches("Share Y\nCapture"))
+        precondition(!textFilter.needsOCR(.init(url: root.appending(path: "clip.mkv"), date: now)))
+        precondition(!Archive.Filter(query: "   ", kind: 1, members: nil, days: 0, ocr: true).needsOCR(sample))
         let ids = Archive.range(from: months[1].id, to: months[0].id, in: months)
         precondition(ids.count == 2 && Archive.range(from: nil, to: months[0].id, in: months).count == 1)
         let collection = Archive.members([months[0].id], adding: months)

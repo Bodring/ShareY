@@ -1,5 +1,5 @@
 #pragma once
-// Selections may span filters and months. Inspect them only on an explicit
+// Selections may span months within the current filter. Inspect them only on an explicit
 // request, never while scrolling or painting. No new directories are opened.
 static AlFile *alSelectedFile(BOOL *allStarred){
     if(al->selected==1&&al->focus&&al->focus->selected){
@@ -48,13 +48,26 @@ static void alOcr(AlFile *file){
 static void alOptions(POINT pt){
     const int days[]={0,7,30,90};
     WCHAR labels[4][96];
-    Entry items[6]={{4500,3,0,gj(al->searchText?GJ_NAME:GJ_TEXT)},{0}};
+    Entry items[12]={{4500,3,0,gj(al->searchText?GJ_NAME:GJ_TEXT)},{0}};
+    WCHAR dates[4][64];
+    for(int i=0;i<4;i++){
+        StringCchPrintfW(dates[i],64,L"%s%s",al->period==i?L"✓  ":L"",alPeriodName(i));
+        items[i+2]=(Entry){4510+i,7,0,dates[i]};
+    }
+    items[6]=(Entry){4514,7,0,alPeriodName(4)};
     for(int i=0;i<4;i++){
         WCHAR text[88];StringCchPrintfW(text,88,gj(i?GJ_DAYS:GJ_OFF),days[i]);
         StringCchPrintfW(labels[i],96,L"%s%s",expireDays==days[i]?L"✓  ":L"",text);
-        items[i+2]=(Entry){4501+i,7,0,labels[i]};
+        items[i+8]=(Entry){4501+i,7,0,labels[i]};
     }
-    int cmd=alMenu(items,6,pt);
+    int cmd=alMenu(items,ARRAYSIZE(items),pt);
+    if(al&&cmd>=4510&&cmd<=4514){
+        if(cmd==4514){
+            al->filter=al->tab=al->period=0;al->searchText=FALSE;
+            SetDlgItemTextW(mainWnd,AL_FIND,L"");
+        }else alPeriod(cmd-4510);
+        alReset();return;
+    }
     if(!al||cmd<4500||cmd>4504)return;
     if(cmd==4500){
         al->searchText=!al->searchText;alReset();SetFocus(GetDlgItem(mainWnd,AL_FIND));return;
@@ -146,7 +159,7 @@ static void alContext(int idx,POINT pt){
     case AL_STAR_ONE:alStar(f);break;
     case AL_STAR_MANY:alFavoriteSelection(!starred);break;
     case AL_ADD_SET:alBooks(pt,TRUE,one);break;
-    case AL_TIMELINE:al->tab=al->filter=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
+    case AL_TIMELINE:al->tab=al->filter=al->period=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
         al->at=alWhich(f->date/100);al->focus=f;al->jump=f;break;
     case AL_OCR:alOcr(f);break;
     case AL_TRIM:movieDialog(f->path);break;

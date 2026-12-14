@@ -11,9 +11,43 @@ enum Archive {
         var kind: Int {
             switch url.pathExtension.lowercased() {
             case "gif": 2
-            case "mov", "mp4": 3
+            case "mov", "mp4", "webm", "mkv", "avi", "m4v": 3
             default: 1
             }
+        }
+    }
+
+    struct Filter: Equatable, Sendable {
+        let words: [String]
+        let kind: Int
+        let members: Set<String>?
+        let dates: Range<Date>?
+        let ocr: Bool
+
+        init(query: String, kind: Int, members: Set<String>?, days: Int, ocr: Bool,
+             now: Date = Date(), calendar: Calendar = .current) {
+            words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+            self.kind = kind
+            self.members = members
+            self.ocr = ocr
+            let today = calendar.startOfDay(for: now)
+            if days > 0, let first = calendar.date(byAdding: .day, value: 1 - days, to: today),
+               let end = calendar.date(byAdding: .day, value: 1, to: today) {
+                dates = first..<end
+            } else { dates = nil }
+        }
+
+        func includes(_ entry: Entry) -> Bool {
+            (kind == 0 || entry.kind == kind) &&
+            (dates?.contains(entry.date) ?? true) && (members?.contains(entry.id) ?? true)
+        }
+
+        func matches(_ text: String) -> Bool {
+            words.allSatisfy { text.range(of: $0, options: .caseInsensitive) != nil }
+        }
+
+        func needsOCR(_ entry: Entry) -> Bool {
+            ocr && !words.isEmpty && entry.kind == 1 && includes(entry) && !matches(entry.url.lastPathComponent)
         }
     }
 
@@ -37,7 +71,7 @@ enum Archive {
         var seen = Set<String>()
         var visited = [String:Int]()
         let properties: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .isDirectoryKey, .contentModificationDateKey]
-        let extensions = Set(["png", "jpg", "jpeg", "gif", "mp4", "mov", "heic", "webp", "tiff"])
+        let extensions = Set(["png", "jpg", "jpeg", "gif", "mp4", "mov", "heic", "webp", "tiff", "tif", "bmp", "avif", "webm", "mkv", "avi", "m4v"])
         func visit(_ folder: URL, depth: Int) throws {
             try Task.checkCancellation()
             // Resolve aliases only for deduplication. Favorites and the capture
@@ -117,6 +151,8 @@ struct Gallery: View {
     @State private var group = 0
     @State private var applications = [String:String]()
     @State private var searchText = false
+    @State private var days = 0
+    @State private var resultKey: SearchKey?
     @State private var found = Set<String>()
     @State private var scanning = false
     @FocusState private var typing:Bool
@@ -141,19 +177,27 @@ struct Gallery: View {
     @State private var creating = false
     @State private var newName = ""
 
-    private var visible: [Archive.Entry] {
-        let members = Set(albums[album] ?? [])
+    private var searchKey: SearchKey {
+        let members: Set<String>? = album.isEmpty ? nil : (album == "*" ? favorites : Set(albums[album] ?? []))
+        let filter = Archive.Filter(query: search, kind: kind, members: members, days: days, ocr: searchText)
+        return SearchKey(filter: filter, revision: archiveRevision)
+    }
+
+    private func results(_ key: SearchKey) -> [Archive.Entry] {
+        let includeOCR = key.filter.ocr && key == resultKey
         return entries.filter {
-            (search.isEmpty || found.contains($0.id) || $0.url.lastPathComponent.localizedCaseInsensitiveContains(search)) &&
-            (kind == 0 || $0.kind == kind) &&
-            (album.isEmpty || (album == "*" ? favorites.contains($0.id) : members.contains($0.id)))
+            key.filter.includes($0) && (key.filter.matches($0.url.lastPathComponent) ||
+                                        (includeOCR && found.contains($0.id)))
         }
     }
+
+    private var visible: [Archive.Entry] { results(searchKey) }
 
     private var selected: [Archive.Entry] { visible.filter { selection.contains($0.id) } }
 
     var body: some View {
-        let filtered = visible
+        let key = searchKey
+        let filtered = results(key)
         let filters = stackFilters ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:8))
         return VStack(spacing: 14) {
             filters {
@@ -207,7 +251,7 @@ struct Gallery: View {
                 Archive.Entry(url:URL(fileURLWithPath:"/Example/ShareY-\($0).png"),date:Date(timeIntervalSince1970:0))
             }
             #else
-            guard Preferences()[HISTORY_ON] == 1 else { entries = []; return }
+            guard Preferences()[HISTORY_ON] == 1 else { entries = []; archiveRevision = UUID(); loading = false; return }
             loading = true
             error = nil
             do {
@@ -226,25 +270,8 @@ struct Gallery: View {
         }
         .quickLookPreview($previewURL)
         .background(shortcuts)
-        .task(id:SearchKey(query:search,enabled:searchText,revision:archiveRevision)) {
-            found = []
-            scanning = false
-            guard searchText, !search.trimmingCharacters(in:.whitespaces).isEmpty else { return }
-            do { try await Task.sleep(for:.milliseconds(420)) } catch { return }
-            scanning = true
-            let query = search
-            for file in entries where file.kind == 1 {
-                if Task.isCancelled { return }
-                let match = await Task.detached(priority:.utility) {
-                    (try? CaptureFiles.recognizeText(in:file.url).localizedCaseInsensitiveContains(query)) == true
-                }.value
-                if Task.isCancelled { return }
-                if match { found.insert(file.id) }
-            }
-            scanning = false
-        }
-        .onChange(of: search) { clearSelection() }
-        .onChange(of: kind) { clearSelection() }
+        .task(id: key) { await searchImages(key) }
+        .onChange(of: key.filter) { clearSelection() }
         .onChange(of: album) { clearSelection() }
         .onChange(of: group) { selectionAnchor = nil }
         .onDisappear { entries = []; found = []; scanning = false; clearSelection() }
@@ -257,6 +284,28 @@ struct Gallery: View {
             }
             Button("Отмена", role: .cancel) {}
         }
+    }
+
+    private func searchImages(_ key: SearchKey) async {
+        guard !Task.isCancelled else { return }
+        found = []
+        resultKey = key
+        scanning = false
+        let filter = key.filter
+        guard filter.ocr, !filter.words.isEmpty, filter.kind == 0 || filter.kind == 1 else { return }
+        do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+        scanning = true
+        for file in entries {
+            if Task.isCancelled { return }
+            guard filter.needsOCR(file) else { continue }
+            let match = await Task.detached(priority: .utility) {
+                guard let text = try? CaptureFiles.recognizeText(in: file.url) else { return false }
+                return filter.matches(text)
+            }.value
+            guard !Task.isCancelled, resultKey == key else { return }
+            if match { found.insert(file.id) }
+        }
+        scanning = false
     }
 
     private func clearSelection() {
@@ -299,7 +348,7 @@ struct Gallery: View {
             }
         }
         .contextMenu {
-            if entry.kind == 3 { Button("Обрезать видео…") { trim(entry.url) } }
+            if ["mp4", "mov", "m4v"].contains(entry.url.pathExtension.lowercased()) { Button("Обрезать видео…") { trim(entry.url) } }
             Button("Быстрый просмотр") { previewURL = entry.url }
             Button("Переименовать…") { rename(entry) }
             Button("Переместить…") { if let folder = chooseFolder() { move(entry,to:folder.appending(path:entry.url.lastPathComponent)) } }
@@ -413,7 +462,7 @@ private struct FileSummary:View {
 }
 
 extension Gallery {
-    private struct SearchKey:Equatable { let query:String; let enabled:Bool; let revision:UUID }
+    private struct SearchKey: Equatable { let filter: Archive.Filter; let revision: UUID }
     private struct Grouped { let name:String; let files:[Archive.Entry] }
 
     private func groups(_ files:[Archive.Entry]) -> [Grouped] {
@@ -437,12 +486,23 @@ extension Gallery {
             Button("Снять выделение") { clearSelection() }.disabled(selection.isEmpty)
             Divider()
             Toggle("Искать в тексте снимков (OCR)",isOn:$searchText)
+            Picker("Дата изменения", selection: $days) {
+                Text("Всё время").tag(0)
+                Text("Сегодня").tag(1)
+                Text("Последние 7 дней").tag(7)
+                Text("Последние 30 дней").tag(30)
+            }
+            Button("Сбросить фильтры") {
+                search = ""; searchText = false; kind = 0; days = 0; album = ""
+                clearSelection()
+            }
+            Divider()
             Picker("Группировка",selection:$group) {
                 Text("Без группировки").tag(0)
                 Text("По дням").tag(1)
                 Text("По приложениям").tag(2)
             }
-        } label: { Image(systemName:scanning ? "hourglass" : "line.3.horizontal.decrease.circle") }
+        } label: { Image(systemName:scanning ? "hourglass" : (days > 0 || searchText ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")) }
             .menuStyle(.borderlessButton).fixedSize().help("Группировка и поиск по тексту")
     }
 

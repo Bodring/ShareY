@@ -39,9 +39,15 @@ static WCHAR *alDup(AlWorker *w,LPCWSTR s){
     size_t size=(wcslen(s)+1)*sizeof(WCHAR);WCHAR *v=alAlloc(w,size);
     if(v)CopyMemory(v,s,size);return v;
 }
+// Keep the old allocation on failure. Bound both signed counters and byte size.
+static int alCapacity(int cap,size_t stride){
+    if(cap<0||cap>INT_MAX/2||!stride)return 0;
+    int next=cap?cap*2:32;
+    return (size_t)next<=SIZE_MAX/stride?next:0;
+}
 static BOOL alGrow(AlWorker *w,void **p,int *cap,int n,size_t size){
     if(n<*cap)return TRUE;
-    int more=*cap?*cap*2:32;
+    int more=alCapacity(*cap,size);if(!more)return FALSE;
     void *next=*p?HeapReAlloc(w->heap,HEAP_ZERO_MEMORY,*p,size*more):alAlloc(w,size*more);
     if(!next)return FALSE;
     *p=next;*cap=more;return TRUE;

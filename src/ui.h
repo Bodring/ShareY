@@ -1693,7 +1693,7 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
     case WM_COMMAND:
         if(LOWORD(a)==AL_FIND||LOWORD(a)==AL_NAME){
             if(al&&LOWORD(a)==AL_FIND&&HIWORD(a)==EN_CHANGE){
-                GetWindowTextW((HWND)b,al->query,ARRAYSIZE(al->query));alReset();
+                alReadQuery();alReset();
             }
             if(HIWORD(a)==EN_SETFOCUS||HIWORD(a)==EN_KILLFOCUS){
                 InvalidateRect((HWND)b,NULL,TRUE);

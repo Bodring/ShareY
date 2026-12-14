@@ -6,6 +6,9 @@ static void measure(FILE *f,const char *state){
    fflush(f);
 }
 static void previewPixels(int n,const DWORD *pixels,int stride,RECT crop){
+    #ifdef GALLERY_CHECK
+    if(GetEnvironmentVariableW(L"SHAREY_SKIP_BMP",NULL,0))return;
+    #endif
     if(!testing||!pixels||IsRectEmpty(&crop))return;
     int width=crop.right-crop.left,height=crop.bottom-crop.top;
     BITMAPINFOHEADER info={.biSize=sizeof(info),.biWidth=width,.biHeight=-height,.biBitCount=32,.biPlanes=1};

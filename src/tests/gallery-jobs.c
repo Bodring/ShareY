@@ -30,10 +30,23 @@ int wmain(int argc,WCHAR **argv){
     alReset();wcscpy(al->query,L"ShareY");
     CHECK(!alMatch(&file)&&!al->lookup.count);
     al->searchText=TRUE;
-    alReset();wcscpy(al->query,L"   ");CHECK(!alMatch(&file)&&!al->lookup.count);
-    alReset();wcscpy(al->query,L"fixture");CHECK(alMatch(&file)&&!al->lookup.count);
+    CHECK(!alCapacity(INT_MAX,1)&&!alCapacity(32,SIZE_MAX)&&alCapacity(32,sizeof(AlFile))==64);
+    CHECK(alWords(L"Снимок-Экран.PNG",L" пНг png ")==FALSE);
+    CHECK(alWords(L"Снимок-Экран.PNG",L"  ЭкРАН\tpng  сни"));
+    CHECK(!alWords(L"fixture.png",L"fixture absent"));
+    AlRequest bad={.limit=INT_MIN,.path=L"x",.value=L"y"};
+    CHECK(!alValidRequest(&bad));bad.limit=720;bad.value[MAX_PATH-1]=1;CHECK(!alValidRequest(&bad));
+    alReset();wcscpy(al->query,L"   ");CHECK(alMatch(&file)&&!al->lookup.count);
+    alPeriod(2);al->filter=1;al->tab=1;file.tags=1;file.time=al->since;
+    CHECK(alMatch(&file));file.time=al->until;CHECK(!alMatch(&file));
+    file.time=al->since;file.tags=0;CHECK(!alMatch(&file));file.tags=1;
+    al->filter=3;CHECK(!alMatch(&file));al->filter=1;
+    file.selected=1;al->selected=1;alTab(0);
+    CHECK(!file.selected&&!al->selected&&al->filter==1&&al->period==2);
+    alPeriod(0);al->filter=0;
+    alReset();wcscpy(al->query,L"PNG   Fixt");CHECK(alMatch(&file)&&!al->lookup.count);
     HANDLE old=pendingSearch(&file);
-    alReset();stopped(old);wcscpy(al->query,L"capture");CHECK(!alMatch(&file));
+    alReset();stopped(old);wcscpy(al->query,L"CAPTURE  share");CHECK(!alMatch(&file));
     finishJob(&al->lookup,AL_LOOKUP);CHECK(alMatch(&file));
     for(int i=0;i<2;i++){
         AlJob *j=&al->copies;j->limit=i?-1920:720;wcscpy(j->folder,dest);

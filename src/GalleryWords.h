@@ -70,6 +70,16 @@ static LPCWSTR gw(int key){
     };
     return strings[key][currentLanguage<LANG_COUNT?currentLanguage:1];
 }
+static LPCWSTR alPeriodName(int index){
+    static const LPCWSTR labels[][6]={
+        {L"Всё время",L"All dates",L"Alle Zeiträume",L"Todo el tiempo",L"Toutes les dates",L"所有日期"},
+        {L"Сегодня",L"Today",L"Heute",L"Hoy",L"Aujourd'hui",L"今天"},
+        {L"Последние 7 дней",L"Last 7 days",L"Letzte 7 Tage",L"Últimos 7 días",L"7 derniers jours",L"最近 7 天"},
+        {L"Последние 30 дней",L"Last 30 days",L"Letzte 30 Tage",L"Últimos 30 días",L"30 derniers jours",L"最近 30 天"},
+        {L"Сбросить фильтры",L"Reset filters",L"Filter zurücksetzen",L"Restablecer filtros",L"Réinitialiser les filtres",L"重置筛选条件"}
+    };
+    return labels[index][currentLanguage<LANG_COUNT?currentLanguage:1];
+}
 static void alDateLabel(WCHAR *out,int cap,int date,BOOL month){
     SYSTEMTIME st={0};st.wYear=date/10000;st.wMonth=(date/100)%100;st.wDay=max(1,date%100);
     LPCWSTR locale=languageTags[currentLanguage];

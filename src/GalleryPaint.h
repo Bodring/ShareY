@@ -262,7 +262,7 @@ static void alPaint(HDC d){
     if(first<al->n)current=alWhich(al->cells[first].file->date/100);
     al->visibleMonth=current;
     box(d,r-324,66,246,32,radiusFor(32),ui.fill,GetFocus()==GetDlgItem(mainWnd,AL_FIND)?ui.activePage:ui.edge);
-    alButton(d,AH_OPTIONS,0,r-322,66,27,al->searchText?L"\xE8D2":L"\xE721",TRUE,al->searchText);
+    alButton(d,AH_OPTIONS,0,r-322,66,27,al->searchText?L"\xE8D2":L"\xE721",TRUE,al->searchText||al->period);
     if(*al->query){
         BOOL hot=alHit(AH_X,0,r-106,66,27,32);
         textAt(d,r-106,66,27,32,L"\xE711",ui.symbol,hot?ui.activePage:ui.dim,DT_CENTER);
@@ -293,9 +293,9 @@ static void alPaint(HDC d){
         BOOL hot=alHit(AH_DATE,0,l,154,165,33);
         textAt(d,l,154,142,33,label,ui.heading,hot||al->calendar?ui.activePage:ui.fg,0);
         textAt(d,l+140,154,20,33,L"\xE70D",ui.symbol,ui.dim,DT_CENTER);
-        if(alStackFilters())alFilters(d,l,e,192);
-        else alFilters(d,l+169,e-132,154);
+        if(!alStackFilters())alFilters(d,l+169,e-132,154);
     }
+    if(alStackFilters())alFilters(d,l,e,192);
     BOOL over=alHit(AH_ZOOM,0,e-115,154,115,32);
     RECT track={u(e-111),u(163),u(e-4),u(177)};
     paintStrokes(d,track,ui.unit/96,u(radiusFor(14)),ui.bg,ui.fg,ui.accent,(double)al->zoom/max(1,alZoomMax()),over?1.:0.);
@@ -320,12 +320,16 @@ static void alPaint(HDC d){
         textAt(d,x,108,r-x,32,label,ui.small,job->errors?ui.activePage:ui.dim,DT_RIGHT);
     }else if(al->stale||al->w->prefs.damaged)textAt(d,l+278,108,r-l-280,33,gw(GW_ERR),ui.small,ui.activePage,DT_RIGHT);
     else if((al->waiting>=0&&alHasMarks())||!al->indexed)textAt(d,r-156,108,156,32,gw(GW_WAIT),ui.small,ui.dim,DT_RIGHT);
-    else if(alFiltered()){StringCchPrintfW(label,96,L"%d",al->n);textAt(d,r-128,108,128,32,label,ui.number,ui.dim,DT_RIGHT);}
+    else if(alFiltered()){
+        if(al->period)StringCchPrintfW(label,96,L"%s  ·  %d",alPeriodName(al->period),al->n);
+        else StringCchPrintfW(label,96,L"%d",al->n);
+        textAt(d,x,108,r-x,32,label,ui.small,ui.dim,DT_RIGHT);
+    }
     int saved=SaveDC(d);IntersectClipRect(d,u(l),u(alTop()),u(e),u(al->bottom));
     if(!al->n){
         BOOL pending=al->lookup.count>al->lookup.done||!al->indexed||(al->waiting>=0&&alHasMarks())||(!alFiltered()&&al->next>=0);
         LPCWSTR empty=al->tab==2&&al->album<0?gw(GW_EMPTY):pending?gw(GW_WAIT):
-            *al->query||al->filter?gw(GW_NONE):al->tab==1?gw(GW_HINT):al->tab==2?gw(GW_EMPTY):T(142);
+            *al->query||al->filter||al->period?gw(GW_NONE):al->tab==1?gw(GW_HINT):al->tab==2?gw(GW_EMPTY):T(142);
         textAt(d,l,alTop()+88,e-l,28,empty,ui.heading,ui.dim,DT_CENTER);
         if(!pending&&!alFiltered()){
             int mid=(l+e)/2,bw=min(226,(e-l-12)/2);

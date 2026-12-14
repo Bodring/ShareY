@@ -32,6 +32,8 @@ typedef struct {
 } AlJob;
 typedef struct {
     BOOL searchText;
+    int period;
+    FILETIME since,until;
     AlJob lookup,copies;
     AlWorker *w;AlCell *cells;int n,cap;
     int scrub,scrubY,hoverY;
@@ -55,18 +57,19 @@ static void alClearCopy(void){
 // Keep only a bookmark when the main window is hidden for a recording.
 // All thumbnails, folder lists and the STA are still released.
 static struct {
-    int tab,album,filter,month,offset;
+    int tab,album,filter,period,month,offset;
+    BOOL searchText;
     WCHAR path[MAX_PATH];
 } alResume;
 static int alFirst(void);
 static int alTrackIndex(int y);
 static void alRememberView(void){
     if(!al)return;
-    alResume.tab=al->tab;alResume.album=al->album;alResume.filter=al->filter;
+    alResume.tab=al->tab;alResume.album=al->album;alResume.filter=al->filter;alResume.period=al->period;alResume.searchText=al->searchText;
     if(!al->indexed||al->dirty)return;
     alResume.month=0;*alResume.path=0;
     int i=alFirst();
-    if(i<al->n&&(al->scroll||al->at||al->tab||al->filter||*al->query)){
+    if(i<al->n&&(al->scroll||al->at||al->tab||al->filter||al->period||*al->query)){
         AlCell *c=al->cells+i;
         alResume.offset=al->scroll-c->y;alResume.month=c->file->date/100;
         StringCchCopyW(alResume.path,MAX_PATH,c->file->path);
@@ -79,7 +82,7 @@ static void moveItems(void);
 static BOOL titleInBar(void);
 static BOOL alPickFolder(HWND,WCHAR*);
 static int alMenu(Entry*,int,POINT);
-static BOOL alStackFilters(void){return ui.workspace.stackFilters&&al&&al->tab!=2;}
+static BOOL alStackFilters(void){return al&&(ui.workspace.stackFilters||al->tab==2);}
 static int alTop(void){return alStackFilters()?238:200;}
 static int alLeft(void){return ui.rail+(ui.cw-ui.rail>=746?40:ui.workspace.inset);}
 static int alRight(void){return ui.cw-36;}
@@ -123,6 +126,29 @@ static void alClose(void){
     free(al->cells);free(al);al=NULL;alRelease(w);
 }
 static void alSuspend(void){alRememberView();alClose();}
+static const int alPeriods[]={0,1,7,30};
+// Shift calendar dates before UTC conversion to allow 23/25 hour local days.
+static BOOL alBoundary(SYSTEMTIME day,int offset,FILETIME *out){
+    FILETIME wall;
+    SYSTEMTIME utc;
+    day.wHour=day.wMinute=day.wSecond=day.wMilliseconds=0;
+    if(!SystemTimeToFileTime(&day,&wall))return FALSE;
+    ULARGE_INTEGER ticks={.LowPart=wall.dwLowDateTime,.HighPart=wall.dwHighDateTime};
+    ticks.QuadPart+=(LONGLONG)offset*(LONGLONG)AL_DAY;
+    wall.dwLowDateTime=ticks.LowPart;wall.dwHighDateTime=ticks.HighPart;
+    return FileTimeToSystemTime(&wall,&day)&&TzSpecificLocalTimeToSystemTime(NULL,&day,&utc)&&SystemTimeToFileTime(&utc,out);
+}
+static void alPeriod(int index){
+    SYSTEMTIME today;GetLocalTime(&today);
+    al->period=index;
+    if(index&&(!alBoundary(today,1-alPeriods[index],&al->since)||!alBoundary(today,1,&al->until))){
+        al->period=0;al->stale=TRUE;
+    }
+}
+static void alReadQuery(void){
+    GetDlgItemTextW(mainWnd,AL_FIND,al->query,ARRAYSIZE(al->query));
+    if(!al->query[wcsspn(al->query,L" \t\r\n")])*al->query=0;
+}
 static void alEnter(void){
     alSuspend();
     if(!cfg.v[HISTORY_ON]||IsIconic(mainWnd))return;
@@ -131,22 +157,23 @@ static void alEnter(void){
     al=a;a->version=1;a->album=-1;a->zoom=0;a->under=-1;a->hoverMonth=-1;a->next=-1;a->back=-1;
     a->tab=alResume.tab;a->filter=alResume.filter;
     if(a->tab==2&&alResume.album>=0&&*a->w->prefs.names[alResume.album])a->album=alResume.album;
-    GetDlgItemTextW(mainWnd,AL_FIND,a->query,ARRAYSIZE(a->query));
+    a->searchText=alResume.searchText;alPeriod(alResume.period);alReadQuery();
 }
 static void alPlace(int id,int *x,int *y,int *width,BOOL *show){
     if(id==AL_FIND){*x=alRight()-294;*y=72;*width=186;*show=*show&&cfg.v[HISTORY_ON];}
     if(id==AL_NAME){*x=alLeft()+20;*y=ui.ch-55;*width=alEnd()-*x-152;*show=*show&&al&&al->naming;}
 }
-static BOOL alFiltered(void){return al->tab||al->filter||*al->query;}
+static BOOL alFiltered(void){return al->tab||al->filter||al->period||*al->query;}
 static BOOL alMatch(AlFile *f){
     if(al->filter&&al->filter!=f->kind)return FALSE;
+    if(al->period&&(CompareFileTime(&f->time,&al->since)<0||CompareFileTime(&f->time,&al->until)>=0))return FALSE;
     if(al->tab==1&&!(f->tags&1))return FALSE;
     if(al->tab==2&&(al->album<0||!(f->tags&(2u<<al->album))))return FALSE;
     if(!*al->query)return TRUE;
     if(f->matchVersion!=al->version){
         f->matchVersion=al->version;
-        f->match=StrStrIW(PathFindFileNameW(f->path),al->query)!=NULL;
-        if(!f->match&&al->searchText&&f->kind==1&&al->query[wcsspn(al->query,L" \t\r\n")]&&!alEnqueue(&al->lookup,f->path))al->stale=TRUE;
+        f->match=alWords(PathFindFileNameW(f->path),al->query);
+        if(!f->match&&al->searchText&&f->kind==1&&!alEnqueue(&al->lookup,f->path))al->stale=TRUE;
     }
     return f->match;
 }
@@ -154,15 +181,17 @@ static int alWhich(int key){
     for(int i=0;i<al->months;i++)if(al->w->months[i].key==key)return i;
     return -1;
 }
-static void alReset(void){
+static void alResetView(void){
     alClearCopy();alCancelJob(&al->lookup);
     alResume.month=0;*alResume.path=0;
     al->scrub=al->scroll=al->pad=al->scrollBack=0;al->dirty=TRUE;al->version++;al->focus=al->anchor=NULL;al->at=0;al->calendar=0;
     al->jump=NULL;al->findDate=0;al->hoverMonth=-1;al->chooseYear=FALSE;al->under=-1;alRedraw();
 }
+static void alSelectNone(void);
+static void alReset(void){alSelectNone();alResetView();}
 static void alGo(int i){
     if(i<0||i>=al->months)return;
-    alReset();al->at=i;al->findDate=al->w->months[i].key;
+    alResetView();al->at=i;al->findDate=al->w->months[i].key;
 }
 static int alClamp(int value){return max(0,min(value,max(al->pad,al->total-(al->bottom-alTop()))));}
 static int alIndex(AlFile *file){
@@ -237,7 +266,9 @@ static void alReflow(void){
             AlFile *f=m[j].files+k;if(!alMatch(f))continue;
             m[j].matches++;int day=f->date%100;if(day)m[j].bars[(day-1)/2]++;
             if(al->n>=al->cap){
-                int more=al->cap?al->cap*2:256;AlCell *cells=realloc(al->cells,sizeof(*cells)*more);
+                int more=al->cap?alCapacity(al->cap,sizeof(AlCell)):256;
+                if(!more){al->stale=TRUE;break;}
+                AlCell *cells=realloc(al->cells,sizeof(*cells)*more);
                 if(!cells){al->stale=TRUE;break;}al->cells=cells;al->cap=more;
             }
             if(last!=f->date){
@@ -283,7 +314,7 @@ static void alMergeCapture(void){
     int first=alFirst(),offset=0;
     WCHAR *top=NULL,*focus=al->focus?al->focus->path:NULL,*anchor=al->anchor?al->anchor->path:NULL;
     WCHAR *jump=al->jump?al->jump->path:NULL;
-    if(first<al->n&&(al->scroll||al->at||al->tab||al->filter||*al->query||al->selected)){
+    if(first<al->n&&(al->scroll||al->at||al->tab||al->filter||al->period||*al->query||al->selected)){
         top=al->cells[first].file->path;offset=al->scroll-al->cells[first].y;
     }
     int previous=al->months?w->months[al->at].key:0;

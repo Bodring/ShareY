@@ -190,7 +190,11 @@ static int galleryCheck(void){
     AL_CHECK(alSettle()&&al->w==live&&al->tab==2&&al->album==0&&al->n==2);
     changePage(7);AL_CHECK(!al);changePage(0);AL_CHECK(alSettle());
     alTab(1);AL_CHECK(alSettle()&&al->n==1);alTab(2);AL_CHECK(alSettle()&&al->n==2);
-    alTab(0);SetDlgItemTextW(mainWnd,AL_FIND,L"Firefox");AL_CHECK(alSettle()&&al->n==72);
+    AL_CHECK(alHitWidth(AH_FILTER,1)>0);
+    al->filter=1;alReset();alTab(1);AL_CHECK(alSettle()&&al->filter==1&&al->n==1);
+    alTab(0);al->filter=0;
+    SetDlgItemTextW(mainWnd,AL_FIND,L" PNG  firEfox ");AL_CHECK(alSettle()&&al->n==72);
+    SetDlgItemTextW(mainWnd,AL_FIND,L"Firefox");AL_CHECK(alSettle()&&al->n==72);
     SetDlgItemTextW(mainWnd,AL_FIND,L"");al->filter=3;alReset();AL_CHECK(alSettle()&&al->n==1);
     live=al->w;alSelect(0,FALSE,FALSE);
     AL_CHECK(alTestAdd(L"capture-1.png")&&al->filter==3&&al->w==live&&al->n==1&&al->focus&&al->focus->selected);
