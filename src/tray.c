@@ -95,9 +95,11 @@ static void report(HWND w,LPCWSTR msg){
     MessageBoxW(mainWnd?mainWnd:w,msg,NAME,MB_ICONWARNING|MB_OK);
 }
 #include "quick.h"
+#include "LatestOcr.h"
 #include "ProjectEditor.h"
 #include "record.h"
 static void launch(HWND w,Entry* e){
+    if(e->id==SY_OCR){startLatestOcr(w);return;}
     if(!fileExists(engine)||!beginSession(w,e,captureTarget)){
         report(w,T(68));
     }
@@ -294,6 +296,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         }}
         return 0;
       case WM_TIMER:
+        if(a==OCR_POLL){pollLatestOcr(w);return 0;}
         if(a==AL_EXPIRY){alExpiryTick();return 0;}
         if(a==SHOT_CLEAR_TIMER){tickShotClear(GetTickCount64());return 0;}
         if(a==PK_TIMER){finishImport();return 0;}
@@ -312,6 +315,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         return 0;
       case WM_ENDSESSION: if(!a)break;DestroyWindow(w);return 0;
       case WM_DESTROY:
+        stopLatestOcr(w);
         stopAfterActions();
         cancelShot(w);
         recordingOwner=NULL;recordShutdown();if(mainWnd)DestroyWindow(mainWnd);

@@ -177,23 +177,34 @@ enum CaptureFiles {
         return try publish(temporary, to:url)
     }
 
-    static func recognizeText(in url: URL) throws -> String {
-        try recognize(VNImageRequestHandler(url:url))
-    }
-
-    static func recognize(_ handler:VNImageRequestHandler) throws -> String {
+    static func recognitionLanguages() throws -> [String] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.automaticallyDetectsLanguage = true
+        return try request.supportedRecognitionLanguages()
+    }
+
+    static func recognizeText(in url: URL, language: String? = nil) throws -> String {
+        try recognize(VNImageRequestHandler(url:url), language: language)
+    }
+
+    static func recognize(_ handler:VNImageRequestHandler, language: String? = nil) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.automaticallyDetectsLanguage = language == nil
         let available = try request.supportedRecognitionLanguages()
-        let languages = (Locale.preferredLanguages + ["ru-RU", "en-US"])
-            .compactMap { preference in
-                available.first { $0 == preference } ??
-                    available.first { $0.split(separator: "-").first == preference.split(separator: "-").first }
-            }
-        var seenLanguages = Set<String>()
-        let uniqueLanguages = languages.filter { seenLanguages.insert($0).inserted }
-        if !uniqueLanguages.isEmpty { request.recognitionLanguages = uniqueLanguages }
+        if let language {
+            guard available.contains(language) else { throw CaptureFailure.ocrLanguage }
+            request.recognitionLanguages = [language]
+        } else {
+            let languages = (Locale.preferredLanguages + ["ru-RU", "en-US"])
+                .compactMap { preference in
+                    available.first { $0 == preference } ??
+                        available.first { $0.split(separator: "-").first == preference.split(separator: "-").first }
+                }
+            var seenLanguages = Set<String>()
+            let uniqueLanguages = languages.filter { seenLanguages.insert($0).inserted }
+            if !uniqueLanguages.isEmpty { request.recognitionLanguages = uniqueLanguages }
+        }
 
         try handler.perform([request])
         let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }

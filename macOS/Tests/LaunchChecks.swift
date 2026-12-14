@@ -31,6 +31,16 @@ enum LaunchChecks {
     static func checkClipboard(_ png: Data) async throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
+        let initial = board.changeCount
+        try OcrClipboard.write("OCR", expected: initial, to: board)
+        let sequence = board.changeCount
+        board.clearContents()
+        precondition(board.setString("newer", forType: .string))
+        do {
+            try OcrClipboard.write("stale", expected: sequence, to: board)
+            preconditionFailure("Replaced newer clipboard contents")
+        } catch CaptureFailure.clipboardChanged {}
+        precondition(board.string(forType: .string) == "newer")
         let clipboard = ScreenshotClipboard()
         let delay = Duration.milliseconds(60)
         func copy(_ timeout: Duration?) {

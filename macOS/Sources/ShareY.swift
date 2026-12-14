@@ -50,6 +50,13 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let screenshotKey = "LastScreenshot"
     private let recordingKey = "LastRecording"
 
+    // A local save remains available for quick OCR until quit, even when
+    // persistent history is off. Never fall back after deleting that file.
+    private var sessionScreenshot: URL?
+    private var ocrSource: URL? {
+        guard let file = sessionScreenshot else { return lastScreenshot }
+        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
     private var lastScreenshot: URL? { existingFile(for: screenshotKey) }
     private var lastRecording: URL? { existingFile(for: recordingKey) }
 
@@ -242,7 +249,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let controls, controls.isVisible else { return }
         let access = screenAccess()
         controls.update(busy: busy, recording: recording != nil, stopping: recording?.isStopping == true,
-                        canReadText: lastScreenshot != nil, unavailable: unavailableHotkeys,
+                        canReadText: ocrSource != nil, unavailable: unavailableHotkeys,
                         hasAccess: access, requested: hasRequestedPermission,
                         message: message ?? (interruptedFiles.isEmpty ? nil : "В меню ShareY есть прерванные записи"), files: recentFiles,
                         gif: recording?.options.gif == true)
@@ -345,7 +352,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         add("Пипетка", #selector(pickColor), key: .picker, enabled: canCapture)
-        add("Скопировать текст с последнего снимка", #selector(copyText), key: .ocr, enabled: lastScreenshot != nil && canCapture)
+        add("Скопировать текст с последнего снимка", #selector(copyText), key: .ocr, enabled: ocrSource != nil && canCapture)
         add("Открыть последний снимок в «Просмотре»", #selector(openScreenshot), enabled: lastScreenshot != nil)
         add("Разметить последний снимок…", #selector(editScreenshot), enabled: lastScreenshot != nil && canCapture)
         if !interruptedFiles.isEmpty {
@@ -614,6 +621,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }.value
             if target?.onlyRemote != true {
                 savedFile = url
+                sessionScreenshot = url
                 rememberFile(url, forKey:screenshotKey)
                 await CaptureLedger.shared.note(url,application:application)
             }
@@ -654,9 +662,9 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     try await Task.detached { try CaptureFiles.encodePNG(image).write(to:url,options:.atomic) }.value
                 case .edit: try await self.annotate(image,preferences:Preferences())
                 case .text:
+                    let sequence = NSPasteboard.general.changeCount
                     let text = try await Task.detached { try CaptureFiles.recognize(VNImageRequestHandler(cgImage:image)) }.value
-                    NSPasteboard.general.clearContents()
-                    guard NSPasteboard.general.setString(text,forType:.string) else { throw CaptureFailure.clipboardUnavailable }
+                    try OcrClipboard.write(text, expected: sequence)
                     self.confirm("Текст скопирован")
                 case .trash:
                     guard let file else { return }
@@ -777,19 +785,18 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func copyText() {
-        guard let url = lastScreenshot else { return }
+        guard let url = ocrSource else { return }
         recognize(url)
     }
 
     private func recognize(_ url: URL) {
         guard !busy, recording == nil else { return }
         run {
+            let sequence = NSPasteboard.general.changeCount
             let text = try await Task.detached(priority: .userInitiated) {
                 try CaptureFiles.recognizeText(in: url)
             }.value
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            guard pasteboard.setString(text, forType: .string) else { throw CaptureFailure.clipboardUnavailable }
+            try OcrClipboard.write(text, expected: sequence)
             self.confirm("Текст скопирован")
         }
     }

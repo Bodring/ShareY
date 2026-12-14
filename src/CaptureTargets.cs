@@ -6,7 +6,7 @@ using SkiaSharp;
 
 internal static partial class LiteCapture {
     // Keep these identifiers in sync with Commands.h, CaptureLabels.h and quick.h.
-    const int MonitorChoice=118,MultiRegion=119,ScrollRegion=120,LastOcr=1000,RepeatRegion=1001;
+    const int MonitorChoice=118,MultiRegion=119,ScrollRegion=120,RepeatRegion=1001;
     const int NextRegion=Done+1,ShotSaved=Done+2,CheckLayout=Done+3;
     const int FileOffset=84,PathCapacity=260;
 
@@ -17,21 +17,6 @@ internal static partial class LiteCapture {
         var chars=(path+"\0").ToCharArray();
         Marshal.Copy(chars,0,IntPtr.Add(shared,FileOffset),chars.Length);
         Notify(ShotSaved);
-    }
-    static string LatestPath(){
-        string path=Marshal.PtrToStringUni(IntPtr.Add(shared,FileOffset),PathCapacity).Split('\0')[0];
-        if(path.Length==0&&Flag("ShowRecent")){
-            var index=new FileInfo(Path.Combine(root,"recent-files.txt"));
-            if(index.Exists&&index.Length<=4096){
-                using var lines=new StreamReader(index.FullName,System.Text.Encoding.Unicode);
-                path=lines.ReadLine()??path;
-            }
-        }
-        if(!Path.IsPathFullyQualified(path)||!File.Exists(path)||
-           Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".jpeg" or ".jpg"))
-            throw new IOException(CaptureText("Сначала сохраните снимок на диск.","Save a screenshot to disk first.",
-                "Speichern Sie zuerst eine Aufnahme.","Primero guarda una captura.","Enregistrez d’abord une capture.","请先保存截图。"));
-        return path;
     }
     static Rectangle SessionArea(){
         var desktop=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));

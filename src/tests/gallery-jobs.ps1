@@ -38,7 +38,7 @@ try {
         }
     }
     if(@(Get-ChildItem copies -Force).Count -ne 4){throw 'Unexpected copies'}
-    if(Get-ChildItem tray-test-profile -Force|Where-Object Name -notin 'captures-v1.bin','gallery-v1.txt','settings.ini'){throw 'Unexpected index'}
+    if(Get-ChildItem tray-test-profile -Force|Where-Object Name -notin 'captures-v1.bin','gallery-v1.txt','settings.ini','recent-files.txt'){throw 'Unexpected index'}
     'Original hash, dimensions, name collisions and profile contents OK'
 } finally {
     Pop-Location

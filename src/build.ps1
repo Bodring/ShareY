@@ -15,7 +15,7 @@ try {
      if($process.ExitCode -ne 0){throw "Icon compiler failed for $pack (exit $($process.ExitCode))"}
    }
  }
- clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -municode -static -s GalleryWorker.cpp -lruntimeobject -lshcore -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\GalleryWorker.exe
+ clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -municode -static -s GalleryWorker.cpp -luser32 -lgdi32 -lruntimeobject -lshcore -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\GalleryWorker.exe
  if($LASTEXITCODE){throw 'gallery worker failed'}
  clang++ -std=c++17 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -shared -static -s '-Wl,--export-all-symbols' MarkPaint.cpp -lgdiplus -lgdi32 -luser32 -o ..\engine\MarkPaint.dll
  if($LASTEXITCODE){throw 'native annotation module failed'}

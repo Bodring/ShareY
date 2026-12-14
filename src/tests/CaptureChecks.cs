@@ -59,19 +59,6 @@ internal static partial class LiteCapture {
         try{SessionArea();throw new Exception("invalid rectangle accepted");}catch(IOException){}
         Trace("Desktop bounds, including negative origins and invalid crops OK");
         Directory.CreateDirectory(root);
-        string shot=Path.Combine(root,"Снимок 1.png");
-        using(var image=top.Encode(SKEncodedImageFormat.Png,100))
-            File.WriteAllBytes(shot,image.ToArray());
-        File.WriteAllText(Path.Combine(root,"recent-files.txt"),shot+"\r\n",System.Text.Encoding.Unicode);
-        Check(LatestPath()==shot,"history lookup");
-        File.WriteAllText(Path.Combine(root,"settings.ini"),"[Lite]\r\nShowRecent=0\r\n",System.Text.Encoding.Unicode);
-        try{LatestPath();throw new Exception("history bypass");}catch(IOException){}
-        char[] selected=(shot+"\0").ToCharArray();
-        Marshal.Copy(selected,0,IntPtr.Add(shared,FileOffset),selected.Length);
-        Check(LatestPath()==shot,"last session shot");
-        File.Delete(shot);
-        try{LatestPath();throw new Exception("missing screenshot");}catch(IOException){}
-        Trace("OCR source selection, disabled history and missing file OK");
         if(AfterFlags==3){
             string dir=Path.Combine(root,"results");
             Directory.CreateDirectory(dir);

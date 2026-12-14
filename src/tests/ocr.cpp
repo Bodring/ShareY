@@ -1,0 +1,41 @@
+// No reads or writes to the desktop clipboard.
+#define wmain unusedWorkerEntry
+#include "../GalleryWorker.cpp"
+#undef wmain
+#include <cassert>
+
+struct ClipboardMock {
+    bool available;
+    std::wstring& contents;
+    bool open(HWND){return available;}
+    DWORD sequence(){return 42;}
+    bool put(HGLOBAL data){
+        auto p=static_cast<LPCWSTR>(GlobalLock(data));
+        assert(p);contents=p;
+        GlobalUnlock(data);GlobalFree(data);
+        return true;
+    }
+    void close(){}
+};
+
+int wmain(int argc,WCHAR **argv){
+    assert(argc==2);
+    assert(SUCCEEDED(RoInitialize(RO_INIT_MULTITHREADED)));
+    std::wstring text;
+    assert(recognizeFile(argv[1],L"en",false,text)==0&&alWords(text.c_str(),L"capture"));
+    std::wstring saved=L"new content";
+    ClipboardMock board{true,saved};
+    DWORD expected=41;
+    assert(copyText(nullptr,text,&expected,board)==OCR_CHANGED&&saved==L"new content");
+    expected=42;board.available=false;
+    assert(copyText(nullptr,text,&expected,board)==OCR_BUSY&&saved==L"new content");
+    board.available=true;
+    assert(copyText(nullptr,L"",&expected,board)==OCR_EMPTY&&saved==L"new content");
+    assert(!copyText(nullptr,text,&expected,board)&&saved==text);
+    assert(!copyText(nullptr,L"Первая\r\nSecond",nullptr,board)&&saved==L"Первая\r\nSecond");
+    assert(recognizeFile(argv[1],L"zxx",false,text)==OCR_UNAVAILABLE);
+    assert(recognizeFile(argv[1],L"zxx",true,text)==0);
+    assert(recognizeFile(L"missing-image.invalid",L"en",true,text)==OCR_FAILED);
+    RoUninitialize();
+    puts("Native OCR, unsupported language, fallback, file errors, clipboard revisions and UTF-16 OK");
+}

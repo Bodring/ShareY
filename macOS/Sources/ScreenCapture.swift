@@ -6,6 +6,8 @@ enum CaptureFailure: LocalizedError {
     case windowUnavailable
     case clipboardUnavailable
     case pngEncoding
+    case clipboardChanged
+    case ocrLanguage
     case noText
 
     var errorDescription: String? {
@@ -14,7 +16,9 @@ enum CaptureFailure: LocalizedError {
         case .windowUnavailable: "У активного приложения нет доступного для захвата окна."
         case .clipboardUnavailable: "Не удалось записать результат в буфер обмена."
         case .pngEncoding: "Не удалось преобразовать снимок в PNG."
-        case .noText: "На последнем снимке не найден текст."
+        case .clipboardChanged: "Буфер обмена изменился. Повторите копирование."
+        case .ocrLanguage: "Выбранный язык распознавания недоступен."
+        case .noText: "Текст не найден. Попробуйте другой язык."
         }
     }
 }

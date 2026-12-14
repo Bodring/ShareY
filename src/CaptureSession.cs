@@ -136,10 +136,6 @@ internal static partial class LiteCapture {
     }
     static void PlainCapture(int cmd){
         if(testing)throw new Exception("Synthetic test may not capture desktop");
-        if(cmd==LastOcr){
-            LocalOcr.CopyLatest(LatestPath(),Pref("Language","ru"));
-            CaptureChime();return;
-        }
         if(cmd is RepeatRegion or MonitorChoice){
             using var area=GrabArea(false);
             Finish(area,ProcessName(foreground),cmd==RepeatRegion?ExportPercent():WholePercent());return;
@@ -257,7 +253,7 @@ internal static partial class LiteCapture {
                 if(cmd==109)NativeRegions();
                 else if(testing && cmd==MultiRegion)CheckSeries();
                 else CaptureSeries(cmd==ScrollRegion);
-            }else if(cmd is 110 or 111 or MonitorChoice or LastOcr or RepeatRegion)PlainCapture(cmd);
+            }else if(cmd is 110 or 111 or MonitorChoice or RepeatRegion)PlainCapture(cmd);
             else return 2;
         }catch(Exception ex){Fail(ex);}
         finally{

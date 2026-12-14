@@ -2,6 +2,11 @@
 // Private, fixed-size UTF-16 messages. Only the two pipe handles and the
 // preferred OCR language appear on the command line.
 typedef struct { int limit; WCHAR path[MAX_PATH],value[MAX_PATH]; } AlRequest;
+typedef struct {
+    WCHAR path[MAX_PATH];
+    DWORD language,sequence;
+    COLORREF background,foreground,field,accent,onAccent;
+} OcrRequest;
 enum { AL_MISS=0, AL_MATCH=1, AL_ERROR=2 };
 static inline BOOL alValidRequest(const AlRequest *r){
     if(!r->path[0]||r->path[MAX_PATH-1]||!r->value[0]||r->value[MAX_PATH-1])return FALSE;

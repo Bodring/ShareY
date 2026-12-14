@@ -122,7 +122,6 @@ internal static partial class LiteCapture {
         if(args.Length==3&&(args[0]=="--movie-trim"||args[0]=="--movie-recover"))return MovieTools.Run(args);
         if(args.Length==1&&args[0]=="--deliver")return Upload.Drain();
         if(args.Length>0&&args[0]=="--storage")return Upload.Settings(args);
-        if(args.Length>0&&(args[0]=="--ocr"||args[0]=="--ocr-test"))return LocalOcr.Run(args);
         if(args.Length>0&&args[0]=="--format-preview")return FormatPreview(args);
         if(SourceCommand(args)){
             SetProcessDpiAwarenessContext(new IntPtr(-4));

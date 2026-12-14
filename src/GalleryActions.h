@@ -38,12 +38,11 @@ static void alOcr(AlFile *file){
     if(!file&&al->selected==1)file=alSelectedFile(&starred);
     if(!file||file->kind!=1)return;
     if(!alSafeFile(file->path)){report(mainWnd,T(207));return;}
-    WCHAR args[MAX_PATH*2+140];
-    if(FAILED(StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" --ocr \"%s\" %s %lu %lu %lu %lu %lu",
-        engine,file->path,languageTags[currentLanguage],ui.bg,ui.fg,ui.fill,ui.activePage,ui.onAccent))){report(mainWnd,T(207));return;}
-    STARTUPINFOW si={.cb=sizeof(si)};PROCESS_INFORMATION pi={0};
-    if(!CreateProcessW(engine,args,NULL,NULL,FALSE,0,NULL,dataDir,&si,&pi)){report(mainWnd,T(207));return;}
-    CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
+    OcrRequest request={.language=currentLanguage,.background=ui.bg,.foreground=ui.fg,
+        .field=ui.fill,.accent=ui.activePage,.onAccent=ui.onAccent};
+    if(FAILED(StringCchCopyW(request.path,MAX_PATH,file->path))){report(mainWnd,T(207));return;}
+    HANDLE process=alStartOcr(&request,TRUE);
+    if(process)CloseHandle(process);else report(mainWnd,T(207));
 }
 static void alOptions(POINT pt){
     const int days[]={0,7,30,90};

@@ -1,4 +1,4 @@
-// On-demand gallery worker. No CLR, GUI, network or persistent text cache.
+// On-demand Windows OCR and gallery export. No network or persistent text cache.
 #define _WIN32_WINNT 0x0A00
 #define NOMINMAX
 #include <windows.h>
@@ -10,6 +10,10 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <atomic>
+#include <thread>
+#include <vector>
+#include "OcrWords.h"
 #include "GalleryWinRT.h"
 #include "GalleryProtocol.h"
 
@@ -34,6 +38,8 @@ template<class T> static ComPtr<T> query(IInspectable *object,REFIID id){
     check(object->QueryInterface(id,reinterpret_cast<void**>(result.GetAddressOf())));
     return result;
 }
+static thread_local ULONGLONG deadline;
+static thread_local const std::atomic_bool *stop;
 template<class T> static ComPtr<T> wait(const ComPtr<Operation<T>>& op){
     ComPtr<IAsyncInfo> info;
     check(op.As(&info));
@@ -41,6 +47,9 @@ template<class T> static ComPtr<T> wait(const ComPtr<Operation<T>>& op){
         AsyncStatus status;
         check(info->get_Status(&status));
         if(status!=AsyncStatus::Started)break;
+        if((stop&&stop->load())||(deadline&&GetTickCount64()>=deadline)){
+            info->Cancel();throw OCR_TIMEOUT;
+        }
         Sleep(2);
     }
     ComPtr<T> result;
@@ -52,7 +61,7 @@ template<class T> static ComPtr<T> wait(const ComPtr<Operation<T>>& op){
 struct Recognizer {
     ComPtr<OcrEngine> engine;
     UINT32 maximum=0;
-    void prepare(LPCWSTR tag){
+    void prepare(LPCWSTR tag,bool fallback=true){
         if(engine)return;
         auto ocr=factory<OcrStatics>(L"Windows.Media.Ocr.OcrEngine",iidOcrStatics);
         check(ocr->maxDimension(&maximum));
@@ -61,17 +70,18 @@ struct Recognizer {
         check(languages->create(String(tag).value,&language));
         check(ocr->create(language.Get(),&engine));
         if(!engine){
+            if(!fallback)throw OCR_UNAVAILABLE;
             ComPtr<Languages> available;
             check(ocr->languages(&available));
             UINT32 count=0;
             check(available->size(&count));
-            if(!count)throw E_FAIL;
+            if(!count)throw OCR_UNAVAILABLE;
             check(available->at(0,language.ReleaseAndGetAddressOf()));
             check(ocr->create(language.Get(),&engine));
-            if(!engine)throw E_FAIL;
+            if(!engine)throw OCR_UNAVAILABLE;
         }
     }
-    BYTE match(Frame *frame,Transform *size,LPCWSTR words){
+    ComPtr<OcrResult> read(Frame *frame,Transform *size){
         auto source=query<SoftwareFrame>(frame,iidSoftwareFrame);
         ComPtr<Operation<IInspectable>> bitmap;
         // BGRA8, ignore alpha, respect EXIF, no color conversion.
@@ -79,9 +89,7 @@ struct Recognizer {
         auto image=wait(bitmap);
         ComPtr<Operation<OcrResult>> recognition;
         check(engine->recognize(image.Get(),&recognition));
-        String result;
-        check(wait(recognition)->text(&result.value));
-        return alWords(WindowsGetStringRawBuffer(result.value,nullptr),words)?AL_MATCH:AL_MISS;
+        return wait(recognition);
     }
 };
 
@@ -146,8 +154,25 @@ static void saveCopy(const AlRequest& request,BYTE *data,UINT width,UINT height)
     }catch(...){stream.Reset();DeleteFileW(temp.c_str());throw;}
 }
 
-static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag){
-    if(!alValidRequest(&request))return AL_ERROR;
+static std::wstring lineText(OcrResult *result){
+    ComPtr<OcrLines> lines;
+    check(result->lines(&lines));
+    UINT32 count=0;check(lines->size(&count));
+    std::wstring text;
+    for(UINT32 i=0;i<count;i++){
+        ComPtr<OcrLine> line;check(lines->at(i,&line));
+        String value;check(line->text(&value.value));
+        if(i)text+=L"\r\n";
+        text+=WindowsGetStringRawBuffer(value.value,nullptr);
+    }
+    auto end=text.find_last_not_of(L" \t\r\n");
+    if(end==std::wstring::npos)throw OCR_EMPTY;
+    text.resize(end+1);
+    return text;
+}
+
+static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag,std::wstring *fullText=nullptr){
+    if(!fullText&&!alValidRequest(&request))return AL_ERROR;
     ComPtr<IInspectable> input;
     check(CreateRandomAccessStreamOnFile(request.path,GENERIC_READ,iidRandomStream,
                                          reinterpret_cast<void**>(input.GetAddressOf())));
@@ -170,7 +195,12 @@ static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag){
     check(RoActivateInstance(String(L"Windows.Graphics.Imaging.BitmapTransform").value,&object));
     auto size=query<Transform>(object.Get(),iidTransform);
     check(size->setWidth(width));check(size->setHeight(height));
-    if(!request.limit)return ocr.match(frame.Get(),size.Get(),request.value);
+    if(!request.limit){
+        auto result=ocr.read(frame.Get(),size.Get());
+        if(fullText){*fullText=lineText(result.Get());return AL_MATCH;}
+        String value;check(result->text(&value.value));
+        return alWords(WindowsGetStringRawBuffer(value.value,nullptr),request.value)?AL_MATCH:AL_MISS;
+    }
     check(size->setInterpolation(3)); // Fant
     ComPtr<Operation<Pixels>> pixels;
     // BGRA8, premultiplied for JPEG or straight for PNG, EXIF and sRGB.
@@ -184,6 +214,20 @@ static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag){
     saveCopy(request,data.get(),width,height);
     return AL_MATCH;
 }
+
+static int recognizeFile(LPCWSTR path,LPCWSTR tag,bool fallback,std::wstring& text){
+    try{
+        deadline=GetTickCount64()+60000;
+        AlRequest request{};
+        if(wcslen(path)>=MAX_PATH)return OCR_NO_FILE;
+        wcscpy_s(request.path,MAX_PATH,path);
+        Recognizer ocr;ocr.prepare(tag,fallback);
+        return process(request,ocr,tag,&text)==AL_MATCH?0:OCR_FAILED;
+    }catch(decltype(OCR_EMPTY) error){return error;}
+    catch(...){return OCR_FAILED;}
+}
+
+#include "OcrWindow.h"
 
 static int run(HANDLE in,HANDLE out,LPCWSTR tag){
     Recognizer ocr;
@@ -201,13 +245,38 @@ static int run(HANDLE in,HANDLE out,LPCWSTR tag){
         if(!WriteFile(out,&result,1,&n,nullptr)||n!=1)return 1;
     }
 }
-int wmain(int argc,WCHAR **argv){
-    if(argc!=5||wcscmp(argv[1],L"--gallery-job"))return 1;
+static int dispatch(int argc,WCHAR **argv){
+    if(argc!=5)return 1;
+    if(!wcscmp(argv[1],L"--ocr-test")){
+        std::wstring text;
+        int error=recognizeFile(argv[2],argv[3],true,text);
+        if(error)return 3;
+        return FindStringOrdinal(FIND_FROMSTART,text.c_str(),-1,argv[4],-1,TRUE)<0?4:0;
+    }
     HANDLE input=reinterpret_cast<HANDLE>(wcstoull(argv[2],nullptr,10));
     HANDLE output=reinterpret_cast<HANDLE>(wcstoull(argv[3],nullptr,10));
     if(GetFileType(input)!=FILE_TYPE_PIPE||GetFileType(output)!=FILE_TYPE_PIPE)return 1;
-    if(FAILED(RoInitialize(RO_INIT_MULTITHREADED)))return 1;
-    int code=run(input,output,argv[4]);
+    if(!wcscmp(argv[1],L"--gallery-job"))return run(input,output,argv[4]);
+    bool preview=!wcscmp(argv[1],L"--ocr");
+    if(!preview&&wcscmp(argv[1],L"--ocr-copy"))return 1;
+    OcrRequest request{};DWORD n=0;
+    if(!ReadFile(input,&request,sizeof(request),&n,nullptr)||n!=sizeof(request)||
+       !request.path[0]||request.path[MAX_PATH-1]||request.language>=6)return OCR_FAILED;
+    CloseHandle(input);CloseHandle(output);
+    if(preview)return showOcr(request,argv[4]);
+    std::wstring text;
+    int error=recognizeFile(request.path,argv[4],true,text);
+    if(error)return error;
+    HWND owner=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+    if(!owner)return OCR_BUSY;
+    int status=copyText(owner,text,&request.sequence);
+    DestroyWindow(owner);
+    return status;
+}
+int wmain(int argc,WCHAR **argv){
+    if(FAILED(RoInitialize(RO_INIT_MULTITHREADED)))return OCR_FAILED;
+    int code=OCR_FAILED;
+    try{code=dispatch(argc,argv);}catch(...){}
     RoUninitialize();
     return code;
 }

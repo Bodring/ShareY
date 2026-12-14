@@ -32,10 +32,6 @@ static BOOL canRepeat(void){
     return EqualRect(&lastDesktop,&desktop)&&validRegion(desktop,lastRegion)&&displayMatches(&regionDisplay);
 }
 static BOOL fillCaptureTarget(Session *s,UINT cmd){
-    if(cmd==SY_OCR){
-        StringCchCopyW(s->file,ARRAYSIZE(s->file),latestShot);
-        return TRUE;
-    }
     RECT desktop=frameDesktop(),r=lastRegion;
     if(cmd==CHOOSE_MONITOR){
         if(!displayMatches(&selectedDisplay))return FALSE;

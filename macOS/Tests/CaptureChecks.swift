@@ -120,6 +120,14 @@ enum CaptureChecks {
         precondition(decoded?.width == image.width && decoded?.height == image.height)
         let text = try CaptureFiles.recognizeText(in: url)
         precondition(text.contains("ShareY capture test"), "Unexpected OCR result: \(text)")
+        if let english = try CaptureFiles.recognitionLanguages().first(where: { $0.hasPrefix("en") }) {
+            let explicitText = try CaptureFiles.recognizeText(in: url, language: english)
+            precondition(explicitText.contains("ShareY capture test"))
+        }
+        do {
+            _ = try CaptureFiles.recognizeText(in: url, language: "invalid-test-tag")
+            preconditionFailure("Unexpected language accepted")
+        } catch CaptureFailure.ocrLanguage {}
         print("Selection geometry, Retina scaling, PNG round trip, and Vision OCR passed.")
         let preview = try JSONEncoder().encode("preview " + Data(contentsOf: url).base64EncodedString())
         let wire = withUnsafeBytes(of: UInt32(preview.count).littleEndian) { Data($0) } + preview

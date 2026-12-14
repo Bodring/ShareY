@@ -148,6 +148,7 @@ struct Gallery: View {
     @Environment(\.shareRadius) private var radius
     let pin: (URL) -> Void
     @State private var previewURL:URL?
+    @State private var ocrPreview: Archive.Entry?
     @State private var group = 0
     @State private var applications = [String:String]()
     @State private var searchText = false
@@ -269,6 +270,7 @@ struct Gallery: View {
             #endif
         }
         .quickLookPreview($previewURL)
+        .sheet(item: $ocrPreview) { OcrPreview(file: $0.url) }
         .background(shortcuts)
         .task(id: key) { await searchImages(key) }
         .onChange(of: key.filter) { clearSelection() }
@@ -360,6 +362,7 @@ struct Gallery: View {
             Button("Показать в Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
             if entry.kind == 1 {
                 Button("Разметить копию") { edit(entry.url) }
+                Button("Распознать текст…") { ocrPreview = entry }
                 Button("Скопировать текст") { recognize(entry.url) }
             }
             Button("Скопировать путь") {
@@ -377,7 +380,7 @@ struct Gallery: View {
                 Text("Выбрано \(files.count) из \(filtered.count)").foregroundStyle(.secondary)
                 Button("Разметка") { if let first = files.first { edit(first.url) } }
                     .disabled(files.count != 1 || files.first?.kind != 1)
-                Button("Текст (OCR)") { if let first = files.first { recognize(first.url) } }
+                Button("Текст (OCR)") { ocrPreview = files.first }
                     .disabled(files.count != 1 || files.first?.kind != 1)
                 if stackActions { Spacer(minLength:0) }
             }
@@ -518,6 +521,7 @@ extension Gallery {
                 Button("Просмотр") { previewURL = entry.url }.keyboardShortcut(.space,modifiers:[])
                 if entry.kind == 1 {
                     Button("Копировать") { copyImage(entry.url) }.keyboardShortcut("c")
+                    Button("Распознать текст…") { ocrPreview = entry }.keyboardShortcut("t")
                 }
             }.frame(width:0,height:0).clipped().opacity(0).accessibilityHidden(true)
         }

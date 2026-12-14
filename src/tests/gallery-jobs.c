@@ -18,6 +18,54 @@ static HANDLE pendingSearch(AlFile *f){
 static void stopped(HANDLE process){
     CHECK(WaitForSingleObject(process,1000)==WAIT_OBJECT_0);CloseHandle(process);
 }
+static void checkOcrSource(LPCWSTR path){
+    WCHAR recent[MAX_PATH],selected[MAX_PATH];
+    CHECK(PathCombineW(recent,dataDir,L"recent-files.txt"));
+    FILE *f=_wfopen(recent,L"wb");CHECK(f);
+    CHECK(fwrite(L"\xfeff",2,1,f)==1&&fwrite(path,2,wcslen(path),f)==wcslen(path));
+    CHECK(fwrite(L"\r\nignored",2,9,f)==9&&!fclose(f));
+    cfg.v[HISTORY_ON]=1;
+    CHECK(ocrSource(selected)&&!wcscmp(path,selected));
+    wcscpy(latestShot,L"C:\\missing.invalid");
+    CHECK(!ocrSource(selected));*latestShot=0;
+    cfg.v[HISTORY_ON]=0;CHECK(!ocrSource(selected));
+    wcscpy(latestShot,path);CHECK(ocrSource(selected)&&!wcscmp(path,selected));
+    *latestShot=0;
+    puts("OCR session, disabled history, missing file and UTF-16 history OK");
+}
+static HWND findPreview(DWORD pid){
+    HWND w=NULL;
+    while((w=FindWindowExW(NULL,w,L"ShareY.Ocr",NULL))){
+        DWORD owner=0;GetWindowThreadProcessId(w,&owner);
+        if(owner==pid)return w;
+    }
+    return NULL;
+}
+static void checkOcrWindow(LPCWSTR path){
+    OcrRequest request={.language=1,.background=0xffffff,.field=0xffffff,.accent=0x884411,.onAccent=0xffffff};
+    wcscpy(request.path,path);
+    HANDLE child=alStartOcr(&request,TRUE);CHECK(child);
+    HWND w=NULL;
+    ULONGLONG start=GetTickCount64();
+    while(GetTickCount64()-start<15000&&WaitForSingleObject(child,10)==WAIT_TIMEOUT){
+        w=findPreview(GetProcessId(child));
+        if(w&&IsWindowEnabled(GetDlgItem(w,IDOK)))break;
+    }
+    CHECK(w&&IsWindowEnabled(GetDlgItem(w,IDOK)));
+    WCHAR result[512]={0};
+    CHECK(SendDlgItemMessageW(w,12,WM_GETTEXT,512,(LPARAM)result)>0&&alWords(result,L"capture"));
+    HWND picker=GetDlgItem(w,11);
+    LRESULT count=SendMessageW(picker,CB_GETCOUNT,0,0);
+    CHECK(count>0);
+    LRESULT next=(SendMessageW(picker,CB_GETCURSEL,0,0)+1)%count;
+    CHECK(SendMessageW(picker,CB_SETCURSEL,next,0)==next);
+    SendMessageW(w,WM_COMMAND,MAKEWPARAM(11,CBN_SELCHANGE),(LPARAM)picker);
+    PostMessageW(w,WM_CLOSE,0,0);
+    DWORD code;
+    CHECK(WaitForSingleObject(child,5000)==WAIT_OBJECT_0&&GetExitCodeProcess(child,&code)&&!code);
+    CloseHandle(child);
+    printf("OCR preview, %lld installed language(s), restart and close OK\n",(long long)count);
+}
 int wmain(int argc,WCHAR **argv){
     testing=TRUE;CHECK(paths());currentLanguage=1;
     CHECK(GetFullPathNameW(L"shots",MAX_PATH,cfg.folder,NULL));
@@ -26,6 +74,7 @@ int wmain(int argc,WCHAR **argv){
     AlWorker *w=al->w;w->heap=HeapCreate(0,0,0);w->refs=1;w->wake=CreateEventW(NULL,FALSE,FALSE,NULL);
     WCHAR path[MAX_PATH],dest[MAX_PATH],other[MAX_PATH];
     CHECK(GetFullPathNameW(L"shots\\fixture.png",MAX_PATH,path,NULL)&&GetFullPathNameW(L"copies",MAX_PATH,dest,NULL));
+    checkOcrSource(path);checkOcrWindow(path);
     AlFile file={.path=path,.kind=1};AlMonth month={.files=&file,.loaded=TRUE,.n=1};al->months=1;w->months=&month;
     alReset();wcscpy(al->query,L"ShareY");
     CHECK(!alMatch(&file)&&!al->lookup.count);

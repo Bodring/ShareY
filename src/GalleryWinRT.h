@@ -11,14 +11,23 @@
 template<class T> struct Operation : IInspectable {
     SLOT(setCompleted); SLOT(getCompleted); CALL(results,T**);
 };
+struct SystemLanguage : IInspectable {
+    CALL(tag,HSTRING*); SLOT(displayName); CALL(nativeName,HSTRING*);
+};
 struct Languages : IInspectable {
     CALL(at,UINT32,IInspectable**); CALL(size,UINT32*);
 };
 struct LanguageFactory : IInspectable {
     CALL(create,HSTRING,IInspectable**);
 };
+struct OcrLine : IInspectable {
+    SLOT(words); CALL(text,HSTRING*);
+};
+struct OcrLines : IInspectable {
+    CALL(at,UINT32,OcrLine**); CALL(size,UINT32*);
+};
 struct OcrResult : IInspectable {
-    SLOT(lines); SLOT(angle); CALL(text,HSTRING*);
+    CALL(lines,OcrLines**); SLOT(angle); CALL(text,HSTRING*);
 };
 struct OcrEngine : IInspectable {
     CALL(recognize,IInspectable*,Operation<OcrResult>**);
@@ -49,6 +58,7 @@ struct SoftwareFrame : IInspectable {
 };
 #undef SLOT
 #undef CALL
+constexpr GUID iidSystemLanguage={0xea79a752,0xf7c2,0x4265,{0xb1,0xbd,0xc4,0xde,0xc4,0xe4,0xf0,0x80}};
 constexpr GUID iidLanguageFactory={0x9b0252ac,0x0c27,0x44f8,{0xb7,0x92,0x97,0x93,0xfb,0x66,0xc6,0x3e}};
 constexpr GUID iidOcrStatics={0x5bffa85a,0x3384,0x3540,{0x99,0x40,0x69,0x91,0x20,0xd4,0x28,0xa8}};
 constexpr GUID iidDecoders={0x438ccb26,0xbcef,0x4e95,{0xba,0xd6,0x23,0xa8,0x22,0xe5,0x8d,0x01}};

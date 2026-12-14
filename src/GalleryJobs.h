@@ -21,7 +21,7 @@ static void alCancelJob(AlJob *j){
     KillTimer(mainWnd,j==&al->copies?AL_CONVERT:AL_LOOKUP);
     alShutdownJob(j);free(j->paths);*j=(AlJob){0};
 }
-static BOOL alStartJob(AlJob *j){
+static BOOL alStartJob(AlJob *j,LPCWSTR mode){
     SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
     STARTUPINFOEXW si={.StartupInfo.cb=sizeof(si)};
     PROCESS_INFORMATION pi={0};
@@ -31,8 +31,8 @@ static BOOL alStartJob(AlJob *j){
        !PathAppendW(worker,L"GalleryWorker.exe"))return FALSE;
     if(!CreatePipe(child,&j->send,&sa,4096)||!CreatePipe(&j->receive,child+1,&sa,4096)||
        !SetHandleInformation(j->send,HANDLE_FLAG_INHERIT,0)||!SetHandleInformation(j->receive,HANDLE_FLAG_INHERIT,0)||
-       FAILED(StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" --gallery-job %llu %llu %s",
-        worker,(ULONGLONG)child[0],(ULONGLONG)child[1],languageTags[currentLanguage])))goto done;
+       FAILED(StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" %s %llu %llu %s",
+        worker,mode,(ULONGLONG)child[0],(ULONGLONG)child[1],languageTags[currentLanguage])))goto done;
     InitializeProcThreadAttributeList(NULL,1,0,&size);
     si.lpAttributeList=malloc(size);
     if(si.lpAttributeList&&InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&size)){
@@ -47,6 +47,20 @@ done:
     for(int i=0;i<2;i++)if(child[i])CloseHandle(child[i]);
     if(!ok)alShutdownJob(j);
     return ok;
+}
+// A one-shot request shares the private pipes. The parent owns the returned
+// process handle, the worker owns the window and its asynchronous recognition.
+static HANDLE alStartOcr(const OcrRequest *request,BOOL preview){
+    AlJob job={0};
+    if(!alStartJob(&job,preview?L"--ocr":L"--ocr-copy"))return NULL;
+    DWORD n=0;
+    if(!WriteFile(job.send,request,sizeof(*request),&n,NULL)||n!=sizeof(*request)){
+        alShutdownJob(&job);return NULL;
+    }
+    HANDLE process=job.process;job.process=NULL;
+    alShutdownJob(&job);
+    if(preview)AllowSetForegroundWindow(GetProcessId(process));
+    return process;
 }
 static BOOL alEnqueue(AlJob *j,WCHAR *path){
     if(j->count==j->cap){
@@ -86,7 +100,7 @@ static void alJobTick(UINT id){
             j->errors++;j->done++;alRedraw();
             if(j->done<j->count){SetTimer(mainWnd,id,25,NULL);return;}
         }else{
-            if(!j->process&&!alStartJob(j))goto failed;
+            if(!j->process&&!alStartJob(j,L"--gallery-job"))goto failed;
             if(FAILED(StringCchCopyW(msg.path,MAX_PATH,path))||
                FAILED(StringCchCopyW(msg.value,MAX_PATH,j->limit?j->folder:al->query))||!alValidRequest(&msg))goto failed;
             if(!WriteFile(j->send,&msg,sizeof(msg),&n,NULL)||n!=sizeof(msg))goto failed;
