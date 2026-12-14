@@ -352,8 +352,13 @@ private struct WorkspaceContents: View {
 
     private func shortcut(_ key: Hotkey) -> some View {
         let conflict = model.conflicts.contains(key)
+        // Use explicit sRGB values so the system accent or button tint cannot
+        // turn the warning into a low-contrast label inside a material sidebar.
+        let warning = scheme == .dark
+            ? Color(.sRGB, red: 1, green: 0.76, blue: 0.38)
+            : Color(.sRGB, red: 0.55, green: 0.24, blue: 0.02)
         return Text(prefs[KEYS] == 0 ? "" : conflict ? "Занято" : key.label)
-            .font(.system(size: 13, weight: .medium)).foregroundStyle(conflict ? .orange : foreground.opacity(0.62))
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(conflict ? warning : foreground.opacity(0.62))
     }
 
     private func page(_ plan: SYWorkspaceLayout) -> some View {

@@ -119,6 +119,7 @@ struct SidebarPreferences:View {
                         value = SidebarLayout.encode(layout.order,hidden)
                     })).disabled(section == .appearance)
                 }
+                .frame(minHeight: 28)
                 .draggable("ShareY.section."+section.icon)
                 .dropDestination(for:String.self) { strings,_ in
                     guard let from = layout.order.firstIndex(where:{ "ShareY.section."+$0.icon == strings.first }),
