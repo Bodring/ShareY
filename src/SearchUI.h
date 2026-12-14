@@ -127,6 +127,8 @@ static void searchCollect(LPCWSTR phrase){
     FIND(3,OPT+COPY,T(124),L"копия буфер clipboard ctrl v");
     FIND(3,OPT+CAPTURE_SOUND,T(125),T(165));
     FIND(3,OPT+ACTION_SOUND,T(167),T(168));
+    FIND(3,AFTER_SHOW,afterWord(AW_PREVIEW),L"миниатюра закрепить перетащить preview pin drag");
+    FIND(3,AFTER_CLEAR,afterWord(AW_CLEAR),L"очистка буфера таймер clipboard timeout");
     FIND(3,PROFILE_USE,T(254),L"профиль preset");
     for(int i=0;i<3;i++){
         WCHAR caption[100];
@@ -431,6 +433,7 @@ static void searchAction(HWND w,int id){
     if((hit.id==OPT+QUALITY||hit.id==OPT+COMPRESSION)&&ui.edit.v[FMT]==2)formatExpanded=TRUE;
     int fallback=0;
     switch(hit.id){
+        case AFTER_CLEAR:fallback=OPT+COPY;break;
         case OPT+WARM_SECONDS:fallback=OPT+KEEP_WARM;break;
         case OPT+FRAME_RATIO:fallback=BAR_OPEN;break;
         case OPT+TOOLBAR:fallback=OPT+TOOLBAR_LINKED;break;

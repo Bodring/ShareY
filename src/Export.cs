@@ -178,7 +178,13 @@ internal static partial class LiteCapture {
             stream=true;
         }
         if(stream){
-            StreamPng(source,Folder(),process,percent,filter,Number("Compression",1,0,9));
+            string file=StreamPng(source,Folder(),process,percent,filter,Number("Compression",1,0,9));
+            // Reuse the final PNG without expanding a potentially huge export.
+            // A remote-only staging path is private to the delivery queue.
+            if((AfterFlags&1)!=0&&string.Equals(Marshal.PtrToStringUni(IntPtr.Add(shared,FileOffset)),file,StringComparison.OrdinalIgnoreCase)){
+                using var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+                PublishPreview(source,null,input);
+            }
             CaptureChime();
             return;
         }

@@ -451,6 +451,7 @@ static void toggle(int tab,int key,LPCWSTR s,int y){
     item(tab,OPT+key,s,920,y,56,30,-1);
 }
 #include "StorageUI.h"
+#include "AfterUI.h"
 #include "ToolbarUI.h"
 #include "navigation.h"
 #include "AccentUI.h"
@@ -531,7 +532,8 @@ static void controls(void){
     storeControls();
     item(3,STORAGE_OPEN,storageWord(0),721,194,180,32,-1);
     toggle(3,SAVE,storageWord(4),195);toggle(3,COPY,T(124),247);
-    toggle(3,CAPTURE_SOUND,T(125),344);toggle(3,ACTION_SOUND,T(126),396);
+    afterControls();
+    toggle(3,CAPTURE_SOUND,T(125),381);toggle(3,ACTION_SOUND,T(126),418);
     for(int j=0;j<3;j++)item(3,NAME_FIELD+j,cfg.preset[j].name,314,511+j*62,178,21,-2);
     keyControls();
     formatControls();
@@ -583,6 +585,8 @@ static void moveItems(void){
         Item a=ui.items[i];int x=a.x,y=a.y,width=a.cx;
         BOOL visible=a.tab<0||a.tab==ui.tab;
         if(ui.tab==LOOK_THEMES&&a.id>=MODEBTN&&a.id<=MODEBTN+2){visible=TRUE;y=318;}
+        if(a.id==AFTER_CLEAR&&!ui.edit.v[COPY])visible=FALSE;
+        if(a.id>=AFTER_CORNER&&a.id<=AFTER_SECONDS&&!ui.edit.after.show)visible=FALSE;
         if(a.id==OPT+WARM_SECONDS&&!ui.edit.v[KEEP_WARM])visible=FALSE;
         if(a.id==OPT+TOOLBAR&&ui.edit.v[TOOLBAR_LINKED])visible=FALSE;
         if(headerChild(a.id)){
@@ -867,10 +871,11 @@ static void paintMain(HWND w,HDC d){
     case 3:
         afterSample(d);
         row(d,184,52,storageWord(4),storageWord(storageFailed?5:!ui.edit.v[SAVE]?8:1+storageMode),268);
-        row(d,236,52,T(124),T(164),90);
-        section(d,303,T(165));
-        row(d,333,52,T(125),T(166),90);
-        row(d,385,52,T(167),T(168),90);
+        row(d,236,52,T(124),T(164),ui.edit.v[COPY]?268:90);
+        row(d,288,52,afterWord(AW_PREVIEW),ui.edit.after.show?NULL:afterWord(AW_DRAG),ui.edit.after.show?440:90);
+        section(d,348,T(165));
+        row(d,377,37,T(125),NULL,90);
+        row(d,414,37,T(167),NULL,90);
         section(d,455,T(254));
         for(int j=0;j<3;j++){
             Settings example=ui.edit;WCHAR result[144],keys[24];
@@ -1008,6 +1013,8 @@ static void drawButton(DRAWITEMSTRUCT *d){
         surfaceBox(dc,0,0,w,h,curve,active?mix(fill,ui.activePage,noOutline()?22:12):fill,active?ui.activePage:hover?ui.dim:ui.edge,raised,ui.pressed);
         if(active)textAt(dc,7,0,20,h,L"\xE73E",ui.symbol,ui.activePage,DT_CENTER);
         textAt(dc,17,0,w-34,h,surfaceWord(raised),ui.body,active?ui.activePage:ui.fg,DT_CENTER);
+    }else if(id==AFTER_SHOW){
+        drawSwitch(dc,(int)slot-1,ui.edit.after.show,heat);
     }else if(id==FILL_SELECTION){
         drawSwitch(dc,(int)slot-1,ui.edit.fillOnly,heat);
     }else if(id==ROUND_WINDOW){
@@ -1029,7 +1036,7 @@ static void drawButton(DRAWITEMSTRUCT *d){
         drawCustomColor(dc,id,w,h,hover);
     }else if(id==COLOR_SAVE||id==COLOR_RESTORE||colorSlot(id)||eraseSlot(id)){
         drawColorAction(dc,id,w,h,hover);
-    }else if(id==OPT+THEME||id==OPT+WARM_SECONDS||id==OPT+LANG_OPT||(id==OPT+FACE_OPT||id==OPT+HEAD_FACE)||id==PRESET||isExtraOption(id)){
+    }else if(id==OPT+THEME||id==OPT+WARM_SECONDS||id==OPT+LANG_OPT||(id==OPT+FACE_OPT||id==OPT+HEAD_FACE)||id==PRESET||isExtraOption(id)||afterOption(id)){
         buttonBox(dc,0,0,w,h,curve,c==menuAnchor?mix(ui.fill,ui.accent,9):fill,c==menuAnchor?mix(ui.fill,ui.accent,57):ui.edge,c==menuAnchor);
         LPCWSTR str;WCHAR val[24],name[64];int left=12;
         if(id==OPT+THEME){
@@ -1038,6 +1045,10 @@ static void drawButton(DRAWITEMSTRUCT *d){
         }
         else if(id==OPT+LANG_OPT)str=nativeNames[ui.edit.v[LANG_OPT]];
         else if(id==OPT+FACE_OPT||id==OPT+HEAD_FACE)str=fontLabel(ui.edit.v[id-OPT],name);
+        else if(afterOption(id)){
+            str=afterTitle(id,afterValue(&ui.edit.after,id),val);
+            if(id==AFTER_CLEAR){StringCchPrintfW(name,64,L"%s  ·  %s",afterWord(AW_CLEAR),str);str=name;}
+        }
         else if(isExtraOption(id))str=customText(id,ui.edit.v[id==OUT_PRESET?EXPORT_SCALE:id-OPT],val);
         else if(id==OPT+WARM_SECONDS){StringCchPrintfW(val,24,T(199),ui.edit.v[WARM_SECONDS]);str=ui.edit.v[WARM_SECONDS]?val:T(226);}
         else{StringCchPrintfW(val,24,L"%d%%",ui.edit.v[SCALE]);str=val;}
@@ -1184,16 +1195,24 @@ static BOOL pickOption(int id){
     if(id==OPT+HEAD_SIZE){presets=sizes;count=ARRAYSIZE(sizes);}
     if(id==OPT+EXPORT_FILTER||id==OPT+FRAME_BUTTONS)count=4;
     if(id==OPT+FRAME_RATIO)count=5;
+    int afterValues[29];
+    if(afterOption(id)){
+        count=id==AFTER_CLEAR?6:id==AFTER_CORNER?4:id==AFTER_WIDTH?11:29;
+        for(int i=0;i<count;i++)afterValues[i]=id==AFTER_CLEAR?syClipboardInterval(i-1):
+            id==AFTER_CORNER?i:id==AFTER_WIDTH?280+i*20:i+2;
+        presets=afterValues;
+    }
     if(!count||count>(int)ARRAYSIZE(optionList)){releaseUnusedFonts(cfg.v[FACE_OPT],cfg.v[HEAD_FACE]);return FALSE;}
     HMENU menu=CreatePopupMenu();if(!menu){releaseUnusedFonts(cfg.v[FACE_OPT],cfg.v[HEAD_FACE]);return FALSE;}
-    int current=id==OPT+THEME?themeFor(&ui.edit):ui.edit.v[id==OUT_PRESET?EXPORT_SCALE:id==PRESET?SCALE:id-OPT];
-    optionWidth=(id==OPT+THEME||id==OPT+LANG_OPT||fontChoice)?235:presets?104:248;
+    int current=afterOption(id)?afterValue(&ui.edit.after,id):id==OPT+THEME?themeFor(&ui.edit):ui.edit.v[id==OUT_PRESET?EXPORT_SCALE:id==PRESET?SCALE:id-OPT];
+    optionWidth=id==AFTER_CORNER?186:(id==OPT+THEME||id==OPT+LANG_OPT||fontChoice)?235:presets?104:248;
     MENUINFO mi={0};mi.cbSize=sizeof(mi);mi.fMask=MIM_BACKGROUND;mi.hbrBack=ui.field;
     SetMenuInfo(menu,&mi);
     for(int i=0;i<count;i++){
         int value=id==OPT+THEME?themeIds[i]:presets?presets[i]:i;
         WCHAR str[64];if(presets&&!fontChoice)StringCchPrintfW(str,18,id==PRESET?L"%d%%":T(199),presets[i]);
         LPCWSTR title=id==OPT+LANG_OPT?nativeNames[i]:fontChoice?fontLabel(fonts[i],str):id==OPT+THEME?visibleThemeName(value,light):presets?str:L"";
+        if(afterOption(id))title=afterTitle(id,value,str);
         if(isExtraOption(id))title=customText(id,presets?presets[i]:i,str);
         if(id==OPT+WARM_SECONDS&&!presets[i])title=T(226);
         StringCchCopyW(optionList[i].title,64,title);
@@ -1226,6 +1245,8 @@ static BOOL pickOption(int id){
         // A system theme change may have invalidated the open menu.
         if(light!=lightMode(&ui.edit)||(themeIds[pick]==themeFor(&ui.edit)&&!customPalette()))return FALSE;
         ui.edit.v[THEME]=themeIds[pick];themeChanged();
+    }else if(afterOption(id)){
+        setAfterValue(&ui.edit.after,id,presets[pick]);repaint();
     }else if(id==PRESET)zoomTo(presets[pick]);
     else if(id==OUT_PRESET){SetDlgItemInt(mainWnd,OPT+EXPORT_SCALE,presets[pick],FALSE);}
     else if(id==OPT+HEAD_SIZE||id==OPT+HEAD_HEIGHT){
@@ -1285,9 +1306,10 @@ static BOOL applyPrefs(HWND w){
         cfg.v[COMPACT]!=next.v[COMPACT]||cfg.v[TOOLBAR_LINKED]!=next.v[TOOLBAR_LINKED]||
         cfg.v[TOOLBAR]!=next.v[TOOLBAR];
     cfg=ui.edit=next;ui.modified=FALSE;ui.saved=TRUE;
+    syncAfterActions();
     if(!cfg.v[KEEP_WARM]||newTimeout||languageChanged||fontChanged)quitIdle();
     if(languageChanged){
-        currentLanguage=cfg.v[LANG_OPT];
+        currentLanguage=cfg.v[LANG_OPT];afterLabels();
         for(int id=BAR_OPEN;id<BAR_END;id++)SetDlgItemTextW(w,id,barCaption(id));
         SetDlgItemTextW(w,LOOK_BEFORE,appearanceWord(LOOK_HOLD));
         SetDlgItemTextW(w,OPEN_THEMES,appearanceWord(LOOK_GALLERY));
@@ -1390,6 +1412,7 @@ static void action(HWND w,int id){
         }
         styleUI();moveItems();return;
     }
+    if(id==AFTER_SHOW){ui.edit.after.show=!ui.edit.after.show;moveItems();requestSave();return;}
     if(id==STORAGE_OPEN){if(saveChanged())changePage(STORAGE_PAGE);return;}
     if(id>=STORE_MODE&&id<STORE_LAST){storeAction(id);return;}
     if(id==MEMORY_INFO){memoryInfo(w);return;}
@@ -1423,8 +1446,8 @@ static void action(HWND w,int id){
     else if((id>=OPT&&id<=OPT+KEYS)||id==OPT+CAPTURE_SOUND||id==OPT+ACTION_SOUND||id==OPT+TOOLBAR_LINKED||id==OPT+KEEP_WARM||isExtraToggle(id)){
         int k=id-OPT;
         if((k==COPY||k==SAVE)&&ui.edit.v[k]&&!ui.edit.v[k==COPY?SAVE:COPY]){report(w,T(208));return;}
-        ui.edit.v[k]=!ui.edit.v[k];if(k==SHOW_LOGO||k==SHOW_TITLE)packLabels();if(k==TOOLBAR_LINKED||k==KEEP_WARM||k==QUICK||isExtraToggle(id))moveItems();else repaint();}
-    else if(id==OPT+THEME||id==OPT+WARM_SECONDS||id==OPT+LANG_OPT||(id==OPT+FACE_OPT||id==OPT+HEAD_FACE)||id==PRESET||isExtraOption(id)){
+        ui.edit.v[k]=!ui.edit.v[k];if(k==SHOW_LOGO||k==SHOW_TITLE)packLabels();if(k==COPY||k==TOOLBAR_LINKED||k==KEEP_WARM||k==QUICK||isExtraToggle(id))moveItems();else repaint();}
+    else if(id==OPT+THEME||id==OPT+WARM_SECONDS||id==OPT+LANG_OPT||(id==OPT+FACE_OPT||id==OPT+HEAD_FACE)||id==PRESET||isExtraOption(id)||afterOption(id)){
         if(!pickOption(id))return;
     }
     else if(id>=ACCENT_FIRST&&id<=ACCENT_AUTO){

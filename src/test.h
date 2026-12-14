@@ -607,6 +607,24 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     if(!memoryInfo(mainWnd))return 97;
     changePage(3);
     Settings beforeProfile=cfg;
+    if(cfg.after.clear||cfg.after.show||cfg.after.interval!=30||cfg.after.width!=300||cfg.after.seconds!=5)return 231;
+    action(mainWnd,AFTER_SHOW);
+    if(!cfg.after.show||!(GetWindowLongPtrW(GetDlgItem(mainWnd,AFTER_SECONDS),GWL_STYLE)&WS_VISIBLE))return 232;
+    setAfterValue(&ui.edit.after,AFTER_CLEAR,60);
+    requestSave();readPrefs();
+    if(!cfg.after.clear||cfg.after.interval!=60)return 233;
+    if(images)preview(731);
+    for(int id=AFTER_CORNER;id<=AFTER_CLEAR;id++){
+        ZeroMemory(optionList,sizeof(optionList));
+        if(pickOption(id))return 234;
+        int n=0;while(n<UI_OPTIONS&&optionList[n].title[0])n++;
+        if(n!=(id==AFTER_CORNER?4:id==AFTER_WIDTH?11:id==AFTER_SECONDS?29:6))return 235;
+    }
+    defaultsCommit(mainWnd,3,AFTER_CLEAR);
+    if(cfg.after.clear||!cfg.after.show||cfg.after.interval!=30)return 236;
+    action(mainWnd,AFTER_SHOW);
+    if(cfg.after.show||(GetWindowLongPtrW(GetDlgItem(mainWnd,AFTER_CORNER),GWL_STYLE)&WS_VISIBLE))return 237;
+    fprintf(f,"preview, timeout, four menus, persistence and reset OK\n");
     ZeroMemory(ui.edit.preset,sizeof(ui.edit.preset));requestSave();
     action(mainWnd,PROFILE_USE+1);if(cfg.v[SAVE]||!cfg.v[COPY])return 98;
     action(mainWnd,PROFILE_STORE);readPrefs();

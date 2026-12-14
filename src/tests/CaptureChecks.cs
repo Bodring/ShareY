@@ -72,5 +72,36 @@ internal static partial class LiteCapture {
         File.Delete(shot);
         try{LatestPath();throw new Exception("missing screenshot");}catch(IOException){}
         Trace("OCR source selection, disabled history and missing file OK");
+        if(AfterFlags==3){
+            string dir=Path.Combine(root,"results");
+            Directory.CreateDirectory(dir);
+            string settings=Path.Combine(root,"settings.ini");
+            void FolderForTest(string folder)=>File.WriteAllText(settings,"[Lite]\r\nFileDir=5\r\nFolder="+folder+"\r\n",System.Text.Encoding.Unicode);
+            FolderForTest(dir);
+            int writes=0;
+            void Sink(SKBitmap image,SKData png,bool timed){
+                Check(timed&&png!=null,"timed clipboard payload");
+                using var read=SKBitmap.Decode(png);
+                Check(read.Width==image.Width&&read.GetPixel(4,12)==image.GetPixel(4,12),"clipboard pixels");
+                writes++;
+            }
+            int Files()=>Directory.GetFiles(dir,"*",SearchOption.AllDirectories).Length;
+            FinishReady(top,"Copy",false,true,0,Sink);
+            Check(writes==1&&Files()==0,"clipboard only");
+            FinishReady(top,"Save",true,false,0,Sink);
+            Check(writes==1&&Files()==1,"file only");
+            FinishReady(top,"Both",true,true,0,Sink);
+            Check(writes==2&&Files()==2,"both");
+            try{
+                FinishReady(top,"FailedCopy",true,true,0,(_,_,_)=>throw new IOException("busy"));
+                throw new Exception("clipboard error swallowed");
+            }catch(IOException e) when(e.Message=="busy"){}
+            Check(Files()==3,"saved file survived clipboard error");
+            FolderForTest(settings);
+            try{FinishReady(top,"FailedSave",true,true,0,Sink);throw new Exception("save error swallowed");}
+            catch(IOException){}
+            Check(writes==3&&Files()==3,"copy survived save error");
+            Trace("File, clipboard, both, independent failures and preview IPC OK");
+        }
     }
 }

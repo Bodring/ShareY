@@ -65,6 +65,7 @@ int wmain(void){
     assert(!canRepeat()&&!delayedAction&&IsRectEmpty(&lastRegion));
     printf("Monitor targets (%d), repeat, layout changes, Esc and menu cancellation OK\n",displays.count);
 
+    cfg.after.show=cfg.after.clear=cfg.v[COPY]=TRUE;
     testStep=3;testStart=testMicros();
     assert(beginSession(w,getItem(MULTI_REGION),NULL));
     DWORD start=GetTickCount();
@@ -77,6 +78,51 @@ int wmain(void){
     DWORD code=1;assert(GetExitCodeProcess(worker,&code));
     endCapture();freeSession();
     assert(!errors&&!shot.pixels&&!shot.bgra&&!shot.decision);
+    if(!code){
+        ShotCard *c=&cards[0];
+        assert(c->w&&c->deadline&&c->data->width==64&&c->data->height==128);
+        assert(!cards[1].w&&!worker);
+        ShotData *data=c->data;
+        assert(SUCCEEDED(OleInitialize(NULL)));
+        IEnumFORMATETC *formats=NULL;
+        assert(SUCCEEDED(IDataObject_EnumFormatEtc(&data->object,DATADIR_GET,&formats)));
+        FORMATETC offered[4];ULONG n;
+        assert(IEnumFORMATETC_Next(formats,4,offered,&n)==S_OK&&n==4);
+        IEnumFORMATETC_Release(formats);
+        for(int i=0;i<4;i++){
+            FORMATETC type=data->formats[i];STGMEDIUM out;
+            assert(SUCCEEDED(IDataObject_GetData(&data->object,&type,&out)));
+            if(i==1){
+                BYTE sig[8];ULONG read=0;
+                assert(out.tymed==TYMED_ISTREAM&&IStream_Read(out.pstm,sig,8,&read)==S_OK&&read==8);
+                assert(!memcmp(sig,data->png,8));
+            }else{
+                void *ptr=GlobalLock(out.hGlobal);assert(ptr);
+                if(i==0){
+                    FILEGROUPDESCRIPTORW *g=ptr;
+                    assert(g->cItems==1&&!lstrcmpW(g->fgd[0].cFileName,L"ShareY.png")&&g->fgd[0].nFileSizeLow==data->size);
+                }else if(i==2)assert(!memcmp(data->png,ptr,data->size));
+                else {BITMAPINFOHEADER *dib=ptr;assert(dib->biWidth==64&&dib->biHeight==-128);}
+                GlobalUnlock(out.hGlobal);
+            }
+            ReleaseStgMedium(&out);
+        }
+        OleUninitialize();
+        cardAction(c,CARD_PIN);assert(c->pinned&&!c->deadline);
+        dismissCards(FALSE);assert(c->w);
+        RECT rect;GetClientRect(c->w,&rect);
+        BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=rect.right,.biHeight=-rect.bottom,.biBitCount=32,.biPlanes=1}};
+        HDC dc=CreateCompatibleDC(NULL);void *bits=NULL;
+        HBITMAP bmp=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,NULL,0);
+        assert(bmp&&bits);HGDIOBJ old=SelectObject(dc,bmp);
+        cardPaint(c,dc);GdiFlush();previewPixels(732,bits,rect.right,rect);
+        SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);
+        cardAction(c,CARD_PIN);assert(!c->pinned&&c->deadline);
+        c->over=TRUE;cardSchedule(c);assert(!c->deadline);
+        SendMessageW(c->w,WM_MOUSELEAVE,0,0);assert(c->deadline);
+        c->deadline=1;SendMessageW(c->w,WM_TIMER,CARD_DISMISS,0);assert(!c->w&&!c->data);
+        puts("Preview survives worker exit, OLE virtual file, stream, PNG, DIB, pin, hover, timeout OK");
+    }
     DestroyWindow(w);
     return (int)code;
 }

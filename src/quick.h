@@ -1,7 +1,7 @@
 // One private command page per child. Each interactive frame gets
 // its own short-lived mapping. Neither section has a name or a disk file.
 #pragma once
-enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94, NEXT_REGION=WM_APP+95, SHOT_SAVED=WM_APP+96, CHECK_LAYOUT=WM_APP+97 };
+enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94, NEXT_REGION=WM_APP+95, SHOT_SAVED=WM_APP+96, CHECK_LAYOUT=WM_APP+97, SHOT_COPIED=WM_APP+98, SHOT_PREVIEW=WM_APP+99 };
 enum { STARTING, PRESENTED, CANCELLED, CROPPED, DRAGGING, FRAME_FAILED };
 typedef struct {
     LONG state,phase,cmd,reserved;
@@ -12,13 +12,16 @@ typedef struct {
     LONG tool;
     WCHAR file[MAX_PATH];
     LONG layoutChanged;
-    BYTE reserved608[3936-88-MAX_PATH*sizeof(WCHAR)]; // Keep the worker's fixed result offsets.
+    DWORD afterOptions,revision;
+    INT64 previewSection;
+    DWORD pngBytes,thumbWidth,thumbHeight;
+    BYTE reserved636[3936-636]; // Keep the worker's fixed result offsets.
     INT64 panelFrame;
     LONG panelWidth,panelHeight,confirm,masked;
     INT64 output;
     LONG percent;
 } Session;
-_Static_assert(sizeof(Session)<=4096&&offsetof(Session,file)==84&&offsetof(Session,decision)==64&&offsetof(Session,panelFrame)==3936&&offsetof(Session,output)==3960&&offsetof(Session,percent)==3968,"Shared layout must match CaptureSession.cs");
+_Static_assert(sizeof(Session)<=4096&&offsetof(Session,file)==84&&offsetof(Session,afterOptions)==608&&offsetof(Session,revision)==612&&offsetof(Session,previewSection)==616&&offsetof(Session,thumbHeight)==632&&offsetof(Session,decision)==64&&offsetof(Session,panelFrame)==3936&&offsetof(Session,output)==3960&&offsetof(Session,percent)==3968,"Shared layout must match CaptureSession.cs");
 typedef struct { RECT area,tag; WCHAR label[176]; BOOL active,review,holdCue; } SelectionMark;
 static struct {
     Session *ctl;HANDLE section,wake,pixels,decision;DWORD pid;BOOL busy;
@@ -712,6 +715,7 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
     if(shot.decision)ResetEvent(shot.decision);
     Session *s=shot.ctl;
     *s=(Session){.cmd=(LONG)entry->id,.target=(INT64)(INT_PTR)target,
+        .afterOptions=(cfg.after.show?1u:0u)|(cfg.after.clear&&cfg.v[COPY]?2u:0u),
         .decision=(INT64)(INT_PTR)shot.decision,
         .left=GetSystemMetrics(SM_XVIRTUALSCREEN),.top=GetSystemMetrics(SM_YVIRTUALSCREEN),
         .width=GetSystemMetrics(SM_CXVIRTUALSCREEN),.height=GetSystemMetrics(SM_CYVIRTUALSCREEN)};
@@ -751,10 +755,13 @@ static BOOL captureOverlay(UINT cmd){
         return inspectFrame(cmd);
     return FALSE;
 }
+#include "AfterShot.h"
 static LRESULT sessionEvent(UINT m,WPARAM pid){
     if(!shot.ctl||shot.pid!=(DWORD)pid||!shot.busy)return m==FRAME_READY?CANCELLED:0;
     Session *s=shot.ctl;
     if(m==NEXT_REGION)return nextRegion(s);
+    if(m==SHOT_COPIED)return (s->afterOptions&2)&&armShotClear(s->revision);
+    if(m==SHOT_PREVIEW)return (s->afterOptions&1)&&receivePreview(s);
     if(m==SHOT_SAVED){
         if(s->file[0]&&!s->file[MAX_PATH-1])StringCchCopyW(latestShot,MAX_PATH,s->file);
         return TRUE;

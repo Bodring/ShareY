@@ -13,6 +13,11 @@
 #include <wchar.h>
 #include "MarkApi.h"
 #include "../shared/CaptureSeries.h"
+#include "ShotClipboard.h"
+
+extern "C" UINT64 markCopyShot(HWND owner,const void *png,DWORD size,const BYTE *pixels,int width,int height,int stride){
+    return copyShotPixels(owner,png,size,pixels,width,height,stride);
+}
 
 extern "C" int markOverlapRows(const uint8_t *a,const uint8_t *b,int height){
     return syOverlapRows(a,b,height);

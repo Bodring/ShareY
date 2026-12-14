@@ -97,14 +97,23 @@ internal static partial class LiteCapture {
         }
         FinishReady(image,process,save,copy,format);
     }
-    static void FinishReady(SKBitmap image,string process,bool save,bool copy,int format){
+    static void FinishReady(SKBitmap image,string process,bool save,bool copy,int format,Action<SKBitmap,SKData,bool> writer=null){
         Exception issue=null;
         if(save)try{Save(image,Folder(),process,format,Number("Threshold",2048,1,100000));}catch(Exception e){issue=e;}
-        if(copy){
-            try { if(!ClipboardHelpers.CopyImage(image))throw new IOException("Буфер обмена занят. Не удалось скопировать снимок."); }
-            catch(Exception e){issue=issue??e;}
-        }
-        if(issue!=null)throw issue;
+        int flags=AfterFlags;
+        bool expires=copy&&(flags&2)!=0,preview=(flags&1)!=0;
+        SKData png=null;
+        try{
+            if(copy)try{
+                if(expires)png=image.Encode(SKEncodedImageFormat.Png,100)??throw new IOException("Не удалось записать PNG.");
+                (writer??CopyResult)(image,png,expires);
+            }catch(Exception e){issue??=e;}
+            if(issue!=null)throw issue;
+            if(preview&&(save||copy)){
+                png??=image.Encode(SKEncodedImageFormat.Png,100)??throw new IOException("Не удалось записать PNG.");
+                PublishPreview(image,png);
+            }
+        }finally{png?.Dispose();}
         CaptureChime();
     }
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]

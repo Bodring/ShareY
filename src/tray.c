@@ -141,6 +141,7 @@ static void runItem(HWND w,UINT cmd){
         // Screenshots must include the app itself, even when it is the active window.
         if(testing){rawActions++;return;}
         if(cmd==111&&captureTarget&&captureTarget!=GetForegroundWindow())SetForegroundWindow(captureTarget);
+        if(cmd!=SY_OCR)dismissCards(FALSE);
         scheduleShot(w,cmd);
     }
 }
@@ -260,6 +261,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
       case WM_HOTKEY:
         if(a==COUNTDOWN_KEY){if(countdown.escape)cancelShot(w);return 0;}
         dispatchKey(w,a,b);return 0;
+      case SHOT_COPIED:case SHOT_PREVIEW:
       case NEXT_REGION:case CHECK_LAYOUT:case SHOT_SAVED:
       case FRAME_READY:case FINISHED:return sessionEvent(m,a);
       case WM_APP+91:
@@ -285,6 +287,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         }}
         return 0;
       case WM_TIMER:
+        if(a==SHOT_CLEAR_TIMER){tickShotClear(GetTickCount64());return 0;}
         if(a==PK_TIMER){finishImport();return 0;}
         if(a==CAPTURE&&delayedAction){
             if(menuAnchor){SetTimer(w,CAPTURE,100,NULL);return 0;}
@@ -301,6 +304,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         return 0;
       case WM_ENDSESSION: if(!a)break;DestroyWindow(w);return 0;
       case WM_DESTROY:
+        stopAfterActions();
         cancelShot(w);
         recordingOwner=NULL;recordShutdown();if(mainWnd)DestroyWindow(mainWnd);
         if(shot.ctl&&shot.busy)InterlockedExchange(&shot.ctl->phase,CANCELLED);

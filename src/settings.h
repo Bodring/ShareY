@@ -16,6 +16,7 @@ static LPCWSTR appFaces[FIRST_USER_FACE+USER_FACE_COUNT]={L"Segoe UI",L"Segoe UI
 #include "../shared/Commands.h"
 #include "../shared/Preferences.h"
 #include "../shared/Adjustments.h"
+#include "AfterPrefs.h"
 typedef struct {int values[ARRAYSIZE(profileKeys)];BOOL custom;WCHAR name[25];} CapturePreset;
 static void cleanProfileName(WCHAR *s){
     for(WCHAR *p=s;*p;p++)if(*p<32)*p=L' ';
@@ -32,6 +33,7 @@ typedef struct Settings {int v[NSET];HdrPrefs hdr;VideoPrefs video;FilePrefs fil
     ColorLibrary colors;
     int savedRadius;
     int extraKeys[2],captureDelay;
+    AfterPrefs after;
     BOOL manualRadius,hideTips,roundWindow,raised,fillOnly;
 } Settings;
 enum { LEGACY_KEYS=BIND_PICK-BIND_REGION+1 };
@@ -137,6 +139,7 @@ static void readPrefs(void){
        cfg.v[i]=(n<meta[i].min||n>meta[i].max)?meta[i].def:n;
    }
    loadExtraKeys(&cfg,ini);
+   cfg.after=readAfter(ini);
    readColors(&cfg.colors,ini);
    int saved=(int)GetPrivateProfileIntW(L"Lite",L"LastCustomRadius",-1,ini);
    cfg.savedRadius=(saved>=0&&saved<=meta[RADIUS].max)?saved:-1;
@@ -214,6 +217,7 @@ static BOOL storePrefs(const Settings* s){
        WCHAR key[64];StringCchPrintfW(key,64,L"%s=%d\r\n",meta[i].key,v);
        if(FAILED(StringCchCatW(line,ARRAYSIZE(line),key)))return FALSE;
    }
+   if(!writeAfter(&s->after,line,ARRAYSIZE(line)))return FALSE;
    WCHAR capture[100];
    if(FAILED(StringCchPrintfW(capture,ARRAYSIZE(capture),L"KeyOCR=%d\r\nKeyRepeat=%d\r\nCaptureDelay=%d\r\n",
        s->extraKeys[0],s->extraKeys[1],syCaptureDelay(s->captureDelay)))||
