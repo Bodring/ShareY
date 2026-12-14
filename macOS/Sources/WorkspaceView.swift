@@ -215,7 +215,7 @@ private struct WorkspaceContents: View {
     private var foreground: Color { Color(nsColor: prefs.palette(1, light: scheme == .light)) }
     private var background: Color { Color(nsColor: prefs.palette(0, light: scheme == .light)) }
     private var rail: Color { Color.black.opacity(scheme == .dark ? 0.105 : 0.035) }
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.8.0" }
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.8.1" }
 
     var body: some View {
         VStack(spacing: 0) {

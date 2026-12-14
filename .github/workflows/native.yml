@@ -1,6 +1,7 @@
 name: ShareY native checks
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -82,9 +83,28 @@ jobs:
             SHAREY_CHECK_IMAGE=macOS/dist/ShareY-preview.png bash macOS/test.sh
             SHAREY_RESIZE_CHECK=1 bash macOS/memory.sh
           fi
-      - name: Build and test with synthetic data
+      - name: Build both macOS architectures and verify the universal application
         run: |
-          bash macOS/build.sh
+          SHAREY_MAC_ARCH=x86_64 bash macOS/build.sh
+          app=macOS/dist/ShareY.app
+          bin="$app/Contents/MacOS/ShareY"
+          cp "$bin" "$RUNNER_TEMP/ShareY-intel"
+          SHAREY_MAC_ARCH=arm64 bash macOS/build.sh
+          lipo -create "$RUNNER_TEMP/ShareY-intel" "$bin" -output "$RUNNER_TEMP/ShareY-universal"
+          install -m 755 "$RUNNER_TEMP/ShareY-universal" "$bin"
+          lipo -verify_arch arm64 x86_64 "$bin"
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" macOS/dist/ShareY-macOS-universal.zip
+          unzip -tq macOS/dist/ShareY-macOS-universal.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal
+          path: macOS/dist/ShareY-macOS-universal.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Test with synthetic data
+        run: |
           SHAREY_STRESS=1 SHAREY_CHECK_TIMEOUT=1 SHAREY_CHECK_IMAGE=macOS/dist/ShareY-preview.png bash macOS/test.sh
           SHAREY_RESIZE_CHECK=1 bash macOS/memory.sh
           if test -f reference/macOS/dist/memory.csv; then

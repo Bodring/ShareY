@@ -2,11 +2,11 @@
   <img src="src/ShareY.svg" alt="" width="88" height="88">
 </p>
 <h1 align="center">ShareY</h1>
-<p align="center">Снимки экрана, разметка и запись видео для Windows x64</p>
+<p align="center">Снимки экрана, разметка и запись видео для Windows x64 и macOS 15+</p>
 <p align="center">
-  <a href="https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe"><strong>Скачать установщик</strong></a>
-  · <a href="https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z">Скачать Portable</a>
-  · <a href="https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview">Релиз 0.5.16</a>
+  <a href="https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe"><strong>Windows x64 · Установщик</strong></a>
+  · <a href="https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z">Windows x64 · Portable</a>
+  · <a href="https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview">Предварительный выпуск 0.8.1</a>
   · <a href="docs/appearance/README.md">Галерея тем</a>
 </p>
 
@@ -42,7 +42,7 @@
 | **Catppuccin** · Inter · Классические<br>[![Предпросмотр ShareY в теме Catppuccin со значками «Классические»](docs/appearance/catppuccin.png)](docs/appearance/catppuccin-window.png) | **Solarized** · Inter · Pixelarticons<br>[![Предпросмотр ShareY в теме Solarized со значками «Pixelarticons»](docs/appearance/solarized.png)](docs/appearance/solarized-window.png) |
 | **Prism** · IBM Plex Sans · Оптика<br>[![Предпросмотр ShareY в теме Prism со значками «Оптика»](docs/appearance/prism.png)](docs/appearance/prism-window.png) | **Everforest** · IBM Plex Sans · HackerNoon<br>[![Предпросмотр ShareY в теме Everforest со значками «HackerNoon»](docs/appearance/everforest.png)](docs/appearance/everforest-window.png) |
 
-[Скачать шесть тем в ZIP](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Themes.zip) · [Окна настроек, панели редактора и параметры каждой темы](docs/appearance/README.md)
+[Скачать шесть тем в ZIP](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Themes.zip) · [Окна настроек, панели редактора и параметры каждой темы](docs/appearance/README.md)
 
 Распакуйте архив. В разделе **«Внешний вид»** сохраните своё оформление через **«Экспорт темы»**, затем нажмите **«Импорт темы»** и откройте выбранный файл `.ini`. Набор значков из подписи к снимку выберите отдельно в разделе **«Значки и боковая панель»**.
 
@@ -59,7 +59,7 @@
 
 ## Повтор области и серии снимков
 
-В локальной Windows-сборке после 0.5.16 откройте **«Захват»** в окне или меню трея.
+В Windows 0.8.1 откройте **«Захват»** в окне или меню трея.
 
 - **Ctrl + Shift + 8** сразу снимает новый кадр в границах последней прямоугольной области. В редакторе клавиша **R** возвращает рамку для правки. После смены конфигурации мониторов или перезапуска сначала выберите область заново.
 - **Ctrl + Shift + 5** распознаёт текст последнего сохранённого снимка на компьютере и копирует его. При отключённой истории доступен снимок текущего сеанса. Режим «Только буфер» не заменяет последний сохранённый файл.
@@ -167,7 +167,7 @@
 
 ## Как запустить
 
-Для macOS 15 и новее доступна [предварительная сборка из исходников](macOS/README.md).
+Для macOS 15 и новее см. [инструкцию по сборке и запуску](macOS/README.md).
 
 Разработчикам пригодятся [таблица функций Windows и macOS](docs/feature-matrix.md), [план синхронизации](docs/sync-plan.md) и [инструкции по проверке сборок](docs/native-checks.md).
 
@@ -178,16 +178,16 @@
 | Установщик | Запустите файл `.exe` и выберите новую или пустую папку для программы. |
 | Portable | Распакуйте папку `ShareY` целиком и запустите `ShareY.exe`. Оставьте папку `engine` рядом с программой. |
 
-Обе версии используют настройки из `%LOCALAPPDATA%\ShareY`. Контрольные суммы файлов можно сверить с [SHA-256](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-SHA256.txt).
+Обе версии используют настройки из `%LOCALAPPDATA%\ShareY`. Контрольные суммы файлов можно сверить с [SHA-256](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-SHA256.txt).
 
-У релиза 0.5.16 сохранился исходный тег `v0.5.16-preview`. В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и известные ограничения.
+Версия 0.8.1 предназначена для предварительного тестирования. [Стабильная версия Windows 0.5.16](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) остаётся доступной отдельно. В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и известные ограничения.
 
 ## Сборка из исходников
 
 Для Windows x64 понадобятся PowerShell 7, .NET SDK 10 и LLVM-MinGW с утилитами `clang`, `clang++`, `windres` и `llvm-objdump` в `PATH`.
 
 1. Клонируйте репозиторий и откройте его корневую папку в PowerShell.
-2. Скачайте [Portable 0.5.16](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z). Скопируйте содержимое `ShareY\engine` из архива в папку `engine` репозитория. В архиве находятся среда выполнения, библиотеки ShareX, FFmpeg и загрузчик LiteCapture.
+2. Скачайте [Portable 0.8.1](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z). Скопируйте содержимое `ShareY\engine` из архива в папку `engine` репозитория. В архиве находятся среда выполнения, библиотеки ShareX, FFmpeg и загрузчик LiteCapture.
 3. Выполните команду сборки.
 
 ```powershell
