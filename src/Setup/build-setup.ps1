@@ -16,7 +16,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($archiveFile)
 try {
     $items = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
-    foreach ($file in 'ShareY/ShareY.exe','ShareY/engine/LiteCapture.exe','ShareY/engine/LiteCapture.dll','ShareY/engine/ImageExport.dll','ShareY/engine/GalleryWorker.exe') {
+    foreach ($file in 'ShareY/ShareY.exe','ShareY/engine/LiteCapture.exe','ShareY/engine/LiteCapture.dll','ShareY/engine/ImageExport.dll','ShareY/engine/ScreenCapture.dll','ShareY/engine/GalleryWorker.exe') {
         if ($items -notcontains $file) { throw "Missing $file in the portable archive." }
     }
 } finally { $zip.Dispose() }

@@ -42,23 +42,14 @@ static BOOL hdrCanAssign(void){
     HdrMonitor *view=hdrMonitor();
     return view->key&&!view->clone&&(hdrPage.n>1||hdrRule(&ui.edit.hdr,view->key)!=HDR_INHERIT);
 }
-static ULONGLONG hdrDisplayHash(LPCWSTR path){
-    if(!*path)return 0;
-    ULONGLONG hash=14695981039346656037ULL;
-    for(int i=0;i<128&&path[i];i++)hash=(hash^path[i])*1099511628211ULL;
-    return hash;
-}
+#include "DisplayColor.h"
 static int hdrStatus(DISPLAYCONFIG_PATH_TARGET_INFO target){
-    // The newer request has an explicit active color mode (SDR / WCG / HDR).
-    // Avoid requiring an SDK whose target minimum is Windows 11.
-    struct {DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color;DWORD active;} v2={0};
-    v2.color.header=(DISPLAYCONFIG_DEVICE_INFO_HEADER){(DISPLAYCONFIG_DEVICE_INFO_TYPE)15,sizeof(v2),target.adapterId,target.id};
-    if(!DisplayConfigGetDeviceInfo(&v2.color.header))
-        return v2.active==2?H_HDR:v2.active<2?H_SDR:H_UNKNOWN;
-    DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO v1={0};
-    v1.header=(DISPLAYCONFIG_DEVICE_INFO_HEADER){DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,sizeof(v1),target.adapterId,target.id};
-    if(DisplayConfigGetDeviceInfo(&v1.header))return H_UNKNOWN;
-    return v1.advancedColorEnabled?H_ADV:H_SDR;
+    switch(displayColor(target)){
+        case ColorSDR:return H_SDR;
+        case ColorHDR:return H_HDR;
+        case ColorAdvanced:return H_ADV;
+        default:return H_UNKNOWN;
+    }
 }
 static void hdrDetect(void){
     ULONGLONG selected=hdrMonitor()->key;

@@ -4,6 +4,35 @@ using System.Runtime.InteropServices;
 using SkiaSharp;
 
 internal static partial class LiteCapture {
+    // Explicit live probe in an isolated HDR=0 test profile. Compare views
+    // in memory only. Never export screen contents or include pixels in logs.
+    static void CheckSdrMapping(System.Drawing.Rectangle desktop){
+        if(Flag("HDR"))throw new InvalidOperationException("Expected an SDR test profile");
+        int bytes=checked(desktop.Width*desktop.Height*4);
+        if(bytes>256*1024*1024)throw new IOException("SDR test frame too large");
+        IntPtr mapping=CreateFileMappingW(new IntPtr(-1),IntPtr.Zero,4,0,(uint)bytes,null);
+        if(mapping==IntPtr.Zero)throw new IOException("SDR test mapping");
+        try{
+            using var crop=new SKBitmap();
+            using(var frame=Camera().CaptureFullscreen(desktop,true,mapping,out bool direct)){
+                if(!direct||frame.Width!=desktop.Width||frame.Height!=desktop.Height||
+                   !frame.ExtractSubset(crop,new SKRectI(0,0,1,1)))throw new IOException("SDR mapped dimensions");
+            }
+            var view=MapViewOfFile(mapping,4,0,0,(UIntPtr)(uint)bytes);
+            if(view==IntPtr.Zero)throw new IOException("SDR test second view");
+            try{
+                int first=Marshal.ReadInt32(view);
+                if((first>>24)!=-1||first!=Marshal.ReadInt32(crop.GetPixels()))throw new IOException("SDR mapped pixels");
+            }finally{UnmapViewOfFile(view);}
+            CloseHandle(mapping);mapping=IntPtr.Zero;
+            if(crop.GetPixel(0,0).Alpha!=255)throw new IOException("SDR subset lifetime");
+        }finally{if(mapping!=IntPtr.Zero)CloseHandle(mapping);}
+        using var corner=Camera().CaptureArea(new System.Drawing.Rectangle(desktop.Left,desktop.Top,1,1),true);
+        if(corner.Width!=1||corner.Height!=1||corner.GetPixel(0,0).Alpha!=255)
+            throw new IOException("SDR region");
+        Trace("Direct editor mapping, subset after close and single-pixel region OK");
+    }
+
     // Reached only from the synthetic session. No desktop, real files or clipboard.
     static void CheckSeries(){
         if(!testing)throw new InvalidOperationException();

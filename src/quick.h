@@ -1,6 +1,7 @@
 // One private command page per child. Each interactive frame gets
 // its own short-lived mapping. Neither section has a name or a disk file.
 #pragma once
+#include "../shared/ScreenFrame.h"
 enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94, NEXT_REGION=WM_APP+95, SHOT_SAVED=WM_APP+96, CHECK_LAYOUT=WM_APP+97, SHOT_COPIED=WM_APP+98, SHOT_PREVIEW=WM_APP+99 };
 enum { STARTING, PRESENTED, CANCELLED, CROPPED, DRAGGING, FRAME_FAILED };
 typedef struct {
@@ -92,7 +93,7 @@ static void dropPixels(void){
     shot.haveFrame=FALSE;shot.mark=(SelectionMark){0};SetRectEmpty(&shot.monitor);
     shot.pointerKnown=FALSE;SetRectEmpty(&shot.pointerBox);
 }
-// Let GDI read the very same pages the HDR capture worker writes. The source
+// Let GDI read the very same pages the capture worker writes. The source
 // is immutable after FRAME_READY. No second desktop-sized staging bitmap.
 static BOOL mapFrame(HANDLE section){
     Session *s=shot.ctl;
@@ -701,8 +702,8 @@ static BOOL makeSession(void){
     return shot.ctl&&shot.wake;
 }
 static void allocateCaptureFrame(Session *s,BOOL reuse){
-    DWORD64 size=(DWORD64)s->width*s->height*4;
-    if(size>0&&size<=256ull*1024*1024){
+    DWORD size=syScreenFrameBytes(s->width,s->height);
+    if(size){
         SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
         shot.pixels=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,(DWORD)size,NULL);
         if(mapFrame(shot.pixels)){

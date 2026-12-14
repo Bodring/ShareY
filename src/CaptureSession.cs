@@ -1,5 +1,5 @@
 // Local IPC is limited to inherited anonymous handles and a single in-flight frame.
-// Displayed pixels and the editor both use the same HDR-converted bitmap.
+// SDR writes the shared DIB directly. HDR copies its color-corrected result once.
 using System;
 using System.Threading;
 using System.Runtime.InteropServices;
@@ -49,6 +49,7 @@ internal static partial class LiteCapture {
     }
     static SKBitmap StartFrame(){
         presentedNative=false;
+        bool direct=false;
         IntPtr mapping=Marshal.ReadIntPtr(shared,24);
         SKBitmap image=null;
         try{
@@ -61,11 +62,16 @@ internal static partial class LiteCapture {
                 var expected=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
                 bounds=HdrCamera.DesktopBounds(expected);
                 if(bounds!=expected)throw new IOException("Во время выделения изменилась конфигурация дисплеев. Повторите снимок.");
-                image=Camera().CaptureFullscreen(bounds,ReadInt(8) is MultiRegion or ScrollRegion);
+                image=Camera().CaptureFullscreen(bounds,ReadInt(8) is MultiRegion or ScrollRegion,mapping,out direct);
             }
             if(image==null||image.IsEmpty)throw new IOException("Не удалось получить кадр.");
             if(mapping!=IntPtr.Zero&&Phase!=Cancelled&&Phase!=Cropped&&bounds.Left==ReadInt(32)&&bounds.Top==ReadInt(36)&&
                image.Width==ReadInt(40)&&image.Height==ReadInt(44)){
+                if(direct){
+                    int state=Notify(Ready);
+                    presentedNative=state is NativeShown or Dragging;
+                    return image;
+                }
                 using SKBitmap converted=image.ColorType!=SKColorType.Bgra8888?image.Copy(SKColorType.Bgra8888):null;
                 var bgra=converted??image;
                 int size=checked(image.Width*image.Height*4);

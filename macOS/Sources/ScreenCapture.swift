@@ -3,6 +3,7 @@ import ScreenCaptureKit
 
 enum CaptureFailure: LocalizedError {
     case displayUnavailable
+    case frameTooLarge
     case windowUnavailable
     case clipboardUnavailable
     case pngEncoding
@@ -12,6 +13,7 @@ enum CaptureFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .frameTooLarge: "Слишком большой кадр. Выберите меньшую область."
         case .displayUnavailable: "Не удалось найти выбранный дисплей."
         case .windowUnavailable: "У активного приложения нет доступного для захвата окна."
         case .clipboardUnavailable: "Не удалось записать результат в буфер обмена."
@@ -65,7 +67,13 @@ enum ScreenCapture {
     }
 
     static func screenshot(filter: SCContentFilter, region: CGRect? = nil, preferences: Preferences) async throws -> CGImage {
-        let configuration = configuration(for:filter,region:region,hdr:UserDefaults.standard.bool(forKey:"CaptureHDR"))
+        let hdr = UserDefaults.standard.bool(forKey:"CaptureHDR")
+        let configuration = configuration(for:filter,region:region,hdr:hdr)
+        if !hdr {
+            guard let width = Int32(exactly: configuration.width),
+                  let height = Int32(exactly: configuration.height),
+                  syScreenFrameBytes(width, height) != 0 else { throw CaptureFailure.frameTooLarge }
+        }
         configuration.showsCursor = preferences[CURSOR] != 0
         configuration.ignoreShadowsSingleWindow = preferences[SHADOW] == 0
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)

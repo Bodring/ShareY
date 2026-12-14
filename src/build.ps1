@@ -15,6 +15,8 @@ try {
      if($process.ExitCode -ne 0){throw "Icon compiler failed for $pack (exit $($process.ExitCode))"}
    }
  }
+ clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -fno-exceptions -fno-rtti -shared -static -s ScreenCapture.cpp -luser32 -lgdi32 -o ..\engine\ScreenCapture.dll
+ if($LASTEXITCODE){throw 'native screen capture failed'}
  clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -shared -static -s ImageExport.cpp -luser32 -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\ImageExport.dll
  if($LASTEXITCODE){throw 'native export module failed'}
  clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -municode -static -s GalleryWorker.cpp -luser32 -lgdi32 -lruntimeobject -lshcore -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\GalleryWorker.exe
