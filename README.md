@@ -15,10 +15,12 @@ I built ShareY because I often need just one part of my screen and an arrow poin
 
 | Release | Windows x64 | macOS 15 or later |
 | --- | --- | --- |
-| [**0.5.16 · Stable**](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z) | Windows only |
-| [**0.8.1 · Preview**](https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) | [Apple Silicon · ZIP](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip) |
+| [**0.8.1 · Latest**](https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) | [Universal (Intel + Apple Silicon)](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-universal.zip) · [Apple Silicon only](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip) |
+| [**0.5.16 · Previous**](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z) | Windows only |
 
-I'm keeping the Mac version in preview while I test it. The app has an ad hoc signature and hasn't been notarized by Apple, so macOS may block the first launch. [Setup and permissions](#first-run)
+On a Mac, choose **Universal** if you're unsure which chip you have. Both downloads are signed ad hoc and haven’t been notarized by Apple, so macOS may block the first launch. [Setup and permissions](#first-run)
+
+Verify your download with the SHA-256 checksums for [Windows and themes](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-SHA256.txt) or [macOS](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-SHA256.txt).
 
 ## Windows and macOS
 
@@ -61,9 +63,9 @@ By default, screenshots stay on your computer. You can [choose where to save the
 | Pick a color | Ctrl + I | Control + Shift + 7 |
 | Capture the same region again¹ | Ctrl + Shift + 8 | Control + Shift + 8 |
 
-¹ These two shortcuts are available in the 0.8.1 preview.
+¹ I added these two shortcuts in 0.8.1.
 
-When recording MP4 in the preview, you can turn on the microphone and system audio separately. Both are off by default.
+When recording MP4 in 0.8.1, you can turn on the microphone and system audio separately. Both are off by default.
 
 ## Working on both platforms
 
@@ -95,7 +97,7 @@ I compared ShareY 0.5.16 with ShareX 22.5.0 on one Windows 11 PC. Across six lau
 
 ## Build from source
 
-The `main` branch contains the Windows and macOS source for the 0.8.1 preview. For the stable Windows release, use the [0.5.16 source](https://github.com/Bodring/ShareY/tree/v0.5.16-preview).
+The `main` branch contains the Windows and macOS source for ShareY 0.8.1. I kept the original `v0.8.1-preview` tag so existing download links still work.
 
 ```sh
 git clone https://github.com/Bodring/ShareY.git

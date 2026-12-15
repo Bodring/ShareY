@@ -11,10 +11,12 @@
 
 | Версия | Windows x64 | macOS 15 и новее |
 | --- | --- | --- |
-| [**0.5.16 · Стабильная**](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) | [Установщик](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z) | Только Windows |
-| [**0.8.1 · Пре-релиз**](https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview) | [Установщик](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) | [Apple Silicon · ZIP](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip) |
+| [**0.8.1 · Стабильная**](https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview) | [Установщик](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) | [Universal (Intel и Apple Silicon)](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-universal.zip) · [Только Apple Silicon](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip) |
+| [**0.5.16 · Предыдущая**](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) | [Установщик](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z) | Только Windows |
 
-Я пока тестирую версию для Mac. У приложения локальная подпись ad hoc. Оно ещё не прошло нотариальное заверение Apple, поэтому macOS может заблокировать первый запуск.
+Если не знаете, какой процессор у вашего Mac, скачайте **Universal**. У обеих сборок локальная подпись ad hoc. Они ещё не прошли нотариальное заверение Apple, поэтому macOS может заблокировать первый запуск.
+
+Контрольные суммы SHA-256 для 0.8.1 доступны отдельно для [Windows и тем](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-SHA256.txt) и [macOS](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-SHA256.txt).
 
 ## ShareY на Windows и macOS
 
@@ -216,13 +218,13 @@
 | Установщик | Запустите файл `.exe` и выберите новую или пустую папку для программы. |
 | Portable | Распакуйте папку `ShareY` целиком и запустите `ShareY.exe`. Оставьте папку `engine` рядом с программой. |
 
-Обе версии используют настройки из `%LOCALAPPDATA%\ShareY`. Контрольные суммы файлов Windows можно сверить по спискам SHA-256 для [0.8.1](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-SHA256.txt) и [0.5.16](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-SHA256.txt).
+Обе версии используют настройки из `%LOCALAPPDATA%\ShareY`.
 
-У релиза 0.5.16 сохранился исходный тег `v0.5.16-preview`. В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и известные ограничения.
+Я сохранил исходный тег `v0.8.1-preview`, чтобы прежние ссылки на загрузку продолжали работать. В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и известные ограничения.
 
 ## Сборка из исходников
 
-В `main` находятся исходники 0.8.1 для Windows и macOS. Для стабильной версии Windows используйте [исходники 0.5.16](https://github.com/Bodring/ShareY/tree/v0.5.16-preview).
+В `main` находятся исходники ShareY 0.8.1 для Windows и macOS.
 
 ```sh
 git clone https://github.com/Bodring/ShareY.git
