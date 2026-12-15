@@ -3,6 +3,9 @@ import AppKit
 @MainActor
 final class ScreenshotClipboard {
     private var expiration: Task<Void, Never>?
+    #if LAUNCH_CHECKS
+    var willClearForTesting: (() -> Void)?
+    #endif
 
     func cancel() {
         expiration?.cancel()
@@ -21,7 +24,12 @@ final class ScreenshotClipboard {
                 catch { return }
                 guard !Task.isCancelled, let self else { return }
                 self.expiration = nil
-                if board.changeCount == revision { board.clearContents() }
+                if board.changeCount == revision {
+                    #if LAUNCH_CHECKS
+                    self.willClearForTesting?()
+                    #endif
+                    board.clearContents()
+                }
             }
         }
         return true

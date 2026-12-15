@@ -50,25 +50,37 @@ enum LaunchChecks {
         func waitPastShortDelay() async throws {
             try await Task.sleep(for: .milliseconds(180))
         }
-        func checkExpiration() async throws {
+        func checkExpiration(after timeout: Duration, within limit: Duration) async throws {
+            // A sleeping observer can resume after the timer, even if it requested
+            // an earlier wake-up. Check the PNG and time at the actual clear.
+            var clearedAfter: Duration?
             let start = ContinuousClock.now
-            copy(delay)
+            clipboard.willClearForTesting = {
+                let elapsed = start.duration(to: .now)
+                precondition(board.data(forType: .png) == png, "PNG missing before expiry at \(elapsed)")
+                precondition(elapsed >= timeout && elapsed <= limit,
+                             "Clipboard expiry at \(elapsed), expected \(timeout) to \(limit)")
+                clearedAfter = elapsed
+            }
+            defer { clipboard.willClearForTesting = nil }
+            copy(timeout)
             let revision = board.changeCount
-            // The main actor may resume the test before the timer on a busy Mac.
-            // Wait for this write to expire, but still fail if the timer never fires.
-            let deadline = start + .seconds(2)
-            while board.changeCount == revision && ContinuousClock.now < deadline {
+            try await Task.sleep(until: start + timeout, tolerance: .zero, clock: .continuous)
+            while clearedAfter == nil && ContinuousClock.now < start + limit {
                 try await Task.sleep(for: .milliseconds(10))
             }
-            let elapsed = start.duration(to: .now)
-            precondition(board.changeCount != revision && (board.types?.isEmpty ?? true) && elapsed >= delay,
-                         "Private clipboard did not expire as expected after \(elapsed), revision \(revision) -> \(board.changeCount)")
+            guard let elapsed = clearedAfter else {
+                preconditionFailure("Clipboard timer did not fire within \(limit), revision \(revision) -> \(board.changeCount)")
+            }
+            precondition(board.changeCount != revision && (board.types?.isEmpty ?? true),
+                         "Clipboard not empty after expiry at \(elapsed)")
+            print("Private clipboard PNG intact until expiry at \(elapsed) (timeout \(timeout)).")
         }
 
         copy(nil)
         try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
-        try await checkExpiration()
+        try await checkExpiration(after: delay, within: .seconds(2))
         copy(delay)
         board.clearContents()
         precondition(board.setString("Новый текст", forType: .string))
@@ -87,19 +99,13 @@ enum LaunchChecks {
         copy(.seconds(1))
         try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
-        try await checkExpiration()
+        try await checkExpiration(after: delay, within: .seconds(2))
         if ProcessInfo.processInfo.environment["SHAREY_CHECK_TIMEOUT"] == "1",
            UserDefaults.standard.bool(forKey: "CheckClipboardTimer") {
-            let start = ContinuousClock.now
-            copy(Preferences().clipboardTimeout)
-            try await Task.sleep(for: .seconds(29))
-            precondition(board.data(forType: .png) == png)
-            while board.types?.contains(.png) == true && start.duration(to: .now) < .seconds(35) {
-                try await Task.sleep(for: .milliseconds(20))
+            guard let timeout = Preferences().clipboardTimeout, timeout == .seconds(30) else {
+                preconditionFailure("Expected the 30-second clipboard timer")
             }
-            let elapsed = start.duration(to: .now)
-            precondition(elapsed >= .seconds(30) && (board.types?.isEmpty ?? true))
-            print("Private clipboard PNG present at 29s, expired after \(elapsed).")
+            try await checkExpiration(after: timeout, within: .seconds(35))
         }
         print("Private clipboard: off, expiration, text, identical PNG, cancellation and rapid copies passed.")
     }
