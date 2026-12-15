@@ -145,6 +145,11 @@ static void mbValueLabel(WCHAR text[32],int key,int number,BOOL raw){
         StringCchPrintfW(text,32,L"%d%%",MulDiv(number,100,255));
     else StringCchPrintfW(text,32,key==MBP_RADIUS?L"◜ %d":L"%d px",number);
 }
+static void mbPointer(HDC dc,RECT b,int index,COLORREF ink){
+    if(!index){mbStr(dc,b,L"↖",mbp.symbol,ink,DT_CENTER);return;}
+    int side=mbPx(22);
+    DrawIconEx(dc,(b.left+b.right-side)/2,(b.top+b.bottom-side)/2,markPointer(index),side,side,0,NULL,DI_NORMAL);
+}
 static void mbNumeric(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF accent){
     int m=mbp.menu,v=*mbInteger(s,m),lo=mbMinimum(m),hi=mbMaximum(m);
     mbTextAt(dc,12,7,133,24,m==MBP_STRENGTH?barLabel(mbp.tool):mbLabel(m),ink,DT_LEFT);
@@ -181,10 +186,11 @@ static void mbChoices(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
     for(int i=0;i<42;i++){
         RECT r=mbp.key[MBP_ITEM+i];if(IsRectEmpty(&r))break;
         if(menu==MBP_FACE&&i+mbp.scroll>=mbp.total)break;
-        BOOL active=menu==MBP_DASH?s->dash==i:menu==MBP_SYMBOL?!lstrcmpW(s->emoji,mbSymbols[i]):i+mbp.scroll==mbp.focus;
+        BOOL active=menu==MBP_DASH?s->dash==i:menu==MBP_SYMBOL?(mbp.tool==16?s->pointer==i:!lstrcmpW(s->emoji,mbSymbols[i])):i+mbp.scroll==mbp.focus;
         BOOL hot=mbp.hover==MBP_ITEM+i;
         if(active||hot)barButton(dc,r,lb.radius,mix(bg,active?accent:ink,active?19:10),active?accent:mix(bg,ink,10),hot&&mbp.pressed);
         if(menu==MBP_DASH){InflateRect(&r,-mbPx(11),0);mbDash(dc,r,i,ink);}
+        else if(menu==MBP_SYMBOL&&mbp.tool==16)mbPointer(dc,r,i,ink);
         else if(menu==MBP_SYMBOL)mbStr(dc,r,mbSymbols[i],mbp.symbol,ink,DT_CENTER);
         else{
             LPCWSTR face=mbp.faces[mbp.scroll+i];
@@ -227,7 +233,8 @@ static void markBarPaint(HDC dc,RECT clip,const MarkStyle *style){
                     InflateRect(&tile,-max(1,mbPx(3)),-max(1,mbPx(3)));
                     barBox(dc,tile,0,fill,contrast);
                 }
-            }else if(c==MBP_SYMBOL)mbStr(dc,a,style->emoji,mbp.symbol,fg,DT_CENTER);
+            }else if(c==MBP_SYMBOL&&mbp.tool==16)mbPointer(dc,a,style->pointer,fg);
+            else if(c==MBP_SYMBOL)mbStr(dc,a,style->emoji,mbp.symbol,fg,DT_CENTER);
             else if(c==MBP_DASH){InflateRect(&a,-mbPx(4),0);mbDash(dc,a,style->dash,fg);}
             else if(c==MBP_FACE)mbStr(dc,a,style->font,mbp.body,fg,DT_CENTER);
             else{

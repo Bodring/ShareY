@@ -11,7 +11,20 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <wchar.h>
-#include "MarkApi.h"
+#include "MarkGeometry.h"
+#include "../shared/CaptureSeries.h"
+#include "ShotClipboard.h"
+
+extern "C" UINT64 markCopyShot(HWND owner,const void *png,DWORD size,const BYTE *pixels,int width,int height,int stride){
+    return copyShotPixels(owner,png,size,pixels,width,height,stride);
+}
+
+extern "C" int markOverlapRows(const uint8_t *a,const uint8_t *b,int height){
+    return syOverlapRows(a,b,height);
+}
+extern "C" int markSeriesFits(int count,int width,int height){
+    return sySeriesFits(count,width,height);
+}
 
 namespace {
 using namespace Gdiplus;
@@ -35,7 +48,7 @@ static DWORD mixPixels(DWORD d,DWORD s,int a){
                (t*(d&255)+a*(s&255)+127)/255);
 }
 static RECT markBox(const Mark &m){
-    return {lo(m.a.x,m.b.x),lo(m.a.y,m.b.y),hi(m.a.x,m.b.x),hi(m.a.y,m.b.y)};
+    return markLocalBox(&m);
 }
 static DWORD *pixel(const MarkCanvas &s,int x,int y){
     return s.pixels+(size_t)(y-s.y)*s.w+(x-s.x);
@@ -139,18 +152,6 @@ static void magnify(const MarkCanvas &s,RECT r,RECT b,int amount){
 static bool effect(const MarkCanvas &s,const Mark &m,RECT r,RECT bounds,bool rendered=false){
     int amount=clamp(m.style.amount,1,rendered&&(m.tool==19||m.tool==20)?400:50);
     if(IsRectEmpty(&r))return true;
-    if(m.tool==22){
-        const int light=256-(amount*256+25)/50;
-        for(int y=bounds.top;y<bounds.bottom;++y){
-            DWORD *d=pixel(s,bounds.left,y);
-            for(int x=bounds.left;x<bounds.right;++x,++d){
-                if(y>=r.top&&y<r.bottom&&x>=r.left&&x<r.right)continue;
-                DWORD c=*d;
-                *d=0xff000000u|((((c&0xff00ff)*light)>>8)&0xff00ff)|((((c&0x00ff00)*light)>>8)&0x00ff00);
-            }
-        }
-        return true;
-    }
     RECT d;
     if(!IntersectRect(&d,&bounds,&r))return true;
     if(!s.source||s.sourceW<=0||s.sourceH<=0)return false;
@@ -278,7 +279,7 @@ static bool line(Graphics &g,const Mark &m,Pen &pen){
 }
 static float labelPad(const Mark &m){
     int edge=m.style.outlineAlpha>0?clamp(m.style.width,0,40):0;
-    return float(edge+hi(3,clamp(m.style.size,8,160)/6));
+    return float(edge+hi(3,clamp(m.style.size,8,384)/6));
 }
 static float bubbleTail(const Mark &m){
     return m.tool==11?float(clamp(m.style.size/2,6,30)):0.f;
@@ -300,10 +301,40 @@ static bool textPath(GraphicsPath &path,RectF &ink,const Mark &m,int index=-1,Re
     FontFamily *f=family.GetLastStatus()==Ok?&family:&fallback;
     int style=(m.style.bold&&m.tool!=15)?FontStyleBold:FontStyleRegular;
     if(!f->IsStyleAvailable(style))style=FontStyleRegular;
-    int size=clamp(m.style.size,8,160);
+    int size=clamp(m.style.size,8,384);
     StringFormat fmt(StringFormatFlagsNoClip|StringFormatFlagsNoWrap|
                      StringFormatFlagsNoFitBlackBox|StringFormatFlagsMeasureTrailingSpaces);
-    if(path.AddString(txt,-1,f,style,(float)size,PointF(0,0),&fmt)!=Ok)return false;
+    // GraphicsPath has no automatic font fallback. Keep the caption font for
+    // ordinary text and use the system emoji outlines for pictograph runs.
+    auto pictograph=[](const WCHAR *p){
+        return (p[0]>=0xd83c&&p[0]<=0xd83e&&IS_LOW_SURROGATE(p[1]))||
+               (p[0]>=0x2600&&p[0]<=0x27bf);
+    };
+    const WCHAR *first=txt;
+    while(*first&&!pictograph(first))first++;
+    if(*first&&m.tool!=15){
+        FontFamily symbols(L"Segoe UI Emoji");
+        Bitmap surface(1,1,PixelFormat32bppRGB);
+        Graphics layout(&surface);layout.SetPageUnit(UnitPixel);
+        StringFormat typographic(StringFormat::GenericTypographic());
+        typographic.SetFormatFlags(typographic.GetFormatFlags()|StringFormatFlagsMeasureTrailingSpaces);
+        Font base(f,float(size),style,UnitPixel);
+        float x=0,y=0;
+        for(auto p=txt;*p;){
+            if(*p==L'\n'){x=0;y+=base.GetHeight(96.f);p++;continue;}
+            bool special=pictograph(p);auto begin=p;
+            do{
+                p+=IS_HIGH_SURROGATE(p[0])&&IS_LOW_SURROGATE(p[1])?2:1;
+                if(special&&*p==0xfe0f)p++;
+            }while(*p&&*p!=L'\n'&&pictograph(p)==special);
+            auto *family=special?&symbols:f;int weight=special?FontStyleRegular:style;
+            Font run(family,float(size),weight,UnitPixel);
+            RectF measured;
+            if(path.AddString(begin,int(p-begin),family,weight,float(size),PointF(x,y),&typographic)!=Ok||
+               layout.MeasureString(begin,int(p-begin),&run,PointF(0,0),&typographic,&measured)!=Ok)return false;
+            x+=measured.Width;
+        }
+    }else if(path.AddString(txt,-1,f,style,(float)size,PointF(0,0),&fmt)!=Ok)return false;
     if(path.GetPointCount()&&path.GetBounds(&ink)!=Ok)return false;
     if(m.tool!=10&&m.tool!=11)return true;
     // A typographic line box keeps the baseline fixed while the user types.
@@ -398,7 +429,7 @@ static bool image(Graphics &g,Bitmap *src,RectF b,int a){
     return g.DrawImage(src,b,0.f,0.f,float(src->GetWidth()),float(src->GetHeight()),UnitPixel,&opt)==Ok;
 }
 
-// Colour glyphs via the installed Segoe UI Emoji font. DirectWrite and
+// Colour glyphs via installed fonts only. DirectWrite and
 // Direct2D are loaded only when an emoji is actually placed on a capture.
 struct FaceBitmap {
     WCHAR name[16];
@@ -408,7 +439,16 @@ struct FaceBitmap {
 constexpr int tileSize=192;
 static FaceBitmap faces[8];
 static int nextFace;
-static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
+static bool hasAppleEmoji(IDWriteFactory *write){
+    IDWriteFontCollection *fonts=nullptr;
+    if(FAILED(write->GetSystemFontCollection(&fonts)))return false;
+    UINT32 index=0;
+    BOOL present=FALSE;
+    HRESULT status=fonts->FindFamilyName(L"Apple Color Emoji",&index,&present);
+    fonts->Release();
+    return SUCCEEDED(status)&&present;
+}
+static bool rasterFace(FaceBitmap &entry,const WCHAR *text,bool preferApple=true){
     typedef HRESULT (WINAPI *MakeFactory)(D2D1_FACTORY_TYPE,REFIID,const D2D1_FACTORY_OPTIONS*,void**);
     typedef HRESULT (WINAPI *MakeWrite)(DWRITE_FACTORY_TYPE,REFIID,IUnknown**);
     HMODULE d2d=LoadLibraryExW(L"d2d1.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -433,11 +473,12 @@ static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
     props.pixelFormat.alphaMode=D2D1_ALPHA_MODE_PREMULTIPLIED;
     props.dpiX=props.dpiY=96;
     RECT clip={0,0,tileSize,tileSize};
-    bool ok=false;
+    bool ok=false,apple=false;
     if(makeFactory&&makeWrite&&old&&old!=HGDI_ERROR&&p&&
        SUCCEEDED(makeFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,__uuidof(ID2D1Factory),nullptr,(void**)&factory))&&
        SUCCEEDED(makeWrite(DWRITE_FACTORY_TYPE_ISOLATED,__uuidof(IDWriteFactory),(IUnknown**)&write))&&
-       SUCCEEDED(write->CreateTextFormat(L"Segoe UI Emoji",nullptr,DWRITE_FONT_WEIGHT_NORMAL,
+       SUCCEEDED(write->CreateTextFormat((apple=preferApple&&hasAppleEmoji(write))?
+                  L"Apple Color Emoji":L"Segoe UI Emoji",nullptr,DWRITE_FONT_WEIGHT_NORMAL,
                   DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,144.f,L"en-us",&font))&&
        SUCCEEDED(factory->CreateDCRenderTarget(&props,&rt))&&SUCCEEDED(rt->BindDC(dc,&clip))&&
        SUCCEEDED(rt->CreateSolidColorBrush(D2D1_COLOR_F{.07f,.07f,.07f,1.f},&brush))){
@@ -452,13 +493,17 @@ static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
                      D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
         if(SUCCEEDED(rt->EndDraw())){
             GdiFlush();
+            // A family may be listed but its colour format unsupported by this renderer.
+            bool colour=false;
             int l=tileSize,t=tileSize,r=0,b=0;
             for(int y=0;y<tileSize;++y)for(int x=0;x<tileSize;++x){
-                if(p[y*tileSize+x]>>24){
+                DWORD pixel=p[y*tileSize+x];
+                if(pixel>>24){
+                    if(GetRValue(pixel)!=GetGValue(pixel)||GetGValue(pixel)!=GetBValue(pixel))colour=true;
                     l=lo(l,x);t=lo(t,y);r=hi(r,x+1);b=hi(b,y+1);
                 }
             }
-            if(r>l&&b>t){
+            if(r>l&&b>t&&(!apple||colour)){
                 entry.pixels=(DWORD*)malloc(tileSize*tileSize*sizeof(DWORD));
                 if(entry.pixels){
                     memcpy(entry.pixels,p,tileSize*tileSize*sizeof(DWORD));
@@ -478,6 +523,7 @@ static bool rasterFace(FaceBitmap &entry,const WCHAR *text){
     if(dc)DeleteDC(dc);
     if(dw)FreeLibrary(dw);
     if(d2d)FreeLibrary(d2d);
+    if(apple&&!ok)return rasterFace(entry,text,false);
     return ok;
 }
 static FaceBitmap *face(const WCHAR *text){
@@ -489,6 +535,36 @@ static FaceBitmap *face(const WCHAR *text){
     return rasterFace(v,text)?&v:nullptr;
 }
 
+// Draw the installed cursor over black and white to recover its coverage,
+// including monochrome system pointers. Shared cursor handles belong to Windows.
+static bool drawPointer(Graphics &g,RectF b,int id){
+    constexpr int side=48;
+    BITMAPINFO info={};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth=side;info.bmiHeader.biHeight=-2*side;
+    info.bmiHeader.biBitCount=32;info.bmiHeader.biPlanes=1;
+    HDC dc=CreateCompatibleDC(NULL);if(!dc)return false;
+    void *bits=nullptr;
+    HBITMAP bmp=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,NULL,0);
+    bool ok=false;
+    if(bmp&&bits){
+        auto old=SelectObject(dc,bmp);
+        PatBlt(dc,0,0,side,side,BLACKNESS);PatBlt(dc,0,side,side,side,WHITENESS);
+        HCURSOR cursor=markPointer(id);
+        if(cursor&&DrawIconEx(dc,0,0,cursor,side,side,0,NULL,DI_NORMAL)&&
+           DrawIconEx(dc,0,side,cursor,side,side,0,NULL,DI_NORMAL)){
+            GdiFlush();
+            DWORD *px=(DWORD*)bits;
+            for(int i=0;i<side*side;i++){
+                int a=alpha(255+int(px[i]&255)-int(px[i+side*side]&255));
+                px[i]=(px[i]&0xffffff)|(DWORD(a)<<24);
+            }
+            Bitmap icon(side,side,side*4,PixelFormat32bppPARGB,(BYTE*)bits);
+            ok=image(g,&icon,b,255);
+        }
+        SelectObject(dc,old);
+    }
+    if(bmp)DeleteObject(bmp);DeleteDC(dc);return ok;
+}
 static bool draw(Graphics &g,const Mark &m,RECT box){
     RectF b((float)box.left,(float)box.top,float(box.right-box.left),float(box.bottom-box.top));
     const MarkStyle &s=m.style;
@@ -517,8 +593,9 @@ static bool draw(Graphics &g,const Mark &m,RECT box){
         }
         return label(g,b,m);
     }
-    case 13:return image(g,(Bitmap*)m.image,b,s.alpha);
+    case 13:return !m.image||image(g,(Bitmap*)m.image,b,s.alpha);
     case 16:{
+        if(s.pointer&&drawPointer(g,b,s.pointer))return true;
         static const float points[][2]={{0,0},{.015f,.82f},{.29f,.63f},{.53f,1},{.73f,.91f},{.49f,.55f},{.88f,.51f}};
         PointF p[7];
         for(int i=0;i<7;++i)p[i]=PointF(b.X+b.Width*points[i][0],b.Y+b.Height*points[i][1]);
@@ -553,6 +630,7 @@ static void *detachedImage(Bitmap &src,int *w,int *h){
 }
 } // namespace
 
+#include "MarkEffects.h"
 BOOL markPaintStart(void){
     if(gdipToken)return TRUE;
     Gdiplus::GdiplusStartupInput input;
@@ -617,15 +695,21 @@ static BOOL paintVector(const MarkCanvas &s,const Mark *m,RECT box,const RECT *a
         Gdiplus::Matrix project(sx,0,0,sy,-area->left*sx,-area->top*sy);
         if(g.SetTransform(&project)!=Gdiplus::Ok)return FALSE;
     }else g.TranslateTransform(-float(s.x),-float(s.y));
+    if(m->angle){
+        Gdiplus::Matrix turn;
+        if(turn.RotateAt(float(m->angle*180/MARK_PI),Gdiplus::PointF(float(midX(box)),float(midY(box))))!=Gdiplus::Ok||
+           g.MultiplyTransform(&turn,Gdiplus::MatrixOrderPrepend)!=Gdiplus::Ok)return FALSE;
+    }
     return draw(g,*m,box);
 }
 BOOL markPaint(MarkCanvas *surface,const Mark *m){
-    if(!surface||!m||!surface->pixels||surface->w<=0||surface->h<=0||surface->w>32767||surface->h>32767)return FALSE;
+    if(!surface||!m||!surface->pixels||surface->w<=0||surface->h<=0||surface->w>32768||surface->h>32768)return FALSE;
     const MarkCanvas &s=*surface;
     RECT box=markBox(*m);
     RECT bounds={s.x,s.y,s.x+s.w,s.y+s.h};
     if(m->tool==14||(m->tool>=18&&m->tool<=22)){
-        if(!effect(s,*m,box,bounds))return FALSE;
+        if(m->tool==22)return markPaintLights(surface,m,1,nullptr);
+        if(!maskedEffect(s,*m,box,bounds))return FALSE;
         if(m->tool!=21||!m->style.width||!m->style.alpha)return TRUE;
     }
     return paintVector(s,m,box,nullptr);
@@ -646,8 +730,24 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
         const Mark &m=marks[i];
         if(m.tool!=14&&(m.tool<18||m.tool>22))continue;
         RECT box=markBox(m),visible;
-        if(m.tool==22){dst[i]={px(box.left),py(box.top),px(box.right),py(box.bottom)};continue;}
-        if(!IntersectRect(&visible,&area,&box))continue;
+        if(m.tool==22)continue;
+        RECT footprint=turnedBox(box,m.angle);
+        if(!IntersectRect(&visible,&area,&footprint))continue;
+        if(m.angle){
+            RECT r={px(box.left),py(box.top),px(box.right),py(box.bottom)};
+            if(IsRectEmpty(&r))return FALSE;
+            dst[i]=r;
+            RECT full={0,0,w,h},needed=turnedBox(r,m.angle),clipped;
+            if(!IntersectRect(&clipped,&full,&needed)){dst[i]={};continue;}
+            UnionRect(&samples,&samples,&clipped);
+            if(m.tool==14){
+                src[i]={px(m.src.x),py(m.src.y)};
+                RECT sampleBox={src[i].x,src[i].y,src[i].x+r.right-r.left,src[i].y+r.bottom-r.top};
+                if(!IntersectRect(&clipped,&sampleBox,&full)||!EqualRect(&clipped,&sampleBox))return FALSE;
+                UnionRect(&samples,&samples,&sampleBox);
+            }
+            continue;
+        }
         if(m.tool!=14&&!EqualRect(&visible,&box))return FALSE;
         RECT r={px(visible.left),py(visible.top),px(visible.right),py(visible.bottom)};
         if(IsRectEmpty(&r))return FALSE;
@@ -682,7 +782,7 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
     BOOL ok=TRUE;
     for(int i=0;i<count&&ok;i++){
         const Mark &m=marks[i];
-        if((m.tool==10||m.tool==11)&&(!m.text||!*m.text))continue;
+        if(m.tool==22||((m.tool==10||m.tool==11)&&(!m.text||!*m.text)))continue;
         if(m.tool==14||(m.tool>=18&&m.tool<=22)){
             if(!IsRectEmpty(dst+i)){
                 Mark local=m;
@@ -692,11 +792,11 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
                     int amount=clamp(m.style.amount,m.tool==20?2:1,50);
                     local.style.amount=hi(MulDiv(amount,w,aw),MulDiv(amount,h,ah));
                 }
-                ok=effect(s,local,dst[i],bounds,true);
+                ok=maskedEffect(s,local,dst[i],bounds,true);
             }
             if(!ok||m.tool!=21||!m.style.width||!m.style.alpha)continue;
         }
         ok=paintVector(out,&m,markBox(m),&area);
     }
-    free(copy);return ok;
+    free(copy);return ok&&markPaintLights(surface,marks,count,&area);
 }

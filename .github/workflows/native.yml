@@ -1,0 +1,151 @@
+name: ShareY native checks
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'c63684a049a1db804927e8545df7ffe41d766118' }}
+          path: baseline
+          persist-credentials: false
+      - name: Verify and extract LLVM-MinGW
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          $name = 'llvm-mingw-20261202-ucrt-x86_64'
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.zip" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158') { throw 'Unexpected compiler checksum' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Check portable code and compile native Windows components
+        run: |
+          clang -std=c17 -O2 -Wall -Wextra -Werror shared/tests/contracts.c -o contracts.exe
+          if ($LASTEXITCODE) { throw 'Shared test compilation failed' }
+          .\contracts.exe
+          if ($LASTEXITCODE) { throw 'Shared tests failed' }
+          .\src\build.ps1 -TrayOnly
+          .\src\tests\integration.ps1
+          .\baseline\src\build.ps1 -TrayOnly
+          llvm-size -A baseline/ShareY.exe ShareY.exe
+      - name: Compare memory on the same desktop
+        run: |
+          $session = (Get-Process -Id $PID).SessionId
+          if (!(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)) {
+            '::warning::No interactive Explorer tray. Windows memory comparison was skipped.'
+            'Windows memory not measured. Run docs/performance/check-tray.ps1 on a Windows desktop.' >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          .\docs\performance\check-tray.ps1 -ShareY .\ShareY.exe -BaselineShareY .\baseline\ShareY.exe
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: windows-tray-measurements
+          path: tray-delta.csv
+          if-no-files-found: ignore
+
+  macos:
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check portable code
+        run: |
+          clang -std=c17 -O2 -Wall -Wextra -Werror shared/tests/contracts.c -o "$RUNNER_TEMP/contracts"
+          "$RUNNER_TEMP/contracts"
+      - uses: actions/checkout@v6
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: reference
+          persist-credentials: false
+      - name: Capture base revision on the same Mac
+        if: github.event_name == 'pull_request'
+        run: |
+          if test -f reference/macOS/test.sh && test -f reference/macOS/memory.sh; then
+            cd reference
+            SHAREY_CHECK_IMAGE=macOS/dist/ShareY-preview.png bash macOS/test.sh
+            SHAREY_RESIZE_CHECK=1 bash macOS/memory.sh
+          fi
+      - name: Build and verify the Apple Silicon application
+        run: |
+          SHAREY_MAC_ARCH=arm64 bash macOS/build.sh
+          app=macOS/dist/ShareY.app
+          test "$(lipo -archs "$app/Contents/MacOS/ShareY")" = arm64
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" macOS/dist/ShareY-macOS-arm64.zip
+          unzip -tq macOS/dist/ShareY-macOS-arm64.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macos-arm64
+          path: macOS/dist/ShareY-macOS-arm64.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Build and verify the universal macOS application
+        run: |
+          app=macOS/dist/ShareY.app
+          bin="$app/Contents/MacOS/ShareY"
+          cp "$bin" "$RUNNER_TEMP/ShareY-arm64"
+          SHAREY_MAC_ARCH=x86_64 bash macOS/build.sh
+          lipo -create "$RUNNER_TEMP/ShareY-arm64" "$bin" -output "$RUNNER_TEMP/ShareY-universal"
+          install -m 755 "$RUNNER_TEMP/ShareY-universal" "$bin"
+          lipo "$bin" -verify_arch arm64 x86_64
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" macOS/dist/ShareY-macOS-universal.zip
+          unzip -tq macOS/dist/ShareY-macOS-universal.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal
+          path: macOS/dist/ShareY-macOS-universal.zip
+          if-no-files-found: error
+          compression-level: 0
+      - name: Test with synthetic data
+        run: |
+          SHAREY_STRESS=1 SHAREY_CHECK_TIMEOUT=1 SHAREY_CHECK_IMAGE=macOS/dist/ShareY-preview.png bash macOS/test.sh
+          SHAREY_RESIZE_CHECK=1 bash macOS/memory.sh
+          if test -f reference/macOS/dist/memory.csv; then
+            xcrun swiftc -O macOS/Tests/Compare.swift -o "$RUNNER_TEMP/compare"
+            "$RUNNER_TEMP/compare" reference/macOS/dist macOS/dist
+          fi
+          cat docs/feature-matrix.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: macos-interface-previews
+          path: |
+            macOS/dist/ShareY-preview*.png
+            macOS/dist/memory.csv
+            macOS/dist/visual-diff.csv
+            reference/macOS/dist/ShareY-preview*.png
+          if-no-files-found: warn
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check portable code under GCC and Clang
+        run: |
+          for cc in gcc clang; do
+            "$cc" -std=c17 -O2 -Wall -Wextra -Werror shared/tests/contracts.c -o "$RUNNER_TEMP/contracts"
+            "$RUNNER_TEMP/contracts"
+          done

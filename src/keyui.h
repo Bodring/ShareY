@@ -1,14 +1,14 @@
 #pragma once
 // The edit mode only observes messages addressed to the currently focused button.
 #define KEY_BUTTON 510
-#define KEY_RESET 516
-#define KEY_RETRY 517
+#define KEY_RESET 518
+#define KEY_RETRY 519
 #define KEY_RESTORE 520
 static void requestSave(void);
 static int keyEditing=-1,keyResetHint=-1;
 static WCHAR keyError[152];
-enum { KEY_ROW_HEIGHT=44, KEY_NOTE_Y=626 };
-static const int keyTop[KEY_COUNT]={209,253,297,385,429,517};
+enum { KEY_ROW_HEIGHT=37, KEY_NOTE_Y=626 };
+static const int keyTop[KEY_COUNT]={203,240,277,390,427,504,541,314};
 static LPCWSTR bindingText(int index){
     static const LPCWSTR labels[][LANG_COUNT]={
         {L"Снимки экрана",L"Screenshots",L"Bildschirmfotos",L"Capturas de pantalla",L"Captures d’écran",L"屏幕截图"},
@@ -45,20 +45,21 @@ static LRESULT CALLBACK resetFocus(HWND w,UINT msg,WPARAM a,LPARAM b,UINT_PTR su
     return DefSubclassProc(w,msg,a,b);
 }
 static void updateKeyReset(int i){
-    int k=BIND_REGION+i;
     HWND button=GetDlgItem(mainWnd,KEY_RESTORE+i);
     if(!button)return;
-    BOOL changed=ui.edit.v[k]!=meta[k].def;
+    BOOL changed=keyValue(&ui.edit,i)!=keyDefault(i);
     if(!changed&&GetFocus()==button)SetFocus(GetDlgItem(mainWnd,KEY_BUTTON+i));
     if(!!IsWindowEnabled(button)!=changed)EnableWindow(button,changed);
     WCHAR shortcut[96],title[180];
-    keyDescription(meta[k].def,shortcut,ARRAYSIZE(shortcut));
+    keyDescription(keyDefault(i),shortcut,ARRAYSIZE(shortcut));
     StringCchPrintfW(title,ARRAYSIZE(title),bindingText(2),keyName[i],shortcut);
     SetWindowTextW(button,title);
 }
 static void keyControls(void){
     toggle(4,KEYS,T(20),123);
-    for(int i=0;i<KEY_COUNT;i++){
+    static const int order[KEY_COUNT]={0,1,2,7,3,4,5,6};
+    for(int j=0;j<KEY_COUNT;j++){
+        int i=order[j];
         int y=keyTop[i]+(KEY_ROW_HEIGHT-32)/2;
         HWND button=item(4,KEY_BUTTON+i,keyName[i],746,y,230,32,-1);
         if(button)SetWindowSubclass(button,bindingFocus,2,(DWORD_PTR)i);
@@ -66,8 +67,8 @@ static void keyControls(void){
         if(reset)SetWindowSubclass(reset,resetFocus,3,(DWORD_PTR)i);
         updateKeyReset(i);
     }
-    item(4,KEY_RESET,T(21),614,578,186,34,-1);
-    item(4,KEY_RETRY,T(22),808,578,168,34,-1);
+    item(4,KEY_RESET,T(21),614,585,186,34,-1);
+    item(4,KEY_RETRY,T(22),808,585,168,34,-1);
 }
 static void paintKeys(HDC d){
     static unsigned labels=LANG_COUNT;
@@ -76,21 +77,21 @@ static void paintKeys(HDC d){
         for(int i=0;i<KEY_COUNT;i++)updateKeyReset(i);
     }
     row(d,112,52,T(24),T(25),80);
-    section(d,180,bindingText(0));
-    section(d,356,T(59));
-    section(d,488,bindingText(1));
+    section(d,172,bindingText(0));
+    section(d,358,T(59));
+    section(d,472,bindingText(1));
     unsigned conflicts=keyConflicts();
     COLORREF warning=ui.edit.side==1?RGB(154,74,4):RGB(255,184,110);
     int l=ui.left,r=ui.right;
     for(int i=0;i<KEY_COUNT;i++){
-        int value=ui.edit.v[BIND_REGION+i];
+        int value=keyValue(&ui.edit,i);
         row(d,keyTop[i],KEY_ROW_HEIGHT,keyName[i],NULL,419);
         LPCWSTR status=T(26);
         COLORREF fg=ui.dim;
         if(i==keyEditing){status=T(27);fg=ui.accent;}
         else if(!value)status=T(28);
         else if(!ui.edit.v[KEYS])status=T(29);
-        else if(value!=cfg.v[BIND_REGION+i]||!cfg.v[KEYS])status=T(30);
+        else if(value!=keyValue(&cfg,i)||!cfg.v[KEYS])status=T(30);
         else if(conflicts&(1u<<i)){status=T(31);fg=warning;}
         textAt(d,r-405,keyTop[i],124,KEY_ROW_HEIGHT,status,ui.small,fg,DT_RIGHT);
     }
@@ -106,8 +107,8 @@ static void paintKeys(HDC d){
 }
 static BOOL drawKey(HDC d,int id,int w,int h,BOOL hover){
     if(id>=KEY_RESTORE&&id<KEY_RESTORE+KEY_COUNT){
-        int k=BIND_REGION+id-KEY_RESTORE;
-        if(ui.edit.v[k]==meta[k].def)return TRUE;
+        int index=id-KEY_RESTORE;
+        if(keyValue(&ui.edit,index)==keyDefault(index))return TRUE;
         BOOL hot=hover||GetFocus()==GetDlgItem(mainWnd,id);
         if(hot)buttonBox(d,0,0,w,h,radiusFor(h),ui.hi,ui.edge,FALSE);
         if(!packDraw(d,L"common/refresh",u(9),u(9),u(14),hot?ui.accent:ui.dim))
@@ -119,7 +120,7 @@ static BOOL drawKey(HDC d,int id,int w,int h,BOOL hover){
     BOOL active=keyEditing>=0&&id==KEY_BUTTON+keyEditing;
     if(id<KEY_RESET){
         if(active)StringCchCopyW(value,ARRAYSIZE(value),T(37));
-        else keyDescription(ui.edit.v[BIND_REGION+id-KEY_BUTTON],value,ARRAYSIZE(value));
+        else keyDescription(keyValue(&ui.edit,id-KEY_BUTTON),value,ARRAYSIZE(value));
     }else GetDlgItemTextW(mainWnd,id,value,ARRAYSIZE(value));
     buttonBox(d,0,0,w,h,radiusFor(h),hover||active?ui.hi:ui.fill,active?ui.accent:ui.edge,active);
     textAt(d,5,0,w-10,h,value,ui.number,active?ui.accent:ui.fg,DT_CENTER);
@@ -133,17 +134,17 @@ static BOOL canResetKey(int i,int value){
     UnregisterHotKey(trayWnd,KEY_ID+KEY_COUNT);return TRUE;
 }
 static void resetOneKey(int i){
-    int k=BIND_REGION+i,prior=ui.edit.v[k],value=meta[k].def;
+    int prior=keyValue(&ui.edit,i),value=keyDefault(i);
     if(prior==value)return;
     int duplicate=keyDuplicate(&ui.edit,i,value);
     if(duplicate>=0){
         StringCchPrintfW(keyError,ARRAYSIZE(keyError),T(39),keyName[duplicate]);return;
     }
     if(canResetKey(i,value)){
-        ui.edit.v[k]=value;requestSave();
+        setKeyValue(&ui.edit,i,value);requestSave();
         if(!cfg.v[KEYS]||boundKeys[i]==value){updateKeyReset(i);return;}
         // Another application could have claimed the shortcut during save.
-        ui.edit.v[k]=prior;requestSave();
+        setKeyValue(&ui.edit,i,prior);requestSave();
     }
     WCHAR shortcut[96];keyDescription(value,shortcut,ARRAYSIZE(shortcut));
     StringCchPrintfW(keyError,ARRAYSIZE(keyError),bindingText(3),shortcut);
@@ -156,7 +157,7 @@ static BOOL keyAction(int id){
     int old=keyEditing;endKeyEdit();
     if(id==KEY_RETRY)syncKeys();
     else if(id==KEY_RESET){
-        for(int i=0;i<KEY_COUNT;i++)ui.edit.v[BIND_REGION+i]=meta[BIND_REGION+i].def;
+        for(int i=0;i<KEY_COUNT;i++)setKeyValue(&ui.edit,i,keyDefault(i));
         requestSave();
         for(int i=0;i<KEY_COUNT;i++)updateKeyReset(i);
     }else if(old!=id-KEY_BUTTON){
@@ -173,7 +174,7 @@ static void assignBinding(int value){
     }else if(conflict>=0){
         StringCchPrintfW(keyError,ARRAYSIZE(keyError),T(39),keyName[conflict]);
     }else{
-        endKeyEdit();ui.edit.v[BIND_REGION+index]=value;
+        endKeyEdit();setKeyValue(&ui.edit,index,value);
         requestSave();updateKeyReset(index);
     }
     repaint();

@@ -66,7 +66,7 @@ static void alCreate(void){
     AlFile *one=alByPath(al->bookTarget);
     if(al->bookTarget&&!one){alNew(FALSE);return;}
     alNew(FALSE);alAssign(freeIndex,TRUE,one);if(!al)return;
-    al->tab=2;al->album=freeIndex;al->filter=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
+    al->tab=2;al->album=freeIndex;al->filter=al->period=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
 }
 static void alForget(int k){
     if(k<0||k>=AL_BOOKS||MessageBoxW(mainWnd,gw(GW_CONFIRM),gw(GW_SETS),MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION)!=IDYES||!al)return;
@@ -186,7 +186,7 @@ static AlHit alAt(POINT pt){
     return (AlHit){0};
 }
 static void alTab(int tab){
-    al->tab=tab;al->filter=0;
+    al->tab=tab;
     if(tab==2&&al->album<0)for(int i=0;i<AL_BOOKS;i++)if(*al->w->prefs.names[i]){al->album=i;break;}
     alReset();al->findDate=0;
 }
@@ -208,7 +208,7 @@ static BOOL alMouse(UINT msg,LPARAM b){
     POINT p={logical(GET_X_LPARAM(b)),logical(GET_Y_LPARAM(b))},pt={GET_X_LPARAM(b),GET_Y_LPARAM(b)};
     ClientToScreen(mainWnd,&pt);
     AlHit hit=alAt(p);int id=hit.id,idx=hit.idx;
-    BOOL popup=id==AH_ACTIONS||id==AH_CAPTURE||id==AH_OCR||id==AH_SEND||id==AH_ROOT||id==AH_YEAR||id==AH_BOOK||id==AH_SET||id==AH_ADD;
+    BOOL popup=id==AH_OPTIONS||id==AH_ACTIONS||id==AH_CAPTURE||id==AH_OCR||id==AH_SEND||id==AH_ROOT||id==AH_YEAR||id==AH_BOOK||id==AH_SET||id==AH_ADD;
     if(msg==WM_LBUTTONDOWN&&popup){
         SetFocus(mainWnd);SetCapture(mainWnd);al->pressed=id;return TRUE;
     }
@@ -253,7 +253,8 @@ static BOOL alMouse(UINT msg,LPARAM b){
             if(!al->selected){if(idx>=0&&idx<al->n)al->focus=al->cells[idx].file;break;}
             // Fall through. Once a check is on, the whole tile toggles it.
         case AH_CHECK:alSelect(idx,TRUE,GetKeyState(VK_SHIFT)<0);break;
-        case AH_FAV:if(idx<al->n)alStar(al->cells[idx].file);break;
+        case AH_FAV:if(idx>=0&&idx<al->n)alStar(al->cells[idx].file);break;
+        case AH_OPTIONS:alOptions(pt);break;
         case AH_ROOT:alFolders(pt);break;
         case AH_REFRESH:changePage(0);break;
         case AH_FILTER:al->filter=idx;alReset();break;

@@ -1,7 +1,8 @@
 #pragma once
 // Inline native properties. One geometry table for drawing and hit-testing.
 // No child windows or modal loop. The parent owns history and style persistence.
-#include "MarkApi.h"
+#include "MarkGeometry.h"
+#include "../shared/Tools.h"
 #include <stdlib.h>
 enum {
     MBP_STROKE=1, MBP_FILL, MBP_OUTLINE, MBP_WIDTH, MBP_RADIUS, MBP_DASH,
@@ -25,22 +26,7 @@ static struct {
     double hue,sat,val,cachedHue;
     WCHAR input[LF_FACESIZE];
 } mbp;
-static LPCWSTR const mbSymbols[]={
-    L"😀",L"😃",L"😂",L"😊",L"😉",L"😍",L"😎",L"🥳",L"🤔",L"😲",L"😅",L"😭",
-    L"😡",L"🙄",L"🤗",L"🙃",L"😱",L"😴",L"👍",L"👎",L"👏",L"🙏",L"👌",L"✌",
-    L"👀",L"👋",L"💪",L"🔥",L"❤",L"💔",L"⭐",L"⚡",L"💡",L"📌",L"🚀",L"🎉",
-    L"✅",L"❌",L"⚠",L"❓",L"⏰",L"💬"
-};
-// Standard 24-bit sRGB swatches. Transparency is a separate control.
-static DWORD const mbColors[]={
-    0xff5252,0xff4081,0x2196f3,0x00bcd4,0xb0bec5,0x202124,
-    0xe53935,0xe91e63,0x1976d2,0x00796b,0x78909c,0x414141,
-    0xff7043,0xc2185b,0x7986cb,0x26c6da,0x607d8b,0x666666,
-    0xf4511e,0x9c27b0,0x5c6bc0,0x5f9ea0,0x455a64,0x999999,
-    0xff9800,0xba68c8,0x673ab7,0x009688,0x4caf50,0xbdbdbd,
-    0xffc107,0xab47bc,0x512da8,0x00c853,0x8bc34a,0xe0e0e0,
-    0xffeb3b,0x8e24aa,0x4527a0,0x00897b,0x388e3c,0xffffff
-};
+#include "../shared/MarkPalette.h"
 static COLORREF mbSwatch(int index){
     DWORD c=mbColors[index];return RGB(c>>16,c>>8,c);
 }
@@ -76,7 +62,7 @@ static BOOL mbIsNumber(int c){
 static int mbMaximum(int c){
     switch(c){
         case MBP_WIDTH:return 40;
-        case MBP_SIZE:return 160;
+        case MBP_SIZE:return 384;
         case MBP_RADIUS:return 200;
         case MBP_STRENGTH:return 50;
         default:return 255;
@@ -157,25 +143,26 @@ static void mbClose(HWND w){
     SetRectEmpty(&mbp.pop);
     ZeroMemory(&mbp.key[MBP_LAST],sizeof(RECT)*(MBP_LIMIT-MBP_LAST));
 }
-static void markBarLayout(HWND w,int tool){
+static void markBarLayout(HWND w,int tool,BOOL systemPointer){
     mbClose(w);mbp.pressed=FALSE;
     SetRectEmpty(&mbp.box);ZeroMemory(mbp.key,sizeof(mbp.key));
     mbp.tool=tool;
     if(!lb.visible||tool<5||tool>22||tool==18)return;
     int ids[12],count=0,wide=10;
     static const int sizes[]={0,44,44,44,61,63,54,113,64,28,48,80,72};
-    if((tool>=5&&tool<=12)||tool==16||tool==17||tool==21)ids[count++]=MBP_STROKE;
-    if(mbIsText())ids[count++]=MBP_OUTLINE;
-    if(mbIsText()||tool==5||tool==6||tool==16)ids[count++]=MBP_FILL;
-    if((tool>=5&&tool<=12)||tool==16||tool==21)ids[count++]=MBP_WIDTH;
-    if(tool==5||tool==10||tool==11)ids[count++]=MBP_RADIUS;
-    if((tool>=5&&tool<=9)||tool==12)ids[count++]=MBP_DASH;
-    if(mbIsText()){
+    unsigned props=tool==16&&systemPointer?0:syToolProperties(tool);
+    if(props&SY_INK)ids[count++]=MBP_STROKE;
+    if(props&SY_OUTLINE)ids[count++]=MBP_OUTLINE;
+    if(props&SY_FILL)ids[count++]=MBP_FILL;
+    if(props&SY_WIDTH)ids[count++]=MBP_WIDTH;
+    if(props&SY_RADIUS)ids[count++]=MBP_RADIUS;
+    if(props&SY_DASH)ids[count++]=MBP_DASH;
+    if(props&SY_FONT){
         ids[count++]=MBP_FACE;ids[count++]=MBP_SIZE;ids[count++]=MBP_BOLD;
     }
-    if(tool==15)ids[count++]=MBP_SYMBOL;
-    if(tool>=13&&tool<=15)ids[count++]=MBP_OPACITY;
-    if(tool>=19)ids[count++]=MBP_STRENGTH;
+    if(tool==16||props&SY_SYMBOL){ids[count++]=MBP_SYMBOL;ids[count++]=MBP_SIZE;}
+    if(props&SY_OPACITY)ids[count++]=MBP_OPACITY;
+    if(props&SY_STRENGTH)ids[count++]=MBP_STRENGTH;
     if(!count)return;
     for(int j=0;j<count;j++)wide+=sizes[ids[j]]+3;
     int room=lb.work.right-lb.work.left;
@@ -215,7 +202,7 @@ static void mbOpen(HWND w,int key,MarkStyle *s){
         mbp.scroll=mbClamp(mbp.focus-2,0,max(0,mbp.total-MBP_ROWS));
         width=238;height=247;
     }else if(key==MBP_DASH){width=132;height=100;}
-    else if(key==MBP_SYMBOL){width=226;height=261;}
+    else if(key==MBP_SYMBOL){width=226;height=mbp.tool==16?86:261;}
     RECT anchor=mbp.key[key];
     int x=mbClamp((anchor.left+anchor.right-mbPx(width))/2,lb.work.left,lb.work.right-mbPx(width));
     int y=mbp.box.bottom+mbPx(3);
@@ -245,7 +232,7 @@ static void mbOpen(HWND w,int key,MarkStyle *s){
         mbPlace(MBP_PREV,178,7,25,24);mbPlace(MBP_NEXT,205,7,25,24);
         for(int i=0;i<MBP_ROWS;i++)mbPlace(MBP_ITEM+i,7,36+29*i,224,28);
     }else if(key==MBP_SYMBOL){
-        for(int i=0;i<42;i++)mbPlace(MBP_ITEM+i,8+i%6*35,8+i/6*35,34,34);
+        for(int i=0;i<(mbp.tool==16?12:42);i++)mbPlace(MBP_ITEM+i,8+i%6*35,8+i/6*35,34,34);
     }else if(key==MBP_DASH){
         for(int i=0;i<3;i++)mbPlace(MBP_ITEM+i,7,6+i*30,118,28);
     }else{
@@ -266,7 +253,10 @@ static void mbShowHelp(HWND w){
     int k=mbp.hover;
     if(!k||!mbp.body||mbp.drag||mbp.pressed||mbp.sampler)return;
     LPCWSTR caption=NULL;
-    if(k<MBP_LAST)caption=k==MBP_STRENGTH?barLabel(mbp.tool):mbLabel(k);
+    if(k==MBP_STRENGTH&&mbp.tool==22){
+        static LPCWSTR const light[LANG_COUNT]={L"Затемнение для всех подсветок",L"Dimming for all spotlights",L"Abdunklung für alle Spotlights",L"Atenuación de todos los focos",L"Assombrissement de tous les projecteurs",L"所有聚光区域的调暗程度"};
+        caption=light[currentLanguage];
+    }else if(k<MBP_LAST)caption=k==MBP_STRENGTH||(k==MBP_SYMBOL&&mbp.tool==16)?barLabel(mbp.tool):mbLabel(k);
     else if(k==MBP_SAMPLE)caption=T(18);
     else if(k==MBP_HEX)caption=L"#RRGGBBAA   ·   Enter";
     else if(k==MBP_VALUE)caption=L"0–9   ·   Enter";

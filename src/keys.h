@@ -1,10 +1,8 @@
 #pragma once
-// The six commands use independent Win32 registrations. There is no keyboard hook.
-#define KEY_COUNT 6
+// Commands use independent Win32 registrations. There is no keyboard hook.
+#include "../shared/Commands.h"
 #define KEY_ID 20
-static const UINT keyCommand[KEY_COUNT]={109,110,111,112,113,103};
-#define keyName ((LPCWSTR[]){    T(13),T(14),T(15),T(16),T(17),T(18)})
-_Static_assert(BIND_PICK==BIND_REGION+KEY_COUNT-1,"Binding preferences must stay contiguous");
+#define keyName ((LPCWSTR[]){    T(13),T(14),T(15),T(16),T(17),T(18),captureLabel(SY_OCR),captureLabel(SY_REPEAT)})
 static int boundKeys[KEY_COUNT];
 static unsigned keyFakeBlocked;
 static BOOL keyModifier(UINT vk){
@@ -19,7 +17,7 @@ static BOOL keyValid(int value){
     return vk==VK_SNAPSHOT||(vk>=VK_F1&&vk<=VK_F24)||(mods&(MOD_CONTROL|MOD_ALT|MOD_WIN));
 }
 static int keyDuplicate(const Settings *s,int index,int value){
-    for(int i=0;value&&i<KEY_COUNT;i++)if(i!=index&&s->v[BIND_REGION+i]==value)return i;
+    for(int i=0;value&&i<KEY_COUNT;i++)if(i!=index&&keyValue(s,i)==value)return i;
     return -1;
 }
 static void keyDescription(int value,WCHAR *dest,size_t n){
@@ -48,11 +46,11 @@ static void releaseKeys(void){
 static void syncKeys(void){
     // Release only changed assignments first, so swapping two bindings is possible.
     for(int i=0;i<KEY_COUNT;i++){
-        if(!cfg.v[KEYS]||boundKeys[i]!=cfg.v[BIND_REGION+i])releaseKey(i);
+        if(!cfg.v[KEYS]||boundKeys[i]!=keyValue(&cfg,i))releaseKey(i);
     }
     if(!cfg.v[KEYS])return;
     for(int i=0;i<KEY_COUNT;i++){
-        int value=cfg.v[BIND_REGION+i];
+        int value=keyValue(&cfg,i);
         if(boundKeys[i]||!keyValid(value))continue;
         BOOL ok;
         if(testing){
@@ -65,7 +63,7 @@ static void syncKeys(void){
 static unsigned keyConflicts(void){
     unsigned mask=0;
     if(cfg.v[KEYS])for(int i=0;i<KEY_COUNT;i++)
-        if(cfg.v[BIND_REGION+i]&&!boundKeys[i])mask|=1u<<i;
+        if(keyValue(&cfg,i)&&!boundKeys[i])mask|=1u<<i;
     return mask;
 }
 static UINT keyCommandFromEvent(WPARAM id,LPARAM data){
@@ -80,12 +78,12 @@ static BOOL keySelfTest(void){
     unsigned savedBlocked=keyFakeBlocked;
     BOOL ok=TRUE;
     releaseKeys();cfg.v[KEYS]=1;
-    for(int i=0;i<KEY_COUNT;i++)cfg.v[BIND_REGION+i]=meta[BIND_REGION+i].def;
+    for(int i=0;i<KEY_COUNT;i++)setKeyValue(&cfg,i,keyDefault(i));
     keyFakeBlocked=1u<<1;
     syncKeys();
     if(keyConflicts()!=(1u<<1)||boundKeys[1])ok=FALSE;
     for(int i=0;i<KEY_COUNT;i++){
-        int value=cfg.v[BIND_REGION+i];
+        int value=keyValue(&cfg,i);
         if(keyCommandFromEvent(KEY_ID+i,MAKELPARAM(value>>8,value&255))!=(i==1?0:keyCommand[i]))ok=FALSE;
     }
     keyFakeBlocked=0;syncKeys();

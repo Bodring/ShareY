@@ -91,7 +91,7 @@ static int iconTest(void){
     if(!testBuiltinArchives(main,log))return 147;
     setPackMode(1,NULL);
     if(ip.mode!=1||!testPackMenu(main,1)||!packBitmap(0,-1,16,RGB(240,240,240)))return 125;
-    action(main,PK_LABELS);if(ui.rail!=52||!cfg.v[SIDEBAR_SLIM])return 126;
+    action(main,PK_LABELS);if(ui.rail!=78||!cfg.v[SIDEBAR_SLIM])return 126;
     preview(32);changePage(6);
     ui.edit.v[SHOW_TITLE]=ui.edit.v[SHOW_LOGO]=0;requestSave();moveItems();
     preview(33);action(main,FMT_DETAIL);SetDlgItemInt(main,OPT+EXPORT_SCALE,200,FALSE);requestSave();moveItems();

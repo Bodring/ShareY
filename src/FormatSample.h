@@ -30,8 +30,10 @@ static BOOL sampleLaunch(SampleOptions opt){
     SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
     HANDLE section=CreateFileMappingW(INVALID_HANDLE_VALUE,&sa,PAGE_READWRITE,0,sizeof(SampleOutput),NULL);
     if(!section)return FALSE;
-    WCHAR cmd[MAX_PATH+180];
-    BOOL ok=SUCCEEDED(StringCchPrintfW(cmd,ARRAYSIZE(cmd),L"\"%s\" --format-preview %llu %d %d %d %d %d %d %d",engine,
+    WCHAR cmd[MAX_PATH+180],workerPath[MAX_PATH];
+    BOOL ok=SUCCEEDED(StringCchCopyW(workerPath,MAX_PATH,engine))&&PathRemoveFileSpecW(workerPath)&&
+        PathAppendW(workerPath,L"GalleryWorker.exe")&&
+        SUCCEEDED(StringCchPrintfW(cmd,ARRAYSIZE(cmd),L"\"%s\" --format-preview %llu %d %d %d %d %d %d %d",workerPath,
         (unsigned long long)(UINT_PTR)section,opt.fmt,opt.quality,opt.compression,opt.threshold,opt.scale,opt.filter,opt.copy));
     STARTUPINFOEXW si={0};si.StartupInfo.cb=sizeof(si);
     PROCESS_INFORMATION pi={0};SIZE_T size=0;
@@ -39,7 +41,7 @@ static BOOL sampleLaunch(SampleOptions opt){
     si.lpAttributeList=HeapAlloc(GetProcessHeap(),0,size);
     if(ok&&si.lpAttributeList&&InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&size)){
         ok=UpdateProcThreadAttribute(si.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,&section,sizeof(section),NULL,NULL)&&
-           CreateProcessW(engine,cmd,NULL,NULL,TRUE,EXTENDED_STARTUPINFO_PRESENT|CREATE_NO_WINDOW|BELOW_NORMAL_PRIORITY_CLASS,
+           CreateProcessW(workerPath,cmd,NULL,NULL,TRUE,EXTENDED_STARTUPINFO_PRESENT|CREATE_NO_WINDOW|BELOW_NORMAL_PRIORITY_CLASS,
                           NULL,NULL,&si.StartupInfo,&pi);
         DeleteProcThreadAttributeList(si.lpAttributeList);
     }else ok=FALSE;

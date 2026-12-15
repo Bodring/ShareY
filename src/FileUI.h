@@ -23,7 +23,6 @@ static LPCWSTR fileText(int n){
     };
     return labels[n][currentLanguage];
 }
-static const int randomSizes[]={10,0,4,6,8,12,16};
 static LPCWSTR fileValue(int key,int choice,const SYSTEMTIME *t,WCHAR buf[48]){
     const WCHAR *dirs[]={L"%04u-%02u",L"%04u-%02u-%02u",L"%04u\\%02u",L"%04u\\%02u\\%02u",L"%04u"};
     switch(key){

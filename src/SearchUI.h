@@ -7,6 +7,7 @@ typedef struct {WCHAR text[91];LPCWSTR words[46];int n;} SearchQuery;
 static struct {SearchHit hits[FIND_MAX];int n,offset;BOOL empty;} searchPage;
 static BOOL atSettingsRoot(void){return ui.tab==11&&searchPage.empty;}
 static int searchVideoFormat(int id){
+    if(id>=VIDEO_ID+VID_HEVC&&id<VIDEO_MP4_TAB)return 2;
     for(int f=0;f<2;f++){
         if(id==VIDEO_ID+VID_MP4_PRESET+f||id==VIDEO_MP4_TAB+f)return f;
         for(unsigned j=0;j<ARRAYSIZE(videoFields[f]);j++)
@@ -96,6 +97,8 @@ static void searchCollect(LPCWSTR phrase){
     searchOffer(&query,0,AL_OCR,gw(GW_OCR),gw(GW_OCR_HINT),L"распознавание скопировать текст из картинки снимка фото локально extract text screenshot");
     FIND(3,STORAGE_OPEN,storageWord(0),L"облачное хранилище облако автоматическая загрузка загрузить отправить отправка сервер синхронизация яндекс диск webdav nas smb cloud upload OneDrive Dropbox Nextcloud ownCloud HTTPS Google Гугл Диск Mail.ru Майл Mega Мега rclone");
     searchOffer(&query,0,AL_CLOUD,gw(GW_CLOUD),gw(GW_CLOUD_HINT),L"копировать в папку copy folder");
+    FIND(12,GENERAL_IMPORT,iniWord(INI_IMPORT),L"ini macos windows настройки перенос import importar importer 导入");
+    FIND(12,GENERAL_EXPORT,iniWord(INI_EXPORT),L"ini macos windows настройки перенос export exportar exporter 导出");
     FIND(12,GENERAL_TIPS,discovery(GUIDE_LABEL),L"подсказки обучение примеры помощь подсказка отключить tips hints examples help");
     FIND(12,GENERAL_ENABLED,ST(27),L"автозагрузка автозапуск при входе запуск трей startup tray autostart démarrage inicio automático 自动启动");
     FIND(1,BAR_OPEN,P(36),L"sharey editor разметка выделение скриншот toolbar");
@@ -127,6 +130,8 @@ static void searchCollect(LPCWSTR phrase){
     FIND(3,OPT+COPY,T(124),L"копия буфер clipboard ctrl v");
     FIND(3,OPT+CAPTURE_SOUND,T(125),T(165));
     FIND(3,OPT+ACTION_SOUND,T(167),T(168));
+    FIND(3,AFTER_SHOW,afterWord(AW_PREVIEW),L"миниатюра закрепить перетащить preview pin drag");
+    FIND(3,AFTER_CLEAR,afterWord(AW_CLEAR),L"очистка буфера таймер clipboard timeout");
     FIND(3,PROFILE_USE,T(254),L"профиль preset");
     for(int i=0;i<3;i++){
         WCHAR caption[100];
@@ -136,11 +141,11 @@ static void searchCollect(LPCWSTR phrase){
     }
     FIND(4,OPT+KEYS,T(20),L"комбинации сочетания хоткеи hotkeys shortcuts клавиатура");
     for(int i=0;i<KEY_COUNT;i++){
-        WCHAR key[88],alias[180];int value=ui.edit.v[BIND_REGION+i];
+        WCHAR key[88],alias[180];int value=keyValue(&ui.edit,i);
         keyDescription(value,key,ARRAYSIZE(key));
         StringCchPrintfW(alias,ARRAYSIZE(alias),L"%s %s %s",key,
             (value&255)==VK_SNAPSHOT?L"prtsc prtscr printscreen print screen принтскрин":L"",
-            i==4?L"гиф":i==3?L"mp4":L"");
+            i==6?L"ocr текст распознать":i==7?L"повтор область repeat region":i==4?L"гиф":i==3?L"mp4":L"");
         searchOffer(&query,4,KEY_BUTTON+i,keyName[i],T(20),alias);
     }
     FIND(4,KEY_RETRY,T(22),L"конфликт занято conflict retry");
@@ -212,11 +217,13 @@ static void searchCollect(LPCWSTR phrase){
     static const LPCWSTR videoTags[]={
         [VID_DELAY]=L"запись видео таймер delay",[VID_POINTER]=L"курсор запись видео cursor",
         [VID_FRAME]=L"запись видео границы рамка border",[VID_SHADE]=L"запись видео затемнение dim",
-        [VID_MP4_FPS]=L"видео запись fps фпс кадры",[VID_MP4_CRF]=L"видео запись crf bitrate битрейт",
+        [VID_MP4_FPS]=L"видео запись fps фпс кадры",[VID_MP4_CRF]=L"видео запись crf",
         [VID_GIF_FPS]=L"гиф запись fps фпс кадры",[VID_GIF_COLORS]=L"гиф запись цвета цветов colors",
         [VID_MP4_WIDTH]=L"видео запись размер разрешение width",[VID_GIF_WIDTH]=L"гиф запись размер разрешение width",
         [VID_MP4_PRESET]=L"видео запись пресет сжатие preset compression",
-        [VID_GIF_PRESET]=L"гиф запись пресет сжатие preset compression"
+        [VID_GIF_PRESET]=L"гиф запись пресет сжатие preset compression",
+        [VID_HEVC]=L"кодек h264 hevc h265",[VID_BITRATE]=L"битрейт bitrate mbps",
+        [VID_MIC]=L"микрофон звук microphone",[VID_SOUND]=L"системный звук loopback system audio"
     };
     _Static_assert(ARRAYSIZE(videoTags)==VID_COUNT,"Update recording search aliases for the new video options");
     for(unsigned k=0;k<ARRAYSIZE(videoTags);k++){
@@ -249,7 +256,7 @@ static LPCWSTR searchHint(const SearchHit *hit,WCHAR text[128]){
     }
     if(hit->page==4&&hit->id>=KEY_BUTTON&&hit->id<KEY_BUTTON+KEY_COUNT){
         WCHAR shortcut[88];
-        keyDescription(ui.edit.v[BIND_REGION+hit->id-KEY_BUTTON],shortcut,ARRAYSIZE(shortcut));
+        keyDescription(keyValue(&ui.edit,hit->id-KEY_BUTTON),shortcut,ARRAYSIZE(shortcut));
         StringCchPrintfW(text,128,L"%s   ·   %s",T(20),shortcut);return text;
     }
     if(hit->page==10&&hit->id>=VIDEO_ID+VID_MP4_FPS)return hit->hint;
@@ -431,6 +438,7 @@ static void searchAction(HWND w,int id){
     if((hit.id==OPT+QUALITY||hit.id==OPT+COMPRESSION)&&ui.edit.v[FMT]==2)formatExpanded=TRUE;
     int fallback=0;
     switch(hit.id){
+        case AFTER_CLEAR:fallback=OPT+COPY;break;
         case OPT+WARM_SECONDS:fallback=OPT+KEEP_WARM;break;
         case OPT+FRAME_RATIO:fallback=BAR_OPEN;break;
         case OPT+TOOLBAR:fallback=OPT+TOOLBAR_LINKED;break;

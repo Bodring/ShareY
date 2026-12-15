@@ -1,3 +1,4 @@
+#include "../shared/Color.h"
 #pragma once
 // A mouse capture owned by a small temporary window. Only one pixel is sampled
 // at a time, and only an explicit click or Enter changes the clipboard.
@@ -24,14 +25,8 @@ static void rememberPickedColor(COLORREF c){
 static void pickedString(COLORREF c,int format,WCHAR text[PICKED_TEXT]){
     int r=GetRValue(c),g=GetGValue(c),b=GetBValue(c);
     if(format==2){
-        int hi=max(r,max(g,b)),lo=min(r,min(g,b)),delta=hi-lo,sum=hi+lo;
-        int h=0,s=0;
-        if(delta){
-            int degrees=hi==r?60*(g-b):hi==g?120*delta+60*(b-r):240*delta+60*(r-g);
-            h=(MulDiv(degrees,1,delta)+360)%360;
-            s=MulDiv(delta,100,sum<=255?sum:510-sum);
-        }
-        StringCchPrintfW(text,PICKED_TEXT,L"hsl(%d, %d%%, %d%%)",h,s,MulDiv(sum,100,510));
+        SYHSL value=syHSL(r,g,b);
+        StringCchPrintfW(text,PICKED_TEXT,L"hsl(%d, %d%%, %d%%)",value.h,value.s,value.l);
     }else if(format==1)StringCchPrintfW(text,PICKED_TEXT,L"rgb(%d, %d, %d)",r,g,b);
     else StringCchPrintfW(text,PICKED_TEXT,L"#%02X%02X%02X",r,g,b);
 }

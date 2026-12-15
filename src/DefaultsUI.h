@@ -53,6 +53,16 @@ static BOOL defaultsPatch(Settings *s,int page,int id){
         {LOOK_SHAPE,PIXEL_STEP},{9,ACCENT_TITLES},{9,ACCENT},{9,PAPER},{9,INK},{LOOK_SHAPE,RADIUS}
     };
     if(!id&&!defaultsPage(page))return FALSE;
+    if(page==3){
+        AfterPrefs base=defaultAfter();
+        if(!id)s->after=base;
+        if(id==AFTER_SHOW){s->after.show=0;return TRUE;}
+        if(afterOption(id)){
+            setAfterValue(&s->after,id,afterValue(&base,id));
+            if(id==AFTER_CLEAR)s->after.interval=base.interval;
+            return TRUE;
+        }
+    }
     if(page==2){
         if(!id){ZeroMemory(&s->hdr,sizeof(s->hdr));s->v[HDR]=meta[HDR].def;}
         else if(id==OPT+HDR||id==HC_ON||id==HC_OFF){s->v[HDR]=meta[HDR].def;s->hdr.force=0;}
@@ -69,6 +79,7 @@ static BOOL defaultsPatch(Settings *s,int page,int id){
             return TRUE;
         }
         int k=id-VIDEO_ID;
+        if(k>=VID_HEVC&&k<VID_COUNT){videoChange(&s->video,k,base.value[k]);return TRUE;}
         if(k<0||k>=VID_MP4_PRESET)return FALSE;
         if(k>=VID_MP4_FPS){
             int f=k==VID_GIF_FPS||k==VID_GIF_WIDTH||k==VID_GIF_COLORS;
@@ -125,7 +136,7 @@ static void defaultsCommit(HWND w,int page,int id){
     cfg=ui.edit=next;ui.busy=FALSE;ui.saved=TRUE;ui.modified=FALSE;
     if(timeout)quitIdle();
     if(page==2){hdrPage.copied=-1;hdrLabels();}
-    if(page==3)profileMessage=-1;
+    if(page==3){profileMessage=-1;syncAfterActions();}
     if(page==6&&!id)formatInfo=0;
     if(page==9||page==LOOK_SHAPE)styleUI();
     if(panel)refreshRecordStyle();

@@ -1,0 +1,59 @@
+#pragma once
+#include "OcrWords.h"
+enum { OCR_POLL=6870 };
+static struct { HANDLE process; ULONGLONG started; } latestOcr;
+
+// Prefer this session, even with history disabled. A deleted session file
+// must never silently select a different image from the persisted list.
+static BOOL ocrSource(WCHAR path[MAX_PATH]){
+    if(*latestShot){
+        if(FAILED(StringCchCopyW(path,MAX_PATH,latestShot)))return FALSE;
+    }else{
+        WCHAR index[MAX_PATH],lines[2048];
+        if(!cfg.v[HISTORY_ON]||FAILED(StringCchPrintfW(index,MAX_PATH,L"%s\\recent-files.txt",dataDir)))return FALSE;
+        HANDLE file=CreateFileW(index,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,
+                                FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+        if(file==INVALID_HANDLE_VALUE)return FALSE;
+        LARGE_INTEGER size;DWORD read=0;
+        BOOL ok=GetFileSizeEx(file,&size)&&size.QuadPart>0&&size.QuadPart<=(LONGLONG)sizeof(lines)&&
+            !(size.LowPart&1)&&ReadFile(file,lines,size.LowPart,&read,NULL)&&read==size.LowPart;
+        CloseHandle(file);
+        if(!ok)return FALSE;
+        DWORD first=lines[0]==0xfeff,end=first;
+        while(end<read/sizeof(WCHAR)&&lines[end]!=L'\r'&&lines[end]!=L'\n'){
+            if(!lines[end]||end-first>=MAX_PATH-1)return FALSE;
+            end++;
+        }
+        if(end==first)return FALSE;
+        CopyMemory(path,lines+first,(end-first)*sizeof(WCHAR));
+        path[end-first]=0;
+    }
+    LPCWSTR ext=PathFindExtensionW(path);
+    return (!lstrcmpiW(ext,L".png")||!lstrcmpiW(ext,L".jpg")||!lstrcmpiW(ext,L".jpeg"))&&alSafeFile(path);
+}
+static void stopLatestOcr(HWND w){
+    if(!latestOcr.process)return;
+    KillTimer(w,OCR_POLL);
+    if(WaitForSingleObject(latestOcr.process,0)==WAIT_TIMEOUT)TerminateProcess(latestOcr.process,OCR_TIMEOUT);
+    CloseHandle(latestOcr.process);latestOcr.process=NULL;
+}
+static void pollLatestOcr(HWND w){
+    if(!latestOcr.process)return;
+    DWORD code=OCR_TIMEOUT;
+    if(WaitForSingleObject(latestOcr.process,0)==WAIT_TIMEOUT){
+        if(GetTickCount64()-latestOcr.started<65000)return;
+    }else if(!GetExitCodeProcess(latestOcr.process,&code))code=OCR_FAILED;
+    stopLatestOcr(w);
+    if(!code)playCaptureSound();
+    else report(w,ocrLabel(currentLanguage,code>=OCR_EMPTY&&code<=OCR_CHANGED?code:OCR_FAILED));
+}
+static void startLatestOcr(HWND w){
+    if(latestOcr.process)return;
+    OcrRequest request={.language=currentLanguage,.sequence=GetClipboardSequenceNumber()};
+    if(!ocrSource(request.path)){report(w,ocrLabel(currentLanguage,OCR_NO_FILE));return;}
+    latestOcr.started=GetTickCount64();
+    latestOcr.process=alStartOcr(&request,FALSE);
+    if(!latestOcr.process||!SetTimer(w,OCR_POLL,40,NULL)){
+        stopLatestOcr(w);report(w,ocrLabel(currentLanguage,OCR_FAILED));
+    }
+}

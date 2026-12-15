@@ -18,7 +18,7 @@ I built ShareY because I often need just one part of my screen and an arrow poin
 | [**0.5.16 · Stable**](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z) | Windows only |
 | [**0.8.1 · Preview**](https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) | [Apple Silicon · ZIP](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip) |
 
-I'm keeping the Mac version in preview while I test it. The app has an ad hoc signature and hasn’t been notarized by Apple, so macOS may block the first launch. [Setup and permissions](#first-run)
+I'm keeping the Mac version in preview while I test it. The app has an ad hoc signature and hasn't been notarized by Apple, so macOS may block the first launch. [Setup and permissions](#first-run)
 
 ## Windows and macOS
 
@@ -67,11 +67,11 @@ When recording MP4 in the preview, you can turn on the microphone and system aud
 
 ## Working on both platforms
 
-In 0.8.1, I can save an editable [`.sharey` project](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/projects.md) with **Ctrl + S** on Windows or **⌘S** on Mac and finish it on the other computer.
+In 0.8.1, I can save an editable [`.sharey` project](docs/projects.md) with **Ctrl + S** on Windows or **⌘S** on Mac and finish it on the other computer.
 
 **A project includes the entire original screenshot**, even outside the crop and under blurred areas. When I share the finished image, I export a PNG and check it first.
 
-To carry over 37 settings, export `ShareY-Settings.ini` under **General** and import it on the other computer. Folders, custom shortcuts, account details and history stay local. [Settings reference](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/settings-ini.md)
+To carry over 37 settings, export `ShareY-Settings.ini` under **General** and import it on the other computer. Folders, custom shortcuts, account details and history stay local. [Settings reference](docs/settings-ini.md)
 
 ## Appearance
 
@@ -85,7 +85,7 @@ You can mix palettes, typefaces, icons and button shapes. Here are two of the [s
 
 **Windows** — Quit any running copy from the tray. Choose a new or empty folder in the installer. For the portable version, extract the entire `ShareY` folder and run `ShareY.exe` with the `engine` folder beside it. Both editions use `%LOCALAPPDATA%\ShareY`. [Windows guide in Russian](README.txt)
 
-**macOS** — Unzip the download and move ShareY to Applications. To capture the screen, allow ShareY under **System Settings → Privacy & Security → Screen & System Audio Recording**. Restart ShareY if prompted. Closing the window leaves ShareY in the menu bar. [Mac guide in Russian](https://github.com/Bodring/ShareY/blob/codex/platform-sync/macOS/README.md)
+**macOS** — Unzip the download and move ShareY to Applications. To capture the screen, allow ShareY under **System Settings → Privacy & Security → Screen & System Audio Recording**. Restart ShareY if prompted. Closing the window leaves ShareY in the menu bar. [Mac guide in Russian](macOS/README.md)
 
 ## How much memory does ShareY use in the tray?
 
@@ -95,18 +95,18 @@ I compared ShareY 0.5.16 with ShareX 22.5.0 on one Windows 11 PC. Across six lau
 
 ## Build from source
 
-The `main` branch contains the stable Windows code. For both platforms, check out the [preview branch](https://github.com/Bodring/ShareY/tree/codex/platform-sync).
+The `main` branch contains the Windows and macOS source for the 0.8.1 preview. For the stable Windows release, use the [0.5.16 source](https://github.com/Bodring/ShareY/tree/v0.5.16-preview).
 
 ```sh
-git clone --branch codex/platform-sync https://github.com/Bodring/ShareY.git
+git clone https://github.com/Bodring/ShareY.git
 cd ShareY
 ```
 
 **macOS** — Install Xcode Command Line Tools with Swift 6 and the macOS 15 SDK or newer. Run `bash macOS/build.sh` to create `macOS/dist/ShareY.app`.
 
-**Windows x64** — Install PowerShell 7, .NET SDK 10 and LLVM-MinGW. Add `clang`, `clang++`, `windres` and `llvm-objdump` to your PATH. Copy the contents of `ShareY\engine` from the matching portable download into `engine`, then run `.\src\build.ps1` in PowerShell.
+**Windows x64** — Install PowerShell 7, .NET SDK 10 and LLVM-MinGW. Add `clang`, `clang++`, `windres` and `llvm-objdump` to your PATH. Copy the contents of `ShareY\engine` from the [0.8.1 portable download](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) into `engine`, then run `.\src\build.ps1` in PowerShell.
 
-[Build checks](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/native-checks.md) · [Platform differences](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/feature-matrix.md) · [Preview notes in Russian](https://github.com/Bodring/ShareY/tree/codex/platform-sync#readme)
+[Build checks](docs/native-checks.md) · [Platform differences](docs/feature-matrix.md) · [Detailed guide in Russian](README.ru.md)
 
 ## Credits and licenses
 

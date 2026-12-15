@@ -41,11 +41,7 @@ static LPCWSTR lookText(int id){
 }
 
 // Keep this list explicit: adding an app preference must never make it public.
-static const int lookFields[]={
-    THEME,MODE,ACCENT,PAPER,INK,STYLE,RADIUS,SCALE,FACE_OPT,CAPTION_OPT,
-    HEAD_HEIGHT,HEAD_SIZE,SHOW_LOGO,SHOW_TITLE,HEAD_SIDE,HEAD_CENTER,
-    TOOLBAR_LINKED,TOOLBAR,COMPACT,HEAD_FACE,ACCENT_TITLES,PIXEL_STEP
-};
+#include "../shared/AppearanceFields.h"
 // The active palette stays in the original fields. Preserve which side it
 // belongs to even when exporting on a PC with a different Windows theme.
 enum { LOOK_CAP=4096, LOOK_FIELDS=ARRAYSIZE(lookFields), LOOK_SIDE=LOOK_FIELDS,
@@ -224,9 +220,8 @@ static BOOL lookLocalFile(LPCWSTR path,BOOL save){
         *slash=L'\\';start=slash+1;
     }
 }
-static BOOL lookPickFile(HWND w,BOOL save,WCHAR *path){
+static BOOL pickLocalIni(HWND w,BOOL save,WCHAR *path,LPCWSTR title){
     WCHAR filter[160]={0};
-    LPCWSTR title=lookText(save?LOOK_SAVE:LOOK_LOAD);
     StringCchPrintfW(filter,ARRAYSIZE(filter),L"%ls (*.ini)",title);
     size_t used=wcslen(filter)+1;
     StringCchCopyW(filter+used,ARRAYSIZE(filter)-used,L"*.ini");
@@ -244,6 +239,9 @@ static BOOL lookPickFile(HWND w,BOOL save,WCHAR *path){
     return TRUE;
 }
 
+static BOOL lookPickFile(HWND w,BOOL save,WCHAR *path){
+    return pickLocalIni(w,save,path,lookText(save?LOOK_SAVE:LOOK_LOAD));
+}
 static BOOL loadLook(HWND w,Settings *next){
     WCHAR path[MAX_PATH]=L"";
     if(!lookPickFile(w,FALSE,path))return FALSE;

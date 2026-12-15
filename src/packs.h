@@ -1,5 +1,7 @@
 // Runtime icons. The resident native process reads bounded raster planes only.
 // Source folders and SVG decoders stay off the hotkey path.
+#include "../shared/ToolNames.h"
+_Static_assert((int)LANG_COUNT==(int)SY_TOOL_LANGUAGES,"Check tool translations");
 #define SYICON 48
 #define SYMAX 64
 typedef struct {LPCWSTR key;int label,legacy;LPCWSTR ru,en;} Role;
@@ -16,19 +18,19 @@ static const Role roles[]={
  {L"common/refresh",111,-1,NULL,NULL},{L"common/open",112,11,NULL,NULL},{L"common/copy",0,15,L"Копировать файл",L"Copy file"},
  {L"common/copy-path",0,3,L"Копировать путь",L"Copy path"},{L"common/submenu",0,-1,L"Подменю",L"Submenu"},
  {L"common/dropdown",0,-1,L"Список",L"Dropdown"},{L"common/check",0,-1,L"Выбор",L"Check"},
- {L"sharey/tool-region-rectangle",0,-1,L"Выделение области",L"Region"},
- {L"sharey/tool-region-ellipse",0,-1,L"Овальная область",L"Ellipse region"},
- {L"sharey/tool-region-freehand",0,-1,L"Произвольная область",L"Freehand region"},
- {L"sharey/tool-select",0,-1,L"Выбор объекта",L"Select"},
- {L"sharey/tool-rectangle",0,-1,L"Прямоугольник",L"Rectangle"},{L"sharey/tool-ellipse",0,-1,L"Эллипс",L"Ellipse"},
- {L"sharey/tool-line",0,-1,L"Линия",L"Line"},{L"sharey/tool-arrow",0,-1,L"Стрелка",L"Arrow"},
- {L"sharey/tool-freehand",0,-1,L"Карандаш",L"Pencil"},{L"sharey/tool-text",0,-1,L"Текст",L"Text"},
- {L"sharey/tool-speech-balloon",0,-1,L"Текст на плашке",L"Speech balloon"},{L"sharey/tool-step",0,-1,L"Нумерация",L"Step"},
- {L"sharey/tool-image",0,-1,L"Изображение",L"Image"},{L"sharey/tool-clone",0,-1,L"Штамп",L"Clone"},
- {L"sharey/tool-emoji",0,-1,L"Эмодзи",L"Emoji"},{L"sharey/tool-cursor",0,-1,L"Курсор",L"Cursor"},
- {L"sharey/tool-highlight",0,-1,L"Маркер",L"Highlight"},{L"sharey/tool-smart-eraser",0,-1,L"Умный ластик",L"Smart eraser"},
- {L"sharey/tool-blur",0,-1,L"Размытие",L"Blur"},{L"sharey/tool-pixelate",0,-1,L"Пикселизация",L"Pixelate"},
- {L"sharey/tool-magnify",0,-1,L"Лупа",L"Magnify"},{L"sharey/tool-spotlight",0,-1,L"Подсветка",L"Spotlight"},
+ {L"sharey/tool-region-rectangle",0,-1,NULL,NULL},
+ {L"sharey/tool-region-ellipse",0,-1,NULL,NULL},
+ {L"sharey/tool-region-freehand",0,-1,NULL,NULL},
+ {L"sharey/tool-select",0,-1,NULL,NULL},
+ {L"sharey/tool-rectangle",0,-1,NULL,NULL},{L"sharey/tool-ellipse",0,-1,NULL,NULL},
+ {L"sharey/tool-line",0,-1,NULL,NULL},{L"sharey/tool-arrow",0,-1,NULL,NULL},
+ {L"sharey/tool-freehand",0,-1,NULL,NULL},{L"sharey/tool-text",0,-1,NULL,NULL},
+ {L"sharey/tool-speech-balloon",0,-1,NULL,NULL},{L"sharey/tool-step",0,-1,NULL,NULL},
+ {L"sharey/tool-image",0,-1,NULL,NULL},{L"sharey/tool-clone",0,-1,NULL,NULL},
+ {L"sharey/tool-emoji",0,-1,NULL,NULL},{L"sharey/tool-cursor",0,-1,NULL,NULL},
+ {L"sharey/tool-highlight",0,-1,NULL,NULL},{L"sharey/tool-smart-eraser",0,-1,NULL,NULL},
+ {L"sharey/tool-blur",0,-1,NULL,NULL},{L"sharey/tool-pixelate",0,-1,NULL,NULL},
+ {L"sharey/tool-magnify",0,-1,NULL,NULL},{L"sharey/tool-spotlight",0,-1,NULL,NULL},
  {L"common/info",0,-1,L"О программе",L"About"}
 };
 #define NROLE ((int)ARRAYSIZE(roles))
@@ -36,33 +38,7 @@ _Static_assert(NROLE<=SYMAX,"icon limit");
 // Slot 2 is the user's imported set. Slot 3 was retired in 0.5.7.
 static const LPCWSTR iconFiles[]={L"Classic",L"Mono",L"Active",NULL,L"Pixelarticons",L"HackerNoon",L"Retro16",L"Optics"};
 static LPCWSTR roleText(int i){
-    if(currentLanguage>=2&&currentLanguage<6&&i>=36){
-        static const LPCWSTR tools[][4]={
-          {L"Rechteckiger Bereich",L"Área rectangular",L"Zone rectangulaire",L"矩形选区"},
-          {L"Elliptischer Bereich",L"Área elíptica",L"Zone elliptique",L"椭圆选区"},
-          {L"Freihandbereich",L"Área libre",L"Zone libre",L"自由选区"},
-          {L"Auswählen",L"Seleccionar",L"Sélection",L"选择"},
-          {L"Rechteck",L"Rectángulo",L"Rectangle",L"矩形"},
-          {L"Ellipse",L"Elipse",L"Ellipse",L"椭圆"},
-          {L"Linie",L"Línea",L"Ligne",L"线条"},
-          {L"Pfeil",L"Flecha",L"Flèche",L"箭头"},
-          {L"Stift",L"Lápiz",L"Crayon",L"画笔"},
-          {L"Text",L"Texto",L"Texte",L"文字"},
-          {L"Sprechblase",L"Bocadillo",L"Bulle de texte",L"气泡"},
-          {L"Nummerierung",L"Numeración",L"Numérotation",L"编号"},
-          {L"Bild",L"Imagen",L"Image",L"图像"},
-          {L"Stempel",L"Clonar",L"Tampon",L"仿制图章"},
-          {L"Emoji",L"Emoji",L"Émoji",L"表情"},
-          {L"Mauszeiger",L"Cursor",L"Curseur",L"光标"},
-          {L"Textmarker",L"Marcador",L"Surligneur",L"荧光笔"},
-          {L"Intelligenter Radierer",L"Borrador inteligente",L"Gomme intelligente",L"智能橡皮擦"},
-          {L"Weichzeichnen",L"Desenfocar",L"Flou",L"模糊"},
-          {L"Verpixeln",L"Pixelar",L"Pixellisation",L"马赛克"},
-          {L"Lupe",L"Lupa",L"Loupe",L"放大镜"},
-          {L"Spotlicht",L"Foco",L"Projecteur",L"聚光灯"}
-        };
-        if(i-36<(int)ARRAYSIZE(tools))return tools[i-36][currentLanguage-2];
-    }
+    if(i>=36&&i<36+LB_TOOLS)return syToolTitle(i-35,currentLanguage);
     if(currentLanguage>=2&&currentLanguage<6){
         static const struct {int index;LPCWSTR text[4];} extras[]={
           {12,{L"Seitenleiste",L"Barra lateral",L"Panneau latéral",L"侧栏"}},
@@ -89,6 +65,12 @@ static LPCWSTR menuRole(const Entry *e){
     static const LPCWSTR commands[]={L"sharey/capture",L"sharey/record",L"sharey/eyedropper",L"common/open-folder",
       L"common/shortcuts",L"common/settings",L"sharey/window",L"common/exit",L"sharey/region",L"sharey/capture-monitor",
       L"sharey/capture-window",L"sharey/record",L"sharey/record-gif",L"sharey/record-stop"};
+    if(e->id==SY_REPEAT||e->id==MULTI_REGION||e->id==SCROLL_REGION)return L"sharey/region";
+    if(e->id==OPEN_PROJECT)return L"common/open";
+    if(e->id==SY_OCR)return L"common/copy";
+    if(e->id==CHOOSE_MONITOR)return L"sharey/capture-monitor";
+    if(e->id==SHOT_DELAY)return L"common/settings";
+    if(e->id==CANCEL_SHOT)return L"common/close";
     if(e->id==117)return L"common/settings";
     if(e->id==115)return L"sharey/after-capture";
     if(e->id==116)return L"sharey/capture-monitor";

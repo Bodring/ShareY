@@ -13,12 +13,14 @@ static AlBatch *alSelectionSnapshot(AlFile *one){
     }
     if(!al||!al->selected)return NULL;
     int count=al->selected;
-    SIZE_T chars=0;
+    if(count<1||(SIZE_T)count>(SIZE_MAX-sizeof(AlBatch))/sizeof(WCHAR*))return NULL;
+    SIZE_T header=sizeof(AlBatch)+sizeof(WCHAR*)*count;
+    SIZE_T chars=0,maximum=(SIZE_MAX-header)/sizeof(WCHAR);
     AlBatch *batch=NULL;
     for(int pass=0;pass<2;pass++){
-        WCHAR *out=NULL;
+        WCHAR *out=NULL;SIZE_T remaining=chars;
         if(pass){
-            batch=calloc(1,sizeof(AlBatch)+sizeof(WCHAR*)*count+sizeof(WCHAR)*chars);
+            batch=calloc(1,header+sizeof(WCHAR)*chars);
             if(!batch)return NULL;
             batch->chars=chars;out=(WCHAR*)(batch->path+count);
         }
@@ -27,9 +29,13 @@ static AlBatch *alSelectionSnapshot(AlFile *one){
             for(int j=0;j<m->n;j++){
                 AlFile *f=m->files+j;if(!f->selected)continue;
                 size_t len=wcslen(f->path)+1;
-                if(!pass)chars+=len;
+                if(!pass){
+                    if(len>maximum-chars)return NULL;
+                    chars+=len;
+                }
                 else{
-                    if(batch->n>=count){free(batch);return NULL;}
+                    if(batch->n>=count||len>remaining){free(batch);return NULL;}
+                    remaining-=len;
                     batch->path[batch->n++]=out;
                     memcpy(out,f->path,len*sizeof(WCHAR));out+=len;
                 }

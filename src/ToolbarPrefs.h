@@ -1,13 +1,5 @@
 #pragma once
-// The first frame and the annotation workspace share one tool order. Entries
-// are stable toolbar IDs, not display names, so presets work in every locale.
-enum { LB_TOOLS=22, LB_MOVE=23, LB_OK=24, LB_CANCEL=25, LB_SCALE=26, LB_BODY=27, BAR_TOOLTIP=6601 };
-static const WCHAR *const barIds[LB_TOOLS]={
-    L"RegionRectangle",L"RegionEllipse",L"RegionFreehand",L"Select",L"Rectangle",
-    L"Ellipse",L"Line",L"Arrow",L"Freehand",L"Text",L"SpeechBalloon",L"Step",
-    L"Image",L"Clone",L"Emoji",L"Cursor",L"Highlight",L"SmartEraser",L"Blur",
-    L"Pixelate",L"Magnify",L"Spotlight"
-};
+#include "../shared/Tools.h"
 _Static_assert(NROLE==36+LB_TOOLS+1,"Synchronize toolbar with icon roles"); // trailing common/info
 enum { BO_ALL=1,BO_BASIC,BO_RESET,BO_CONTRAST,BO_LINK,BO_RADIUS,BO_NUMBER,BO_CANCEL,BO_APPLY,
        BO_MIN_REGION,BO_FAILURE,BO_SCROLL,BO_ROW,BO_KEYS=BO_ROW+3*LB_TOOLS };

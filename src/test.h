@@ -6,6 +6,9 @@ static void measure(FILE *f,const char *state){
    fflush(f);
 }
 static void previewPixels(int n,const DWORD *pixels,int stride,RECT crop){
+    #ifdef GALLERY_CHECK
+    if(GetEnvironmentVariableW(L"SHAREY_SKIP_BMP",NULL,0))return;
+    #endif
     if(!testing||!pixels||IsRectEmpty(&crop))return;
     int width=crop.right-crop.left,height=crop.bottom-crop.top;
     BITMAPINFOHEADER info={.biSize=sizeof(info),.biWidth=width,.biHeight=-height,.biBitCount=32,.biPlanes=1};
@@ -41,7 +44,7 @@ static void preview(int n){
 // Probe registers and immediately releases defaults, without a message loop or capture.
 static int keyProbe(void){
     cfg.v[KEYS]=1;
-    for(int i=0;i<KEY_COUNT;i++)cfg.v[BIND_REGION+i]=meta[BIND_REGION+i].def;
+    for(int i=0;i<KEY_COUNT;i++)setKeyValue(&cfg,i,keyDefault(i));
     testing=FALSE;
     syncKeys();
     unsigned busy=keyConflicts();
@@ -175,13 +178,13 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     }
     measure(f,"start");
     if(!keySelfTest())return 24;
-    for(int j=0;j<6;j++){
-        int value=meta[BIND_REGION+j].def;cfg.v[BIND_REGION+j]=value;
+    for(int j=0;j<KEY_COUNT;j++){
+        setKeyValue(&cfg,j,keyDefault(j));
     }
     cfg.v[KEYS]=1;syncKeys();
-    for(int j=0;j<6;j++){int val=boundKeys[j];SendMessageW(w,WM_HOTKEY,KEY_ID+j,MAKELPARAM(val>>8,val&255));}
-    if(rawActions!=6)return 33;rawActions=0;
-    fprintf(f,"keys=6 conflict=isolated reassignment=ok\n");
+    for(int j=0;j<KEY_COUNT;j++){int val=boundKeys[j];SendMessageW(w,WM_HOTKEY,KEY_ID+j,MAKELPARAM(val>>8,val&255));}
+    if(rawActions!=KEY_COUNT)return 33;rawActions=0;
+    fprintf(f,"keys=8 conflict=isolated reassignment=ok\n");
     POINT pt={0};setup(pt);HMENU m=makeMenu();
     if(!checkMenu(m))return 8;
     DestroyMenu(m);releaseStyle();
@@ -227,6 +230,15 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     for(int i=0;i<70;i++)changePage(1+i%7);
     if(ui.pos!=47||ui.count!=48)return 30;
     fprintf(f,"mouse=back+forward branch=ok nav=48\n");
+    changePage(10);videoAction(mainWnd,VIDEO_ADV_TAB);
+    if(videoTab!=2||!GetDlgItem(mainWnd,VIDEO_RECOVER))return 240;
+    int vx,vy,vw,vh;
+    for(int k=VID_HEVC;k<VID_COUNT;k++)
+        if(!videoPlace(VIDEO_ID+k,&vx,&vy,&vw,&vh)||!GetDlgItem(mainWnd,VIDEO_ID+k))return 241;
+    if(videoPlace(VIDEO_ID+VID_MP4_FPS,&vx,&vy,&vw,&vh))return 242;
+    videoAction(mainWnd,VIDEO_MP4_TAB);
+    if(videoPlace(VIDEO_ID+VID_MIC,&vx,&vy,&vw,&vh))return 243;
+    fprintf(f,"MP4 codec, rate, audio and recovery controls OK\n");
     if(images){
         changePage(9);
         RECT mode[3],bounds;GetWindowRect(mainWnd,&bounds);
@@ -276,7 +288,7 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
         if(!testing)return 160;
         action(mainWnd,PAGE+13);
         WCHAR version[96];aboutVersion(version);
-        if(ui.tab!=13||railOrder[railIndex(ui.tab)]!=13||!wcsstr(version,ui.version+1)||
+        if(ui.tab!=13||ui.edit.rail.order[railIndex(ui.tab)]!=13||!wcsstr(version,ui.version+1)||
            lstrcmpW(aboutTelegram,L"https://t.me/bodr1ng"))return 181;
         if(!GetDlgItem(mainWnd,ABOUT_AUTHOR)||!GetDlgItem(mainWnd,ABOUT_LICENSES)||!GetDlgItem(mainWnd,ABOUT_FOLDER))return 182;
         preview(713);
@@ -607,6 +619,24 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     if(!memoryInfo(mainWnd))return 97;
     changePage(3);
     Settings beforeProfile=cfg;
+    if(cfg.after.clear||cfg.after.show||cfg.after.interval!=30||cfg.after.width!=300||cfg.after.seconds!=5)return 231;
+    action(mainWnd,AFTER_SHOW);
+    if(!cfg.after.show||!(GetWindowLongPtrW(GetDlgItem(mainWnd,AFTER_SECONDS),GWL_STYLE)&WS_VISIBLE))return 232;
+    setAfterValue(&ui.edit.after,AFTER_CLEAR,60);
+    requestSave();readPrefs();
+    if(!cfg.after.clear||cfg.after.interval!=60)return 233;
+    if(images)preview(731);
+    for(int id=AFTER_CORNER;id<=AFTER_CLEAR;id++){
+        ZeroMemory(optionList,sizeof(optionList));
+        if(pickOption(id))return 234;
+        int n=0;while(n<UI_OPTIONS&&optionList[n].title[0])n++;
+        if(n!=(id==AFTER_CORNER?4:id==AFTER_WIDTH?11:id==AFTER_SECONDS?29:6))return 235;
+    }
+    defaultsCommit(mainWnd,3,AFTER_CLEAR);
+    if(cfg.after.clear||!cfg.after.show||cfg.after.interval!=30)return 236;
+    action(mainWnd,AFTER_SHOW);
+    if(cfg.after.show||(GetWindowLongPtrW(GetDlgItem(mainWnd,AFTER_CORNER),GWL_STYLE)&WS_VISIBLE))return 237;
+    fprintf(f,"preview, timeout, four menus, persistence and reset OK\n");
     ZeroMemory(ui.edit.preset,sizeof(ui.edit.preset));requestSave();
     action(mainWnd,PROFILE_USE+1);if(cfg.v[SAVE]||!cfg.v[COPY])return 98;
     action(mainWnd,PROFILE_STORE);readPrefs();

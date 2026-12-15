@@ -99,8 +99,8 @@ internal static class LiteMessages {
                 "No se pudo seleccionar el área.",
                 "Impossible de sélectionner la zone.",
                 "无法选择区域。"),
-            OutputScale.BufferLimit=>Choose("Result exceeds 128 MiB. Reduce the scale or select PNG and disable clipboard copying.","Ausgabe über 128 MiB. Maßstab verkleinern oder PNG ohne Kopieren wählen.","Más de 128 MiB. Reduce la escala o elige PNG sin copiar.","Au-delà de 128 Mio. Réduisez l’échelle ou choisissez PNG sans copie.","超过 128 MiB。请降低缩放比例或选择 PNG 并关闭复制。"),
-            OutputScale.SizeLimit=>Choose("Image too large. Reduce the selection or scale.","Bild zu groß. Bereich oder Maßstab verkleinern.","Imagen muy grande. Reduce la zona o la escala.","Image trop grande. Réduisez la zone ou l’échelle.","图像太大。请减小区域或缩放比例。"),
+            NativeExport.BufferLimit=>Choose("Result exceeds 128 MiB. Reduce the scale or select PNG and disable clipboard copying.","Ausgabe über 128 MiB. Maßstab verkleinern oder PNG ohne Kopieren wählen.","Más de 128 MiB. Reduce la escala o elige PNG sin copiar.","Au-delà de 128 Mio. Réduisez l’échelle ou choisissez PNG sans copie.","超过 128 MiB。请降低缩放比例或选择 PNG 并关闭复制。"),
+            NativeExport.SizeLimit=>Choose("Image too large. Reduce the selection or scale.","Bild zu groß. Bereich oder Maßstab verkleinern.","Imagen muy grande. Reduce la zona o la escala.","Image trop grande. Réduisez la zone ou l’échelle.","图像太大。请减小区域或缩放比例。"),
             "Сохранить большой снимок как PNG без копирования?"=>Choose("The result needs over 128 MiB. Save as PNG without copying to the clipboard?","Das Ergebnis benötigt mehr als 128 MiB. Als PNG ohne Zwischenablage speichern?","El resultado supera 128 MiB. ¿Guardar en PNG sin copiar?","Plus de 128 Mio requis. Enregistrer au format PNG sans copier ?","结果超过 128 MiB。是否仅保存 PNG 而不复制？"),
             _ => original
         };

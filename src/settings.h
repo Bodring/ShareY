@@ -9,26 +9,14 @@
 #include "palette.h"
 #include "UIFonts.h"
 static LPCWSTR appFaces[FIRST_USER_FACE+USER_FACE_COUNT]={L"Segoe UI",L"Segoe UI Variable Text",L"Arial",L"Calibri",L"Candara",L"Tahoma",L"Verdana",L"Trebuchet MS",L"Georgia",L"Consolas",L"Microsoft YaHei UI",L"Inter",L"Roboto",L"Open Sans",L"Noto Sans",L"PT Sans",L"IBM Plex Sans",L"Aptos",L"Ubuntu Mono",L"JetBrains Mono",L"Pixelify Sans",L"Tiny5",L"Comic Sans MS",L"",L"GNF",L"IBM Plex Mono"};
-enum {HDR, CURSOR, SHADOW, QUICK, DETECT, MAGNIFIER, COMPACT, SAVE, COPY, KEYS, FMT, QUALITY, COMPRESSION, THRESHOLD, TOOLBAR, SCALE, THEME, MODE, STYLE, ACCENT, PAPER, INK, CAPTURE_SOUND, ACTION_SOUND, BIND_REGION, BIND_MONITOR, BIND_WINDOW, BIND_VIDEO, BIND_GIF, BIND_PICK, KEEP_WARM, TOOLBAR_LINKED, RADIUS, WARM_SECONDS, LANG_OPT, FACE_OPT, CAPTION_OPT, EXPORT_SCALE, EXPORT_FILTER, SCALE_ALL, HEAD_HEIGHT, HEAD_SIZE, SHOW_LOGO, SHOW_TITLE, HEAD_SIDE, HEAD_CENTER, RESERVED_EDITOR, HISTORY_ON, FRAME_RATIO, SIDEBAR_SLIM, FRAME_BUTTONS, HEAD_FACE, ACCENT_TITLES, PIXEL_STEP, NSET};
-static struct {LPCWSTR key;int def,min,max;} 
-const meta[NSET]={
- {L"HDR",1,0,1},{L"Cursor",1,0,1},{L"Shadow",1,0,1},{L"FinishOnRelease",1,0,1},
- {L"Detect",1,0,1},{L"Magnifier",1,0,1},{L"Compact",0,0,1},{L"Save",1,0,1},
- {L"Copy",1,0,1},{L"Keys",1,0,1},{L"Format",2,0,2},{L"Quality",100,1,100},
- {L"Compression",1,0,9},{L"Threshold",2048,1,100000},{L"Toolbar",100,75,200},
- {L"Scale",100,75,200},{L"Theme",1,0,ARRAYSIZE(themes)-1},{L"Mode",2,0,2},
- {L"Style",0,0,2},{L"Accent",16777216,0,16777216},{L"Background",16777216,0,16777216},{L"Foreground",16777216,0,16777216},
- {L"CaptureSound",1,0,1},{L"ActionSound",1,0,1}, KEY_PREFS,
- {L"KeepWarm",1,0,1},{L"ToolbarLinked",1,0,1},{L"Radius",-1,-1,20},{L"WarmSeconds",0,0,20},
- {L"LanguageId",0,0,LANG_COUNT-1},{L"FontIndex",0,0,FIRST_USER_FACE-1},{L"CaptionButtons",0,0,8},
- {L"ExportScale",100,100,800},{L"ExportFilter",0,0,3},{L"ScaleAll",0,0,1},
- {L"BarHeight",40,28,54},{L"ButtonSize",16,12,24},{L"ShowLogo",1,0,1},
- {L"ShowTitle",1,0,1},{L"LeftButtons",0,0,1},{L"CenterTitle",0,0,1},{L"NativeEditor",1,0,1},
- {L"ShowRecent",1,0,1},{L"FrameRatio",0,0,4},{L"SidebarSlim",0,0,1},{L"FrameButtons",0,0,3},
- {L"HeadingFontIndex",-1,-1,FIRST_USER_FACE-1},{L"AccentTitles",0,0,1},{L"PixelStep",0,0,6}
-};
-_Static_assert(NSET<=54,"Numeric setting IDs cannot overlap FLD");
-static const int profileKeys[]={HDR,CURSOR,SHADOW,QUICK,DETECT,MAGNIFIER,SAVE,COPY,FMT,QUALITY,COMPRESSION,THRESHOLD,CAPTURE_SOUND,KEEP_WARM,WARM_SECONDS,EXPORT_SCALE,EXPORT_FILTER,SCALE_ALL,RESERVED_EDITOR,FRAME_RATIO};
+#define SY_THEME_COUNT ARRAYSIZE(themes)
+#define SY_LANG_COUNT LANG_COUNT
+#define SY_FACE_COUNT FIRST_USER_FACE
+#define SY_KEY_PREFS KEY_PREFS
+#include "../shared/Commands.h"
+#include "../shared/Preferences.h"
+#include "../shared/Adjustments.h"
+#include "AfterPrefs.h"
 typedef struct {int values[ARRAYSIZE(profileKeys)];BOOL custom;WCHAR name[25];} CapturePreset;
 static void cleanProfileName(WCHAR *s){
     for(WCHAR *p=s;*p;p++)if(*p<32)*p=L' ';
@@ -39,13 +27,39 @@ static void cleanProfileName(WCHAR *s){
 #include "VideoPrefs.h"
 #include "FilePrefs.h"
 #include "SavedColors.h"
+#include "RailPrefs.h"
 typedef struct Settings {int v[NSET];HdrPrefs hdr;VideoPrefs video;FilePrefs file;WCHAR folder[MAX_PATH];CapturePreset preset[3];int side;BOOL hasOther;int other[4];
     // The worker still reads the resolved Radius. Only the local UI needs
     // the last slider position and whether a preset or the slider set it.
+    RailPrefs rail;
     ColorLibrary colors;
     int savedRadius;
+    int extraKeys[2],captureDelay;
+    AfterPrefs after;
     BOOL manualRadius,hideTips,roundWindow,raised,fillOnly;
 } Settings;
+enum { LEGACY_KEYS=BIND_PICK-BIND_REGION+1 };
+_Static_assert(LEGACY_KEYS==6 && KEY_COUNT==LEGACY_KEYS+2,"Check shortcut migration");
+static int keyDefault(int i){
+    return i<LEGACY_KEYS?meta[BIND_REGION+i].def:KEY_COMBO(i==LEGACY_KEYS?'5':'8',MOD_CONTROL|MOD_SHIFT);
+}
+static int keyValue(const Settings *s,int i){
+    return i<LEGACY_KEYS?s->v[BIND_REGION+i]:s->extraKeys[i-LEGACY_KEYS];
+}
+static void setKeyValue(Settings *s,int i,int value){
+    if(i<LEGACY_KEYS)s->v[BIND_REGION+i]=value;
+    else s->extraKeys[i-LEGACY_KEYS]=value;
+}
+static void loadExtraKeys(Settings *s,LPCWSTR path){
+    s->captureDelay=syCaptureDelay((int)GetPrivateProfileIntW(L"Lite",L"CaptureDelay",0,path));
+    for(int i=LEGACY_KEYS;i<KEY_COUNT;i++){
+        int v=(int)GetPrivateProfileIntW(L"Lite",i==LEGACY_KEYS?L"KeyOCR":L"KeyRepeat",keyDefault(i),path);
+        if((unsigned)v>4095)v=0;
+        // Never take a combination already assigned in the user's old profile.
+        for(int j=0;j<i;j++)if(v==keyValue(s,j))v=0;
+        setKeyValue(s,i,v);
+    }
+}
 static BOOL intermediateRadius(int n){return n>0&&n<meta[RADIUS].max;}
 static void syncRadiusChoice(Settings *s,BOOL manual){
     int n=s->v[RADIUS];
@@ -61,18 +75,17 @@ static BOOL restorePreset(Settings *s,int index){
    if(index<0||index>2)return FALSE;
    CapturePreset *p=&s->preset[index];Settings next=*s;
    for(int i=0;i<(int)ARRAYSIZE(profileKeys);i++){
-       int k=profileKeys[i],v=p->custom?p->values[i]:meta[k].def;
+       int k=profileKeys[i],v=p->custom?p->values[i]:syProfileDefault(index,k);
        if(v<meta[k].min||v>meta[k].max)return FALSE;
        next.v[k]=v;
    }
-   if(!p->custom&&index==1){next.v[SAVE]=0;next.v[KEEP_WARM]=0;}
-   if(!p->custom&&index==2){next.v[COPY]=0;next.v[FMT]=0;}
    if(!next.v[COPY]&&!next.v[SAVE])return FALSE;
    *s=next;return TRUE;
 }
 static Settings cfg;
 // Each selection cue is shown in at most two capture sessions.
 static int guideUses,guideLoaded;
+static int expireDays;
 static WCHAR ini[MAX_PATH],dataDir[MAX_PATH],engine[MAX_PATH];
 static BOOL testing;
 static HWND trayWnd,mainWnd;
@@ -95,7 +108,12 @@ static int pixelStep;
 #endif
 #include "LocalFonts.h"
 static void readPrefs(void){
+   WCHAR sections[512];
+   GetPrivateProfileStringW(L"Lite",L"SidebarSections",L"",sections,ARRAYSIZE(sections),ini);
+   cfg.rail=railParse(sections,GetPrivateProfileIntW(L"Lite",L"SidebarDensity",0,ini));
    WCHAR folder[MAX_PATH]=L"";
+   int days=GetPrivateProfileIntW(L"Lite",L"ExpireDays",0,ini);
+   expireDays=days==7||days==30||days==90?days:0;
    cfg.roundWindow=GetPrivateProfileIntW(L"Lite",L"RoundedWindow",1,ini)!=0;
    cfg.fillOnly=GetPrivateProfileIntW(L"Lite",L"FillOnly",0,ini)==1;
    cfg.raised=GetPrivateProfileIntW(L"Lite",L"RaisedButtons",0,ini)==1;
@@ -128,6 +146,8 @@ static void readPrefs(void){
        int n=(int)GetPrivateProfileIntW(L"Lite",meta[i].key,i==LANG_OPT?systemLanguage():i==TOOLBAR_LINKED?(cfg.v[TOOLBAR]==100):meta[i].def,ini);
        cfg.v[i]=(n<meta[i].min||n>meta[i].max)?meta[i].def:n;
    }
+   loadExtraKeys(&cfg,ini);
+   cfg.after=readAfter(ini);
    readColors(&cfg.colors,ini);
    int saved=(int)GetPrivateProfileIntW(L"Lite",L"LastCustomRadius",-1,ini);
    cfg.savedRadius=(saved>=0&&saved<=meta[RADIUS].max)?saved:-1;
@@ -197,7 +217,7 @@ static BOOL storePrefs(const Settings* s){
    WCHAR tmp[MAX_PATH],line[9216];DWORD n;
    if(FAILED(StringCchPrintfW(tmp,MAX_PATH,L"%s.tmp",ini)))return FALSE;
    if(!CreateDirectoryW(dataDir,NULL)&&GetLastError()!=ERROR_ALREADY_EXISTS)return FALSE;
-   if(FAILED(StringCchPrintfW(line,ARRAYSIZE(line),L"\xFEFF[Lite]\r\nFolder=%s\r\n",s->folder)))return FALSE;
+   if(FAILED(StringCchPrintfW(line,ARRAYSIZE(line),L"\xFEFF[Lite]\r\nFolder=%s\r\nExpireDays=%d\r\n",s->folder,expireDays)))return FALSE;
    for(int i=0;i<NSET;i++){
        if(i==RESERVED_EDITOR)continue;
        int v=s->v[i];
@@ -205,6 +225,12 @@ static BOOL storePrefs(const Settings* s){
        WCHAR key[64];StringCchPrintfW(key,64,L"%s=%d\r\n",meta[i].key,v);
        if(FAILED(StringCchCatW(line,ARRAYSIZE(line),key)))return FALSE;
    }
+   if(!railWrite(&s->rail,line,ARRAYSIZE(line)))return FALSE;
+   if(!writeAfter(&s->after,line,ARRAYSIZE(line)))return FALSE;
+   WCHAR capture[100];
+   if(FAILED(StringCchPrintfW(capture,ARRAYSIZE(capture),L"KeyOCR=%d\r\nKeyRepeat=%d\r\nCaptureDelay=%d\r\n",
+       s->extraKeys[0],s->extraKeys[1],syCaptureDelay(s->captureDelay)))||
+       FAILED(StringCchCatW(line,ARRAYSIZE(line),capture)))return FALSE;
    WCHAR guidance[128];
    StringCchPrintfW(guidance,128,L"FillOnly=%d\r\nRaisedButtons=%d\r\nRoundedWindow=%d\r\nHideCaptureTips=%d\r\nHoldHintUses=%d\r\n",!!s->fillOnly,!!s->raised,!!s->roundWindow,!!s->hideTips,guideUses);
    if(FAILED(StringCchCatW(line,ARRAYSIZE(line),guidance)))return FALSE;
@@ -235,7 +261,9 @@ static BOOL storePrefs(const Settings* s){
    if(f==INVALID_HANDLE_VALUE)return FALSE;
    DWORD len=(DWORD)(wcslen(line)*sizeof(WCHAR));
    BOOL ok=WriteFile(f,line,len,&n,NULL)&&n==len;CloseHandle(f);
-   if(!ok||!MoveFileExW(tmp,ini,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return FALSE;
+   if(!ok||!MoveFileExW(tmp,ini,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+       DeleteFileW(tmp);return FALSE;
+   }
    WritePrivateProfileStringW(NULL,NULL,NULL,ini);return TRUE;
 }
 static COLORREF mix(COLORREF a,COLORREF b,int q){

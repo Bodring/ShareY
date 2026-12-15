@@ -16,6 +16,7 @@ GNF.ttf
 # Local settings, captures and upload queue
 .env
 .env.*
+macOS/.signing-identity
 *.key
 *.pem
 *.pfx
@@ -42,3 +43,4 @@ tray-test-profile/
 .idea/
 Thumbs.db
 Desktop.ini
+.DS_Store

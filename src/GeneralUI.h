@@ -1,5 +1,6 @@
 #pragma once
-enum { GENERAL_ENABLED=860,GENERAL_TRAY,GENERAL_WINDOW,GENERAL_REFRESH,GENERAL_TIPS };
+#include "SettingsWords.h"
+enum { GENERAL_ENABLED=860,GENERAL_TRAY,GENERAL_WINDOW,GENERAL_REFRESH,GENERAL_TIPS,GENERAL_IMPORT,GENERAL_EXPORT };
 static LPCWSTR generalText(int id){
     static const LPCWSTR text[][LANG_COUNT]={
         {L"Вход в Windows",L"Windows sign-in",L"Windows-Anmeldung",L"Inicio de sesión en Windows",L"Connexion à Windows",L"登录 Windows"},
@@ -129,6 +130,8 @@ static void generalControls(void){
     item(12,GENERAL_TRAY,generalText(4),0,0,324,80,-1);
     item(12,GENERAL_WINDOW,generalText(5),0,0,324,80,-1);
     item(12,GENERAL_REFRESH,T(111),0,0,116,30,-1);
+    item(12,GENERAL_IMPORT,iniWord(INI_IMPORT),0,0,180,34,-1);
+    item(12,GENERAL_EXPORT,iniWord(INI_EXPORT),0,0,180,34,-1);
     item(12,GENERAL_TIPS,discovery(GUIDE_LABEL),0,0,56,30,-1);
 }
 static void generalEnter(void){
@@ -140,6 +143,8 @@ static void generalEnter(void){
     if(generalCurrent.status!=START_CURRENT&&!generalCommand(command,TRUE))generalCurrent.status=START_LONG;
     if(!mainWnd)return;
     SetDlgItemTextW(mainWnd,GENERAL_ENABLED,generalText(1));
+    SetDlgItemTextW(mainWnd,GENERAL_IMPORT,iniWord(INI_IMPORT));
+    SetDlgItemTextW(mainWnd,GENERAL_EXPORT,iniWord(INI_EXPORT));
     SetDlgItemTextW(mainWnd,GENERAL_TIPS,discovery(GUIDE_LABEL));
     SetDlgItemTextW(mainWnd,GENERAL_TRAY,generalText(4));
     SetDlgItemTextW(mainWnd,GENERAL_WINDOW,generalText(5));
@@ -148,6 +153,10 @@ static void generalEnter(void){
     EnableWindow(GetDlgItem(mainWnd,GENERAL_WINDOW),generalCurrent.status==START_CURRENT);
 }
 static BOOL generalPlace(int id,int *x,int *y,int *width,int *height){
+    if(id==GENERAL_IMPORT||id==GENERAL_EXPORT){
+        *width=(ui.right-ui.left-12)/2;*height=34;*y=640;
+        *x=id==GENERAL_IMPORT?ui.left:ui.right-*width;return TRUE;
+    }
     if(id==GENERAL_TIPS){*width=56;*height=30;*x=ui.right-56;*y=538;return TRUE;}
     if(id==GENERAL_ENABLED){*width=56;*height=30;*x=ui.right-56;*y=154;return TRUE;}
     if(id==GENERAL_REFRESH){*width=116;*height=30;*x=ui.right-116;*y=350;return TRUE;}
@@ -159,6 +168,7 @@ static BOOL generalPlace(int id,int *x,int *y,int *width,int *height){
 static void generalPaint(HDC d){
     int left=ui.left,right=ui.right,width=right-left,state=generalCurrent.status;
     section(d,108,generalText(0));
+    section(d,592,iniWord(INI_HEADER));
     divider(d,512);
     row(d,521,64,discovery(GUIDE_LABEL),discovery(GUIDE_EXPLAIN),70);
     row(d,137,64,generalText(1),generalText(2),70);
@@ -190,9 +200,9 @@ static BOOL generalDraw(HDC dc,int id,int w,int h,BOOL hover){
         box(dc,12,5,42,21,11,track,track);box(dc,enabled?36:15,8,15,15,8,dot,dot);
         return TRUE;
     }
-    if(id==GENERAL_REFRESH){
+    if(id==GENERAL_REFRESH||id==GENERAL_IMPORT||id==GENERAL_EXPORT){
         buttonBox(dc,0,0,w,h,radiusFor(h),hover?ui.hi:ui.fill,ui.edge,FALSE);
-        textAt(dc,6,0,w-12,h,T(111),ui.body,ui.fg,DT_CENTER);return TRUE;
+        textAt(dc,6,0,w-12,h,id==GENERAL_REFRESH?T(111):iniWord(id==GENERAL_IMPORT?INI_IMPORT:INI_EXPORT),ui.body,ui.fg,DT_CENTER);return TRUE;
     }
     if(id!=GENERAL_TRAY&&id!=GENERAL_WINDOW)return FALSE;
     BOOL window=id==GENERAL_WINDOW,selected=enabled&&window==generalCurrent.window;

@@ -11,6 +11,7 @@ typedef struct {
     WCHAR font[LF_FACESIZE];
     WCHAR emoji[16];
     COLORREF outline; int outlineAlpha; // plain text outline
+    int pointer; // 0 vector arrow, 1..11 system shapes
 } MarkStyle;
 typedef struct {
     int tool; // 5..22, names in LaunchBar.h
@@ -21,12 +22,16 @@ typedef struct {
     const POINT *points; int count; // absolute pen path
     const WCHAR *text;
     void *image; // markImage
+    double angle; // clockwise radians around the local box centre
+    BOOL locked;
+    int origin; // 1-based index of the original project layer, also carried by history
 } Mark;
 typedef struct {
     HDC dc; DWORD *pixels; int w,h; // top down DIB of size w*h, stride w
     int x,y; // screen pixel of top left in capture coordinates
     const DWORD *source; int sourceW,sourceH; // immutable top-down full frame for sampling effects
 } MarkCanvas;
+BOOL markPaintLights(MarkCanvas *surface,const Mark *marks,int count,const RECT *area);
 BOOL markPaintStart(void);
 void markPaintStop(void);
 BOOL markPaint(MarkCanvas *surface,const Mark *m);

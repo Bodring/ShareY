@@ -1,30 +1,48 @@
 #pragma once
 // A capture owns all live geometry, undo records and image resources. History
-// stores only the object being edited. It never stores a copy of the screen.
-#include "MarkApi.h"
+// stores only changed objects, selection and ordering. It never stores a copy of the screen.
+#include "MarkGeometry.h"
+#include "ProjectApi.h"
 #include <stdlib.h>
 #include <commdlg.h>
-enum { MAX_MARKS=256, MARK_HISTORY=64, MARK_PATH=32768, MARK_TEXT=4096 };
-typedef struct { Mark m; int pos; BOOL add,remove; } MarkDelta;
+#include "../shared/Tools.h"
+typedef struct { BYTE mask[MAX_MARKS]; int count,focus; RECT frame; double angle; } MarkPick;
+typedef struct { Mark m; int pos; } MarkEntry;
+typedef struct { MarkPick before,after; MarkEntry *items;int count,*order;size_t cost;BOOL add,remove; } MarkDelta;
 typedef struct {MarkCanvas c; HBITMAP bmp; HGDIOBJ prev;} Scratch;
 static struct {
-    HMODULE dll;
+    HMODULE dll,projectDLL;
+    ProjectRead loadFile;ProjectClose closeFile;
+    ProjectWrite saveFile;ProjectExport exportFile;
+    ProjectFrame doc;
+    int cropSlot;
+    BOOL modified;
     BOOL (*init)(void); void (*close)(void);
     BOOL (*paint)(MarkCanvas*,const Mark*);
+    BOOL (*lights)(MarkCanvas*,const Mark*,int,const RECT*);
     SIZE (*measure)(const Mark*);
     BOOL (*caretAt)(const Mark*,int,RECT*);
     void *(*file)(LPCWSTR,int*,int*);
     void *(*bitmap)(HBITMAP,int*,int*);
     void (*freeImage)(void*);
-    Mark *list; int n,selected,action,grip;
+    Mark *list; int n,action,grip;
+    MarkPick pick,downPick,dragPick;
+    RECT dragBox,marquee;
+    double dragAngle;
+    SYSnap guideX,guideY;
+    BOOL guides,duplicate,hexEdit,hasSample;
+    int lastGrip,lastFocus;
+    MarkStyle sample,favorites[23];unsigned savedStyles,changedStyles;
+    HCURSOR rotateCursor;
+    int zoom,wheel;POINT pan,mouse;BOOL mouseKnown;
     MarkDelta *changes; int used,cursor;
     MarkStyle style[23]; unsigned dirty;
     BOOL ready,modal,text,clone,stylus,consumedEsc,moveRecorded;
     int kind,scale,penCap;
     POINT start,source,*path,*shape; int pathN,pathCap,shapeN,shapeCap;
     RECT shapeBase;
-    Mark original;
-    WCHAR buffer[MARK_TEXT];int caret,anchor;
+    WPARAM repeatKey;
+    WCHAR *buffer;int caret,anchor;
     void *images[64]; int imageN;
     SIZE imageSize[64];
     UINT64 imageBytes;
@@ -49,7 +67,7 @@ static void dropScratch(Scratch *z){
 }
 static BOOL makeScratch(Scratch *z,RECT area,HANDLE mapping){
     int w=area.right-area.left,h=area.bottom-area.top;
-    if(w<1||h<1||(UINT64)w*h>67108864)return FALSE;
+    if(w<1||h<1||(UINT64)w*h>PROJECT_PIXELS)return FALSE;
     if(!z->bmp||z->c.w<w||z->c.h<h||mapping){
         dropScratch(z);
         BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=w,.biHeight=-h,
@@ -64,25 +82,14 @@ static BOOL makeScratch(Scratch *z,RECT area,HANDLE mapping){
     z->c.source=shot.bgra;z->c.sourceW=shot.ctl->width;z->c.sourceH=shot.ctl->height;
     return TRUE;
 }
-static RECT markBox(const Mark *m){
-    RECT b={min(m->a.x,m->b.x),min(m->a.y,m->b.y),max(m->a.x,m->b.x),max(m->a.y,m->b.y)};
-    if(m->tool==9&&m->count>0){
-        b=(RECT){m->points[0].x,m->points[0].y,m->points[0].x,m->points[0].y};
-        for(int i=1;i<m->count;i++){
-            POINT v=m->points[i];b.left=min(v.x,b.left);b.right=max(v.x,b.right);
-            b.top=min(v.y,b.top);b.bottom=max(v.y,b.bottom);
-        }
-    }
-    if(b.left==b.right)b.right++;if(b.top==b.bottom)b.bottom++;
-    return b;
-}
+static RECT markBox(const Mark *m){return markLocalBox(m);}
 static RECT markExtent(const Mark *m){
     if(m->tool==22)return lb.desktop;
-    RECT r=markBox(m);int pad=max(10,m->style.width*(m->tool==8?4:1)+8);
+    RECT r=visualBox(m);int pad=max(28,m->style.width*(m->tool==8?4:1)+8);
     InflateRect(&r,pad,pad);return r;
 }
-static void dirtyMark(const Mark*m){if(m)barRedraw(shot.early,markExtent(m));}
-static Mark *focusedMark(void){return ed.selected>0&&ed.selected<=ed.n?&ed.list[ed.selected-1]:NULL;}
+static void dirtyMark(const Mark*m){if(m)barRedraw(shot.early,inProject()||ed.zoom>1?lb.desktop:markExtent(m));}
+static Mark *focusedMark(void){return ed.pick.focus>0&&ed.pick.focus<=ed.n?&ed.list[ed.pick.focus-1]:NULL;}
 static BOOL textTool(int t){return t==10||t==11;}
 static MarkStyle *activeStyle(void){
     Mark *m=focusedMark();return m?&m->style:&ed.style[studioTool()];
@@ -96,11 +103,11 @@ static BOOL startPaint(void){
     if(ed.dll){
 #define PAINT_PROC(field,exp) ed.field=(void*)GetProcAddress(ed.dll,#exp)
         PAINT_PROC(init,markPaintStart);PAINT_PROC(close,markPaintStop);
-        PAINT_PROC(paint,markPaint);PAINT_PROC(measure,markTextSize);PAINT_PROC(file,markImage);
+        PAINT_PROC(lights,markPaintLights);PAINT_PROC(paint,markPaint);PAINT_PROC(measure,markTextSize);PAINT_PROC(file,markImage);
         PAINT_PROC(caretAt,markTextCaret);
         PAINT_PROC(bitmap,markImageFromBitmap);PAINT_PROC(freeImage,markFreeImage);
 #undef PAINT_PROC
-        if(ed.init&&ed.close&&ed.paint&&ed.measure&&ed.file&&ed.bitmap&&ed.freeImage&&ed.init()){
+        if(ed.init&&ed.close&&ed.lights&&ed.paint&&ed.measure&&ed.file&&ed.bitmap&&ed.freeImage&&ed.init()){
             ed.ready=TRUE;return TRUE;
         }
         FreeLibrary(ed.dll);ed.dll=NULL;
@@ -110,24 +117,32 @@ static BOOL startPaint(void){
 static void styleFile(WCHAR path[MAX_PATH]){StringCchPrintfW(path,MAX_PATH,L"%s\\native-tools.ini",dataDir);}
 static BOOL studioPrepare(void){
     if(ed.list)return TRUE;
+    ed.buffer=calloc(PROJECT_TEXT+1,sizeof(WCHAR));
     ed.list=calloc(MAX_MARKS,sizeof(Mark));ed.changes=calloc(MARK_HISTORY,sizeof(MarkDelta));
-    if(!ed.list||!ed.changes){free(ed.list);free(ed.changes);ed.list=NULL;ed.changes=NULL;return FALSE;}
+    if(!ed.list||!ed.changes||!ed.buffer){free(ed.buffer);ed.buffer=NULL;free(ed.list);free(ed.changes);ed.list=NULL;ed.changes=NULL;return FALSE;}
     WCHAR path[MAX_PATH];styleFile(path);
+    ed.guides=!testing&&GetPrivateProfileIntW(L"editor",L"SmartGuides",0,path)==1;
     for(int i=5;i<=22;i++){
         MarkStyle s={.stroke=RGB(239,64,62),.alpha=255,.fill=RGB(217,43,59),.width=3,.size=25,
             .outline=RGB(10,10,10),.outlineAlpha=255,.amount=12,.radius=3};
         StringCchCopyW(s.font,LF_FACESIZE,L"Segoe UI");StringCchCopyW(s.emoji,16,L"🙂");
         if(textTool(i)||i==12){s.stroke=RGB(255,255,255);s.bold=1;s.width=i==10?2:0;s.fillAlpha=i==10?0:255;s.radius=7;s.size=i==12?19:25;}
+        if(i==15||i==16)s.size=32;
         if(i==16){s.stroke=0;s.fill=RGB(255,255,255);s.fillAlpha=255;s.width=2;}
         if(i==17){s.stroke=RGB(255,231,0);s.alpha=130;}
         if(i==21)s.width=2;
         if(i==22)s.amount=27;
-        MarkStyle saved;
-        if(!testing&&GetPrivateProfileStructW(L"styles-v1",barIds[i-1],&saved,sizeof(saved),path)
-           &&saved.width>=0&&saved.width<=40&&saved.size>=8&&saved.size<=160&&saved.amount>0&&saved.amount<=50
-           &&saved.dash>=0&&saved.dash<=2&&saved.radius>=0&&saved.radius<=200
-           &&(unsigned)saved.alpha<=255&&(unsigned)saved.fillAlpha<=255&&(unsigned)saved.outlineAlpha<=255){
-            saved.font[LF_FACESIZE-1]=0;saved.emoji[15]=0;s=saved;
+        for(int j=0;j<2&&!testing;j++){
+            MarkStyle saved={0};
+            BOOL loaded=GetPrivateProfileStructW(j?L"favorites":L"styles-v2",barIds[i-1],&saved,sizeof(saved),path);
+            if(!loaded&&!j)loaded=GetPrivateProfileStructW(L"styles-v1",barIds[i-1],&saved,offsetof(MarkStyle,pointer),path);
+            if(loaded&&(unsigned)saved.pointer<=11
+               &&saved.width>=0&&saved.width<=40&&saved.size>=8&&saved.size<=384&&saved.amount>0&&saved.amount<=50
+               &&saved.dash>=0&&saved.dash<=2&&saved.radius>=0&&saved.radius<=200
+               &&(unsigned)saved.alpha<=255&&(unsigned)saved.fillAlpha<=255&&(unsigned)saved.outlineAlpha<=255){
+                saved.font[LF_FACESIZE-1]=0;saved.emoji[15]=0;
+                if(j){ed.favorites[i]=saved;ed.savedStyles|=1u<<i;}else s=saved;
+            }
         }
         ed.style[i]=s;
     }
@@ -143,59 +158,29 @@ static BOOL dupMark(Mark *to,const Mark *m){
     if((m->count&&!to->points)||(m->text&&!to->text)){releaseMark(to);return FALSE;}
     if(m->count)memcpy((void*)to->points,m->points,(size_t)m->count*sizeof(POINT));return TRUE;
 }
+#include "MarkHistory.h"
 static void studioEnd(void){
     if(shot.early)KillTimer(shot.early,6604);
     markBarReset();assistReset();
-    if(ed.dirty&&!testing){
+    if(ed.rotateCursor)DestroyCursor(ed.rotateCursor);
+    if((ed.dirty||ed.changedStyles)&&!testing){
         WCHAR f[MAX_PATH];styleFile(f);
-        for(int i=5;i<=22;i++)if(ed.dirty&(1u<<i))
-            WritePrivateProfileStructW(L"styles-v1",barIds[i-1],&ed.style[i],sizeof(MarkStyle),f);
+        if(ed.changedStyles&1)WritePrivateProfileStringW(L"editor",L"SmartGuides",ed.guides?L"1":L"0",f);
+        for(int i=5;i<=22;i++){
+            if(ed.dirty&(1u<<i))WritePrivateProfileStructW(L"styles-v2",barIds[i-1],&ed.style[i],sizeof(MarkStyle),f);
+            if(ed.changedStyles&(1u<<i))WritePrivateProfileStructW(L"favorites",barIds[i-1],&ed.favorites[i],sizeof(MarkStyle),f);
+        }
     }
     for(int i=0;i<ed.n;i++)releaseMark(&ed.list[i]);
-    for(int i=0;i<ed.used;i++)releaseMark(&ed.changes[i].m);
+    for(int i=0;i<ed.used;i++)freeDelta(ed.changes+i);
     for(int i=0;i<ed.imageN;i++)ed.freeImage(ed.images[i]);
-    free(ed.list);free(ed.changes);free(ed.path);free(ed.shape);
-    releaseMark(&ed.original);
+    free(ed.list);free(ed.changes);free(ed.buffer);free(ed.path);free(ed.shape);
     dropScratch(&ed.temp);
+    if(ed.doc.owner)ed.closeFile(&ed.doc);
+    if(ed.projectDLL)FreeLibrary(ed.projectDLL);
     if(ed.ready)ed.close();
     if(ed.dll)FreeLibrary(ed.dll);
     ZeroMemory(&ed,sizeof(ed));
-}
-static void setFocusMark(HWND w,int pos){
-    dirtyMark(focusedMark());ed.selected=pos;Mark*m=focusedMark();dirtyMark(m);
-    markBarLayout(w,m?m->tool:studioTool());
-}
-static void recordDelta(int index,BOOL added,BOOL removed){
-    MarkDelta op={.pos=index,.add=added,.remove=removed};
-    if(!added&&!dupMark(&op.m,&ed.list[index])){
-        // Discard history on allocation failure, never leave stale object indices.
-        while(ed.used)releaseMark(&ed.changes[--ed.used].m);
-        ed.cursor=0;return;
-    }
-    while(ed.used>ed.cursor)releaseMark(&ed.changes[--ed.used].m);
-    if(ed.used==MARK_HISTORY){
-        releaseMark(&ed.changes[0].m);memmove(ed.changes,ed.changes+1,(MARK_HISTORY-1)*sizeof(op));ed.used--;
-    }
-    ed.changes[ed.used++]=op;ed.cursor=ed.used;
-}
-static void popMark(int pos,Mark *out){
-    *out=ed.list[pos];dirtyMark(out);
-    --ed.n;memmove(&ed.list[pos],&ed.list[pos+1],(ed.n-pos)*sizeof(Mark));
-    ed.list[ed.n]=(Mark){0};
-}
-static void undoMark(HWND w,BOOL redo){
-    if(redo?ed.cursor==ed.used:!ed.cursor)return;
-    setFocusMark(w,0);
-    MarkDelta *d=&ed.changes[redo?ed.cursor++:--ed.cursor];int i=d->pos;
-    if(redo?d->remove:d->add)popMark(i,&d->m);
-    else{
-        if(d->add||d->remove){
-            memmove(&ed.list[i+1],&ed.list[i],(ed.n-i)*sizeof(Mark));
-            ed.list[i]=(Mark){0};ed.n++;
-        }
-        Mark tmp=ed.list[i];dirtyMark(&tmp);ed.list[i]=d->m;d->m=tmp;
-        setFocusMark(w,i+1);
-    }
 }
 static BOOL pushPoint(POINT **arr,int *n,int *capacity,POINT p){
     if(*n&&(*arr)[*n-1].x==p.x&&(*arr)[*n-1].y==p.y)return TRUE;
@@ -213,12 +198,15 @@ static BOOL composite(Scratch *z,RECT r,HANDLE map){
     int w=r.right-r.left,h=r.bottom-r.top;GdiFlush();
     for(int y=0;y<h;y++)memcpy(c->pixels+(size_t)y*c->w,
         c->source+(size_t)(r.top+y)*c->sourceW+r.left,w*sizeof(DWORD));
+    BOOL lights=FALSE;
     for(int i=0;i<ed.n;i++){
-        Mark*m=&ed.list[i];RECT overlap,bounds=markExtent(m);
+        Mark*m=&ed.list[i];if(m->tool==22){lights=TRUE;continue;}
+        RECT overlap,bounds=markExtent(m);
         if(!IntersectRect(&overlap,&bounds,&r))continue;
         if(textTool(m->tool)&&(!m->text||!*m->text))continue;
         if(!ed.ready||!ed.paint(c,m))return FALSE;
     }
+    if(lights&&(!ed.ready||!ed.lights(c,ed.list,ed.n,NULL)))return FALSE;
     GdiFlush();return TRUE;
 }
 static void paintScene(HDC dc,RECT clip){
@@ -239,6 +227,9 @@ static BOOL stageResult(RECT area){
     if(!shot.decision||!shot.haveFrame)return TRUE;
     if(ed.kind==3){fitLasso(area);if(!ed.shape||ed.shapeN<3)return FALSE;}
     Session *s=shot.ctl;
+    if(s->cmd==SCROLL_REGION&&(ed.n||ed.kind>1)){
+        studioNotice(captureLabel(PLAIN_SCROLL));return FALSE;
+    }
     s->percent=currentPercent();
     if(renderSource){
         // Only coordinates and geometry cross this boundary. In particular

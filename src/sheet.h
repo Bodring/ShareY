@@ -149,6 +149,7 @@ static void sheetDraw(MenuLayer *p,HDC dc){
             case AL_ADD_SET:symbol=L"\xE710";break;
             case AL_REMOVE_SET:symbol=L"\xE738";break;
             case AL_TIMELINE:symbol=L"\xE787";break;
+            case AL_EXPORT:symbol=L"\xE792";break;
             case AL_OCR:symbol=L"\xE8D2";break;
             case AL_CLOUD:symbol=L"\xE753";break;
         }

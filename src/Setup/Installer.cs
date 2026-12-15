@@ -13,8 +13,8 @@ using System.Runtime.InteropServices.ComTypes;
 
 [assembly: AssemblyTitle("Установка ShareY")]
 [assembly: AssemblyProduct("ShareY")]
-[assembly: AssemblyVersion("0.5.16.0")]
-[assembly: AssemblyFileVersion("0.5.16.0")]
+[assembly: AssemblyVersion("0.8.1.0")]
+[assembly: AssemblyFileVersion("0.8.1.0")]
 
 namespace ShareYSetup {
     // Keep the original bytes, encoding, line endings, comments and other sections.
@@ -121,7 +121,7 @@ namespace ShareYSetup {
                 }
             }
             if (original==null || Legacy) {File.Move(temp,Target);return null;}
-            string backup=Path.Combine(dir,"settings-before-0.5.16-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+token.Substring(0,8)+".bak");
+            string backup=Path.Combine(dir,"settings-before-0.8.1-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+token.Substring(0,8)+".bak");
             File.Copy(Target,backup,false);
             CheckUnchanged();
             File.Replace(temp,Target,null);
@@ -130,7 +130,7 @@ namespace ShareYSetup {
     }
 
     internal static class Installer {
-        internal const string Version="0.5.16";
+        internal const string Version="0.8.1";
         // WOF stores compressed data in the file itself. Only apply this to
         // fresh engine binaries, using the exclusive handle we just wrote.
         [StructLayout(LayoutKind.Sequential)]

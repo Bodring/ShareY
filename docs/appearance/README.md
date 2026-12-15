@@ -1,6 +1,6 @@
-# Оформление ShareY 0.5.16
+# Оформление ShareY 0.8.1
 
-[Скачать шесть тем в ZIP](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Themes.zip) · [Вернуться к описанию ShareY](../../README.md)
+[Скачать шесть тем в ZIP](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Themes.zip) · [Вернуться к описанию ShareY](../../README.md)
 
 Слева в каждой паре открыт раздел «Внешний вид», справа — «Захват области» → «Настроить панель». Нажмите на снимок, чтобы рассмотреть значки и подписи в полном размере.
 

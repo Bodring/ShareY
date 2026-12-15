@@ -1,0 +1,111 @@
+r"""Windows x64. Run with python -B image_export.py path\to\ImageExport.dll."""
+import ctypes as c
+import random
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+
+class Pixels(c.Structure):
+    _fields_ = [('data', c.c_void_p), ('length', c.c_uint64)] + [
+        (key, c.c_int) for key in ('width', 'height', 'stride', 'opaque')]
+
+    def __init__(self, width, height, raw, opaque=1, padding=0):
+        self.storage = c.create_string_buffer(raw)
+        super().__init__(c.addressof(self.storage), len(raw), width, height,
+                         width * 4 + padding, opaque)
+
+
+dll = c.CDLL(str(Path(sys.argv[1]).resolve()))
+rng = random.Random(11)
+
+
+def encode(pixels, level, fmt=0, threshold=1, scale=100, mode=0, fail=False):
+    settings = (c.c_int * 6)(fmt, 91, level, threshold, scale, mode)
+    data, size = c.c_void_p(), c.c_int()
+    code = dll.imageBuffer(c.byref(pixels), settings, c.byref(data), c.byref(size))
+    if fail:
+        assert code and not data.value and not size.value
+        return
+    assert code == 0 and data.value and size.value > 50
+    try:
+        return c.string_at(data, size.value)
+    finally:
+        c.windll.ole32.CoTaskMemFree(data)
+
+
+def decode(png):
+    assert png[:8] == b'\x89PNG\r\n\x1a\n'
+    i, blocks = 8, []
+    while i < len(png):
+        n, kind = struct.unpack_from('>I4s', png, i)
+        payload = png[i+8:i+8+n]
+        assert zlib.crc32(kind + payload) == struct.unpack_from('>I', png, i+8+n)[0]
+        if kind == b'IHDR':
+            w, h, depth, color, *other = struct.unpack('>IIBBBBB', payload)
+            assert depth == 8 and color in (2, 6) and not any(other)
+            channels = 3 if color == 2 else 4
+        if kind == b'IDAT':
+            blocks.append(payload)
+        i += n + 12
+    assert i == len(png) and kind == b'IEND'
+    raw = zlib.decompress(b''.join(blocks))
+    width = w * channels
+    assert len(raw) == (width + 1) * h
+    result = bytearray()
+    for start in range(0, len(raw), width+1):
+        method = raw[start]
+        row = bytearray(raw[start+1:start+1+width])
+        if method == 1:
+            for x in range(channels, width):
+                row[x] = (row[x] + row[x-channels]) & 255
+        elif method == 2 and start:
+            for x in range(width):
+                row[x] = (row[x] + result[x-width]) & 255
+        else:
+            assert method in (0, 2)
+        result.extend(row)
+    return w, h, result
+
+
+def rgb(raw):
+    return b''.join(raw[i:i+3][::-1] for i in range(0, len(raw), 4))
+
+
+for w, h in ((1, 1), (1, 1025), (62, 19), (327, 211), (65535, 1)):
+    for raw in (rng.randbytes(4*w*h), b'\x07\x0a\xff\x00' * (w*h)):
+        source = Pixels(w, h, raw)
+        expected = rgb(raw)
+        for level in range(10):
+            assert decode(encode(source, level)) == (w, h, expected)
+        assert source.storage.raw[:-1] == raw
+
+raw = bytes([0, 0, 0, 0, 64, 0, 128, 128]) + b'pad!' + bytes([0, 255, 0, 255] * 2)
+source = Pixels(2, 2, raw, 0, 4)
+assert decode(encode(source, 1))[2] == bytes([0, 0, 0, 0, 255, 0, 128, 128] + [0, 255, 0, 255]*2)
+target = Pixels(2, 2, bytes(16))
+assert dll.imageThumbnail(c.byref(source), c.byref(target)) == 0
+assert target.storage.raw[:8] == bytes([255]*4 + [191, 127, 255, 255])
+source.length -= 1
+encode(source, 1, fail=True)
+source.length += 1
+source.stride = 4
+encode(source, 1, fail=True)
+
+for w, h in ((1, 1), (1, 5), (5, 1), (37, 53)):
+    src = Pixels(w, h, rng.randbytes(w*h*4))
+    for mode in range(4):
+        width, height = (w*3+1)//2, (h*3+1)//2
+        dst = Pixels(width, height, bytes(width*height*4))
+        assert dll.imageResize(c.byref(src), c.byref(dst), 150, mode) == 0
+        assert decode(encode(src, 3, scale=150, mode=mode)) == (
+            width, height, rgb(dst.storage.raw[:-1]))
+        dst.length -= 1
+        assert dll.imageResize(c.byref(src), c.byref(dst), 150, mode) != 0
+assert encode(src, 1, 2).startswith(b'\xff\xd8')
+assert encode(src, 1, 2, 100) == encode(src, 1)
+encode(src, 10, fail=True)
+encode(src, 1, mode=4, fail=True)
+encode(src, 1, scale=801, fail=True)
+print('PNG CRC, zlib, 10 compression levels, RGB/RGBA, stride, thumbnail, scaling, auto and bounds OK')

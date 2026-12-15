@@ -1,5 +1,5 @@
 #pragma once
-enum { VIDEO_ID=650, VIDEO_MP4_TAB=VIDEO_ID+VID_COUNT, VIDEO_GIF_TAB };
+enum { VIDEO_ID=650, VIDEO_MP4_TAB=VIDEO_ID+VID_COUNT, VIDEO_GIF_TAB, VIDEO_ADV_TAB, VIDEO_RECOVER };
 static int videoTab;
 static void recPickEdges(HDC dc,RECT r);
 static void recDropDashes(void);
@@ -37,15 +37,35 @@ static LPCWSTR videoLabel(int n){
         {L"Маленькие области не увеличиваются",L"Smaller regions are never enlarged",L"Kleinere Bereiche werden nicht vergrößert",L"No se amplían las áreas más pequeñas",L"Les petites zones ne sont pas agrandies",L"不会放大较小区域"},
         {L"Исходная ширина",L"Original width",L"Originalbreite",L"Ancho original",L"Largeur d’origine",L"原始宽度"},
         {L"До %d пкс",L"Up to %d px",L"Bis zu %d px",L"Hasta %d px",L"Jusqu’à %d px",L"最多 %d 像素"},
-        {L"Пример",L"Example",L"Beispiel",L"Ejemplo",L"Exemple",L"示例"}
+        {L"Пример",L"Example",L"Beispiel",L"Ejemplo",L"Exemple",L"示例"},
+        {L"Кодек MP4",L"MP4 codec",L"MP4-Codec",L"Códec MP4",L"Codec MP4",L"MP4 编码器"},
+        {L"Битрейт MP4",L"MP4 bitrate",L"MP4-Bitrate",L"Bitrate MP4",L"Débit MP4",L"MP4 码率"},
+        {L"Микрофон",L"Microphone",L"Mikrofon",L"Micrófono",L"Microphone",L"麦克风"},
+        {L"Системный звук",L"System audio",L"Systemton",L"Audio del sistema",L"Son du système",L"系统音频"},
+        {L"%d Мбит/с",L"%d Mbps",L"%d Mbit/s",L"%d Mbps",L"%d Mbit/s",L"%d Mbps"},
+        {L"По профилю (CRF)",L"Profile (CRF)",L"Profil (CRF)",L"Perfil (CRF)",L"Profil (CRF)",L"配置 (CRF)"},
+        {L"Пауза",L"Pause",L"Pause",L"Pausa",L"Pause",L"暂停"},
+        {L"Продолжить",L"Resume",L"Fortsetzen",L"Reanudar",L"Reprendre",L"继续"},
+        {L"Обрезать копию…",L"Trim a copy…",L"Kopie kürzen…",L"Recortar copia…",L"Découper une copie…",L"剪辑副本…"},
+        {L"Восстановить MP4…",L"Recover MP4…",L"MP4 wiederherstellen…",L"Recuperar MP4…",L"Récupérer MP4…",L"恢复 MP4…"},
+        {L"Звук недоступен. Проверьте устройства и разрешения.",L"Audio unavailable. Check devices and permissions.",L"Audio nicht verfügbar. Geräte und Rechte prüfen.",L"Comprueba los dispositivos y permisos de audio.",L"Vérifiez les appareils et les autorisations audio.",L"请检查音频设备和权限。"},
+        {L"Мало места на диске",L"Low disk space",L"Zu wenig Speicherplatz",L"Espacio insuficiente",L"Espace insuffisant",L"磁盘空间不足"},
+        {L"Кодировщик HEVC недоступен",L"HEVC encoder unavailable",L"HEVC nicht verfügbar",L"HEVC no disponible",L"HEVC indisponible",L"HEVC 编码器不可用"},
+        {L"Выбор CRF отключит ручной битрейт",L"Selecting CRF turns off manual bitrate",L"CRF deaktiviert die manuelle Bitrate",L"CRF desactiva el bitrate manual",L"Le CRF désactive le débit manuel",L"选择 CRF 会关闭手动码率"}
     };
     return names[n][currentLanguage];
 }
 static LPCWSTR videoTitle(int k){
+    if(k>=VID_HEVC)return videoLabel(33+k-VID_HEVC);
     if(k>=VID_MP4_PRESET)return videoLabel(11+k-VID_MP4_PRESET);
     return videoLabel(k>=VID_MP4_WIDTH?28:k);
 }
 static LPCWSTR videoChoice(int k,int value,WCHAR buf[64]){
+    if(k==VID_HEVC)return value?L"HEVC (H.265)":L"H.264";
+    if(k==VID_BITRATE){
+        if(!value)return videoLabel(38);
+        StringCchPrintfW(buf,64,videoLabel(37),value);return buf;
+    }
     if(k==VID_POINTER)return videoLabel(16+value);
     if(k==VID_DELAY&&!value)return videoLabel(15);
     if(k>=VID_MP4_PRESET)return videoLabel(value==VID_CUSTOM?25:19+value);
@@ -57,29 +77,36 @@ static LPCWSTR videoChoice(int k,int value,WCHAR buf[64]){
 static void videoControls(void){
     // Logical order is also keyboard traversal order.
     for(int k=0;k<VID_MP4_FPS;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
-    for(int k=VID_MP4_PRESET;k<VID_COUNT;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
+    for(int k=VID_MP4_PRESET;k<=VID_GIF_PRESET;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
     item(10,VIDEO_MP4_TAB,L"MP4",0,0,99,32,-1);
     item(10,VIDEO_GIF_TAB,L"GIF",0,0,99,32,-1);
+    item(10,VIDEO_ADV_TAB,L"MP4 +",0,0,99,32,-1);
+    item(10,VIDEO_RECOVER,videoLabel(42),0,0,206,32,-1);
+    for(int k=VID_HEVC;k<VID_COUNT;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
     for(int f=0;f<2;f++)for(int j=0;j<3;j++){
         int k=videoFields[f][j];item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
     }
 }
 static void videoEnter(void){
+    SetDlgItemTextW(mainWnd,VIDEO_RECOVER,videoLabel(42));
     for(int k=0;k<VID_COUNT;k++)SetDlgItemTextW(mainWnd,VIDEO_ID+k,videoTitle(k));
 }
 static void videoLeave(void){if(!recordActive())recDropDashes();}
 enum { VID_TOP_Y=112, VID_TAB_Y=524 };
-static const int videoY[VID_COUNT]={204,244,284,324,563,655,563,655,603,603,407,459};
+static const int videoY[VID_COUNT]={204,244,284,324,563,655,563,655,603,603,407,459,562,600,638,676};
 static BOOL videoPlace(int id,int *x,int *y,int *width,int *height){
-    if(id==VIDEO_MP4_TAB||id==VIDEO_GIF_TAB){
-        *x=ui.right-(id==VIDEO_MP4_TAB?206:99);*y=VID_TAB_Y;*width=99;*height=32;return TRUE;
+    if(id==VIDEO_RECOVER){*x=ui.left;*y=VID_TAB_Y;*width=min(242,ui.right-ui.left-222);*height=32;return videoTab==2;}
+    if(id>=VIDEO_MP4_TAB&&id<=VIDEO_ADV_TAB){
+        *x=ui.right-206+(id-VIDEO_MP4_TAB)*70;*y=VID_TAB_Y;*width=66;*height=32;return TRUE;
     }
     int k=id-VIDEO_ID;if(k<0||k>=VID_COUNT)return FALSE;
+    if(k>=VID_HEVC&&videoTab!=2)return FALSE;
+    if(videoTab==2&&k>=VID_MP4_FPS&&k<VID_MP4_PRESET)return FALSE;
     if(k>=VID_MP4_FPS&&k<VID_MP4_PRESET&&k!=videoFields[videoTab][0]&&
         k!=videoFields[videoTab][1]&&k!=videoFields[videoTab][2])return FALSE;
-    BOOL toggle=k==VID_FRAME||k==VID_SHADE;
+    BOOL toggle=k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND;
     *width=toggle?56:206;*height=toggle?30:32;
-    int rowHeight=k<=VID_MP4_FPS||k==VID_GIF_FPS?40:52;
+    int rowHeight=k>=VID_HEVC?38:k<=VID_MP4_FPS||k==VID_GIF_FPS?40:52;
     *x=ui.right-*width;*y=videoY[k]+(rowHeight-*height)/2;
     return TRUE;
 }
@@ -118,7 +145,7 @@ static void videoPaint(HDC d){
         textAt(d,x+51,y,width-51,21,videoLabel(9+i),ui.body,ui.fg,0);
     }
     videoExample(d);divider(d,videoY[VID_DELAY]);
-    for(int k=0;k<VID_MP4_FPS;k++)row(d,videoY[k],40,videoTitle(k),NULL,k==VID_FRAME||k==VID_SHADE?66:218);
+    for(int k=0;k<VID_MP4_FPS;k++)row(d,videoY[k],40,videoTitle(k),NULL,k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND?66:218);
     section(d,378,videoLabel(26));
     for(int f=0;f<2;f++){
         WCHAR label[192],text[3][64];LPCWSTR item[3];
@@ -126,10 +153,16 @@ static void videoPaint(HDC d){
             int k=videoFields[f][j];
             item[j]=videoChoice(k,videoValue(&ui.edit.video,k),text[j]);
         }
+        if(!f&&videoValue(&ui.edit.video,VID_BITRATE))item[2]=videoChoice(VID_BITRATE,videoValue(&ui.edit.video,VID_BITRATE),text[2]);
         StringCchPrintfW(label,ARRAYSIZE(label),L"%s   ·   %s   ·   %s",item[0],item[1],item[2]);
         row(d,videoY[VID_MP4_PRESET+f],52,videoLabel(11+f),label,218);
     }
-    textAt(d,x,VID_TAB_Y,width,32,videoLabel(27),ui.heading,ui.fg,0);divider(d,videoY[VID_MP4_FPS]);
+    if(videoTab!=2)textAt(d,x,VID_TAB_Y,width,32,videoLabel(27),ui.heading,ui.fg,0);
+    divider(d,videoY[VID_MP4_FPS]);
+    if(videoTab==2){
+        for(int k=VID_HEVC;k<VID_COUNT;k++)row(d,videoY[k],38,videoTitle(k),NULL,k>=VID_MIC?66:218);
+        return;
+    }
     row(d,videoY[VID_MP4_FPS],40,videoLabel(4),NULL,218);
     int limit=videoValue(&ui.edit.video,videoTab?VID_GIF_WIDTH:VID_MP4_WIDTH);
     WCHAR example[96];
@@ -140,18 +173,23 @@ static void videoPaint(HDC d){
         StringCchPrintfW(example,ARRAYSIZE(example),L"%s   3840 × 2160   →   %d × %d",videoLabel(32),limit,height);
     }
     row(d,videoY[VID_MP4_WIDTH],52,videoLabel(28),limit?example:videoLabel(29),218);
-    row(d,videoY[VID_MP4_CRF],52,videoLabel(videoTab?7:5),videoLabel(videoTab?14:13),218);
+    row(d,videoY[VID_MP4_CRF],52,videoLabel(videoTab?7:5),
+        videoTab?videoLabel(14):videoValue(&ui.edit.video,VID_BITRATE)?videoLabel(46):videoLabel(13),218);
 }
 static BOOL videoDraw(HDC dc,int id,int w,int h,BOOL hover){
-    if(id==VIDEO_MP4_TAB||id==VIDEO_GIF_TAB){
+    if(id>=VIDEO_MP4_TAB&&id<=VIDEO_ADV_TAB){
         BOOL selected=videoTab==id-VIDEO_MP4_TAB;
         COLORREF fill=hover?ui.hi:ui.fill;
         buttonBox(dc,0,0,w,h,radiusFor(h),selected?mix(fill,ui.accent,15):fill,selected?ui.accent:ui.edge,selected);
-        labelAt(dc,0,0,w,h,id==VIDEO_MP4_TAB?L"MP4":L"GIF",ui.fg,DT_CENTER);return TRUE;
+        labelAt(dc,0,0,w,h,id==VIDEO_MP4_TAB?L"MP4":id==VIDEO_ADV_TAB?L"MP4 +":L"GIF",ui.fg,DT_CENTER);return TRUE;
+    }
+    if(id==VIDEO_RECOVER){
+        buttonBox(dc,0,0,w,h,radiusFor(h),hover?ui.hi:ui.fill,ui.edge,FALSE);
+        labelAt(dc,0,0,w,h,videoLabel(42),ui.fg,DT_CENTER);return TRUE;
     }
     int k=id-VIDEO_ID;if(k<0||k>=VID_COUNT)return FALSE;
     int v=videoValue(&ui.edit.video,k);
-    if(k==VID_FRAME||k==VID_SHADE){
+    if(k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND){
         COLORREF track=v?ui.accent:hover?ui.dim:ui.edge,dot=v?ui.bg:ui.fg;
         box(dc,12,5,42,21,11,track,track);
         box(dc,v?36:15,8,15,15,8,dot,dot);
@@ -165,12 +203,13 @@ static BOOL videoDraw(HDC dc,int id,int w,int h,BOOL hover){
     return TRUE;
 }
 static BOOL videoAction(HWND w,int id){
-    if(id==VIDEO_MP4_TAB||id==VIDEO_GIF_TAB){
+    if(id==VIDEO_RECOVER){movieDialog(NULL);return TRUE;}
+    if(id>=VIDEO_MP4_TAB&&id<=VIDEO_ADV_TAB){
         videoTab=id-VIDEO_MP4_TAB;moveItems();return TRUE;
     }
     int k=id-VIDEO_ID;if(k<0||k>=VID_COUNT)return FALSE;
     int value=videoValue(&ui.edit.video,k);
-    if(k==VID_FRAME||k==VID_SHADE)value=!value;
+    if(k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND)value=!value;
     else{
         HWND anchor=GetDlgItem(w,id);
         HMENU menu=CreatePopupMenu();if(!menu)return TRUE;
@@ -187,9 +226,12 @@ static BOOL videoAction(HWND w,int id){
         if(!mainWnd||pick<0||pick>=videoMeta[k].count)return TRUE;
         value=videoMeta[k].values[pick];
     }
+    if(k==VID_MP4_CRF&&ui.edit.video.value[VID_BITRATE]){
+        videoChange(&ui.edit.video,VID_BITRATE,0);requestSave();moveItems();
+    }
     if(value!=ui.edit.video.value[k]){
         videoChange(&ui.edit.video,k,value);
-        if(k>=VID_MP4_PRESET)videoTab=k-VID_MP4_PRESET;
+        if(k>=VID_MP4_PRESET&&k<=VID_GIF_PRESET)videoTab=k-VID_MP4_PRESET;
         requestSave();moveItems();
     }
     return TRUE;

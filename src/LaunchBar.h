@@ -63,12 +63,17 @@ static void arrangeLaunchBar(RECT bounds,int scale){
 static void beginLaunchBar(void){
     endLaunchBar();readBarLayout();
     Session *s=shot.ctl;
-    if(shot.decision&&!s->tool&&!shot.down){
+    // A scrolling series always uses an unmarked rectangle, even when the
+    // user hid that tool in their normal capture toolbar.
+    if(s->cmd==SCROLL_REGION){
+        lb.count=1;lb.order[0]=1;s->tool=1;
+    }else if(shot.decision&&!s->tool&&!shot.down){
         int region=0;
         for(int i=0;i<lb.count;i++)if(lb.order[i]<=3&&(!region||lb.order[i]==1))region=lb.order[i];
         if(region>1)s->tool=region;
     }
     RECT bounds={0,0,s->width,s->height};lb.desktop=bounds;
+    if(inProject())bounds=projectView;
     UINT dx=96,dy=96;
     if(!testing){
         POINT p;GetCursorPos(&p);
@@ -85,6 +90,7 @@ static void beginLaunchBar(void){
     arrangeLaunchBar(bounds,MulDiv(max(75,scale),dx,96));
 }
 static void barRedraw(HWND w,RECT rect){
+    if(inProject()&&EqualRect(&rect,&lb.desktop))rect=projectView;
     if(w&&!IsRectEmpty(&rect))InvalidateRect(w,&rect,FALSE);
 }
 static void redrawBarConfirm(HWND w){barRedraw(w,lb.key[LB_OK]);}
@@ -104,6 +110,7 @@ static LPCWSTR scaleTip(void);
 static LPCWSTR barLabel(int id){
     if(id==LB_SCALE)return scaleTip();
     if(id>0&&id<=LB_TOOLS)return roleText(35+id);
+    if(id==LB_MOVE&&shot.ctl&&shot.ctl->cmd==SCROLL_REGION)return captureLabel(PLAIN_SCROLL);
     if(id==LB_MOVE)return currentLanguage?L"Right-click to customize":L"Правая кнопка — настроить панель";
     if(id==LB_OK)return L"Enter";
     if(id==LB_CANCEL)return L"Esc";
@@ -216,6 +223,7 @@ static BOOL inStudio(void);
 static void barChoose(HWND w,int i){
     if(i==LB_SCALE&&inStudio()){barResume(lb.prior);scaleOpen(w);return;}
     if(i==LB_CANCEL){cancelEarly();return;}
+    if(i==LB_OK&&inProject()){barResume(lb.prior);saveDocument(w,TRUE);return;}
     if(i==LB_OK&&shot.review){dragDone();return;}
     if(i>=1&&i<=LB_TOOLS){
         if(inStudio()){barResume(shot.review?DRAGGING:PRESENTED);studioChoose(w,i);return;}
@@ -225,6 +233,7 @@ static void barChoose(HWND w,int i){
 }
 static BOOL barKey(HWND w,WPARAM key){
     if(!lb.visible||lb.press)return FALSE;
+    if(key==VK_RETURN&&inProject()&&!lb.hover){saveDocument(w,TRUE);return TRUE;}
     if(key==VK_RETURN&&shot.review){dragDone();return TRUE;}
     if(key==VK_TAB){
         int next=0,count=lb.count+!!inStudio();
@@ -260,7 +269,7 @@ static BOOL launchInput(HWND w,UINT msg,POINT p){
         }
         return TRUE;
     }
-    if(msg==WM_LBUTTONDOWN&&shot.review&&(!inStudio()||s->tool<=3)&&gripAt(selectionRect(),p)==GRIP_MOVE){
+    if(msg==WM_LBUTTONDOWN&&shot.review&&(!inStudio()||s->tool<=3)&&gripAt(selectionRect(),viewPoint(p))==GRIP_MOVE){
         ULONGLONG now=GetTickCount64();
         if(lb.clickTime&&now-lb.clickTime<=GetDoubleClickTime()&&
            abs(p.x-lb.click.x)<=GetSystemMetrics(SM_CXDOUBLECLK)&&

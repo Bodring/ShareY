@@ -190,7 +190,11 @@ static int galleryCheck(void){
     AL_CHECK(alSettle()&&al->w==live&&al->tab==2&&al->album==0&&al->n==2);
     changePage(7);AL_CHECK(!al);changePage(0);AL_CHECK(alSettle());
     alTab(1);AL_CHECK(alSettle()&&al->n==1);alTab(2);AL_CHECK(alSettle()&&al->n==2);
-    alTab(0);SetDlgItemTextW(mainWnd,AL_FIND,L"Firefox");AL_CHECK(alSettle()&&al->n==72);
+    AL_CHECK(alHitWidth(AH_FILTER,1)>0);
+    al->filter=1;alReset();alTab(1);AL_CHECK(alSettle()&&al->filter==1&&al->n==1);
+    alTab(0);al->filter=0;
+    SetDlgItemTextW(mainWnd,AL_FIND,L" PNG  firEfox ");AL_CHECK(alSettle()&&al->n==72);
+    SetDlgItemTextW(mainWnd,AL_FIND,L"Firefox");AL_CHECK(alSettle()&&al->n==72);
     SetDlgItemTextW(mainWnd,AL_FIND,L"");al->filter=3;alReset();AL_CHECK(alSettle()&&al->n==1);
     live=al->w;alSelect(0,FALSE,FALSE);
     AL_CHECK(alTestAdd(L"capture-1.png")&&al->filter==3&&al->w==live&&al->n==1&&al->focus&&al->focus->selected);
@@ -241,13 +245,16 @@ static int galleryCheck(void){
     BOOL hasOcr=FALSE,hasCloud=FALSE;
     int single=alActionList(items,FALSE,al->cells[0].file);
     for(int i=0;i<single;i++){hasOcr|=items[i].id==AL_OCR;hasCloud|=items[i].id==AL_CLOUD;}
-    AL_CHECK(hasOcr&&hasCloud&&single<=AL_ACTION_CAP);
+    AL_CHECK(hasOcr&&hasCloud&&single<=AL_ACTION_CAP&&alHitWidth(AH_OPTIONS,0)>0);
     AlFile movie={.kind=3};int videoItems=alActionList(items,FALSE,&movie);
-    for(int i=0;i<videoItems;i++)AL_CHECK(items[i].id!=AL_OCR);
+    for(int i=0;i<videoItems;i++)AL_CHECK(items[i].id!=AL_OCR&&items[i].id!=AL_EXPORT);
     alSelect(1,TRUE,FALSE);AL_CHECK(alSettle());preview(101);
     AL_CHECK(alHitWidth(AH_OCR,0)<0&&alHitWidth(AH_SEND,0)>0);
     int actions=alActionList(items,FALSE,NULL);AL_CHECK(actions>0&&actions<=AL_ACTION_CAP);
     for(int a=0;a<actions;a++)AL_CHECK(items[a].id!=AL_OCR&&items[a].id!=112&&items[a].id!=300&&items[a].id!=AL_TIMELINE);
+    BOOL hasExport=FALSE;
+    for(int i=0;i<actions;i++)hasExport|=items[i].id==AL_EXPORT;
+    AL_CHECK(hasExport);
     MSG fav={.message=WM_KEYDOWN,.wParam='F'};
     AL_CHECK(galleryKey(&fav,0)&&alSettle()&&alSelectedFile(&all)&&all&&al->selected==2);
     AL_CHECK(galleryKey(&fav,0)&&alSettle()&&alSelectedFile(&all)&&!all&&al->selected==2);

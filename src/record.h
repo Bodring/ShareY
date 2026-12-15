@@ -18,7 +18,7 @@ static void restoreAfterRecording(void){
     recordingWasFront=FALSE;
 }
 // Native interactive area selector and a short-lived local FFmpeg process.
-// Stdin is a private pipe for FFmpeg's normal 'q' shutdown. The job object
+// Stdin carries either FFmpeg's 'q' command or PCM with EOF on stop. The job object
 // guarantees that a crashed tray can't leave a capture process running.
 #pragma once
 #define REC_CLASS L"ShareXLite_RegionRecord_01"
@@ -29,8 +29,8 @@ typedef struct {
     int cx,cy,radius,pad,gap,unit;
     HFONT body;
     int baseline,digit,colon;
-    RECT button[2],format,time,dimensions;
-    int hint[2],label[2];
+    RECT button[3],format,time,dimensions;
+    int hint[3],label[3];
     WCHAR size[72];
     HDC dc;HBITMAP image;HGDIOBJ old;DWORD *pixels;
     ULONGLONG elapsed;
@@ -38,12 +38,16 @@ typedef struct {
 static struct {
     RecLayout layout;
     HWND panel;
-    HANDLE process, input, job;
+    HANDLE process, input, job, lock;
     RECT area, desktop, hint;
     POINT start;
     BOOL gif, dragging, cancelled, keyEsc, keyEnter, ownsStage;
     int pressed, hot;
-    BOOL whole,refreshing;
+    BOOL whole,refreshing,paused,pausing,joining,keyPause;
+    int parts,failure;
+    ULONGLONG elapsed;
+    VideoPrefs options;
+    BOOL cursor;
     SurfaceStyle pick;
     WCHAR stage[MAX_PATH], stagingDir[MAX_PATH];
     int state, scale, countdown;
@@ -60,7 +64,7 @@ static RECT recBounds(POINT p,POINT q){
     return (RECT){min(p.x,q.x),min(p.y,q.y),max(p.x,q.x),max(p.y,q.y)};
 }
 #include "RecBounds.h"
-enum { REC_KEY_ESC=731,REC_KEY_ENTER=732,REC_SAVE_ACTION=1,REC_DISCARD_ACTION=2 };
+enum { REC_KEY_ESC=731,REC_KEY_ENTER=732,REC_KEY_PAUSE=733,REC_SAVE_ACTION=1,REC_DISCARD_ACTION=2,REC_PAUSE_ACTION=3 };
 static BOOL recKeyEvent(const MSG *msg){
     if(msg->message!=WM_HOTKEY||!rec.panel||msg->hwnd!=rec.panel)return FALSE;
     return (msg->wParam==REC_KEY_ESC&&HIWORD(msg->lParam)==VK_ESCAPE)||
@@ -69,13 +73,16 @@ static BOOL recKeyEvent(const MSG *msg){
 static void recUnbindKeys(void){
     if(rec.keyEsc&&!testing)UnregisterHotKey(rec.panel,REC_KEY_ESC);
     if(rec.keyEnter&&!testing)UnregisterHotKey(rec.panel,REC_KEY_ENTER);
-    rec.keyEsc=rec.keyEnter=FALSE;
+    if(rec.keyPause&&!testing)UnregisterHotKey(rec.panel,REC_KEY_PAUSE);
+    rec.keyEsc=rec.keyEnter=rec.keyPause=FALSE;
 }
 static void recDrop(HANDLE *h){
     if(*h&&*h!=INVALID_HANDLE_VALUE)CloseHandle(*h);
     *h=NULL;
 }
+#include "RecAudio.h"
 static void recSendStop(void){
+    if(recAudio)SetEvent(recAudio->stop);
     if(rec.input){
         DWORD written;
         WriteFile(rec.input,"q\n",2,&written,NULL);
@@ -121,6 +128,17 @@ static BOOL recOwnsFile(void){
 static BOOL recCleanStage(void){
     if(!rec.ownsStage)return TRUE;
     if(!recOwnsFile())return FALSE;
+    recDrop(&rec.lock);
+    for(int i=0;i<rec.parts;i++){
+        WCHAR part[MAX_PATH];
+        if(FAILED(StringCchPrintfW(part,MAX_PATH,L"%s\\take%04d.mp4",rec.stagingDir,i)))return FALSE;
+        if(!DeleteFileW(part)&&GetLastError()!=ERROR_FILE_NOT_FOUND)return FALSE;
+    }
+    if(rec.joining){
+        WCHAR list[MAX_PATH];
+        if(FAILED(StringCchPrintfW(list,MAX_PATH,L"%s\\parts.txt",rec.stagingDir)))return FALSE;
+        if(!DeleteFileW(list)&&GetLastError()!=ERROR_FILE_NOT_FOUND)return FALSE;
+    }
     if(!DeleteFileW(rec.stage)&&GetLastError()!=ERROR_FILE_NOT_FOUND)return FALSE;
     rec.ownsStage=FALSE;
     RemoveDirectoryW(rec.stagingDir);
@@ -130,8 +148,8 @@ static void recRelease(void){
     recUnbindKeys();recHideBounds();recFreePanel();
     recDrop(&rec.input);recDrop(&rec.job);
     if(rec.process)WaitForSingleObject(rec.process,1500);
-    recDrop(&rec.process);
-    if(rec.ownsStage)recCleanStage();
+    recDrop(&rec.process);raClose();recDrop(&rec.lock);
+    if(rec.ownsStage&&(rec.cancelled||rec.gif||!rec.parts))recCleanStage();
     recStatus(FALSE);
     if(rec.liveIcon)DestroyIcon(rec.liveIcon);
     if(rec.font)DeleteObject(rec.font);
@@ -153,6 +171,12 @@ static BOOL recFilePath(void){
        FAILED(StringCchPrintfW(rec.stage,MAX_PATH,L"%s\\record.tmp",rec.stagingDir))||
        !CreateDirectoryW(rec.stagingDir,NULL))return FALSE;
     rec.ownsStage=TRUE;
+    if(!rec.gif){
+        WCHAR lock[MAX_PATH];
+        if(FAILED(StringCchPrintfW(lock,MAX_PATH,L"%s\\active.lock",rec.stagingDir)))return FALSE;
+        rec.lock=CreateFileW(lock,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_FLAG_DELETE_ON_CLOSE,NULL);
+        if(rec.lock==INVALID_HANDLE_VALUE)return FALSE;
+    }
     return TRUE;
 }
 static BOOL recEncodeArgs(WCHAR *codec,size_t cap,BOOL gif,const VideoPrefs *options){
@@ -171,30 +195,78 @@ static BOOL recEncodeArgs(WCHAR *codec,size_t cap,BOOL gif,const VideoPrefs *opt
     if(gif)return SUCCEEDED(StringCchPrintfW(codec,cap,
         L"-vf \"%ssplit[a][b];[a]palettegen=stats_mode=single:max_colors=%d[p];[b][p]paletteuse=new=1:dither=bayer:bayer_scale=3\" -loop 0 -f gif",
         scale,videoValue(options,VID_GIF_COLORS)));
+    WCHAR quality[48];
+    int mbps=videoValue(options,VID_BITRATE);
+    if(mbps)StringCchPrintfW(quality,48,L"-b:v %dM",mbps);
+    else StringCchPrintfW(quality,48,L"-crf %d",videoValue(options,VID_MP4_CRF));
     return SUCCEEDED(StringCchPrintfW(codec,cap,
-        L"-vf \"%spad=ceil(iw/2)*2:ceil(ih/2)*2:0:0\" -c:v libx264 -preset veryfast -tune zerolatency -threads 4 -crf %d -pix_fmt yuv420p -f mp4",
-        scale,videoValue(options,VID_MP4_CRF)));
+        L"-vf \"%spad=ceil(iw/2)*2:ceil(ih/2)*2\" -c:v %s -preset veryfast -tune zerolatency -threads 4 %s -pix_fmt yuv420p -g %d "
+        L"-movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1 -f mp4",
+        scale,videoValue(options,VID_HEVC)?L"libx265 -tag:v hvc1 -x265-params pools=2:log-level=error":L"libx264",
+        quality,videoValue(options,VID_MP4_FPS)));
+}
+#ifdef LITE_RECORD_SYNTHETIC
+static int recTestDuration=4;
+static BOOL recTestDiskFull,recTestDenied;
+#endif
+static BOOL recSpace(void){
+    ULARGE_INTEGER freeBytes;
+#ifdef LITE_RECORD_SYNTHETIC
+    if(recTestDiskFull)return FALSE;
+#endif
+    return GetDiskFreeSpaceExW(rec.stagingDir,&freeBytes,NULL,NULL)&&freeBytes.QuadPart>=16*1024*1024;
+}
+static BOOL recPartPath(WCHAR path[MAX_PATH],int n){
+    return SUCCEEDED(StringCchPrintfW(path,MAX_PATH,L"%s\\take%04d.mp4",rec.stagingDir,n));
+}
+static BOOL recListPath(WCHAR path[MAX_PATH]){
+    return SUCCEEDED(StringCchPrintfW(path,MAX_PATH,L"%s\\parts.txt",rec.stagingDir));
+}
+// Only filenames generated here may enter the concat demuxer.
+static BOOL recMakeList(WCHAR path[MAX_PATH]){
+    if(!recListPath(path))return FALSE;
+    FILE *f=_wfopen(path,L"wbx");if(!f)return FALSE;
+    BOOL ok=TRUE;
+    for(int i=0;i<rec.parts;i++)if(fprintf(f,"file take%04d.mp4\n",i)<0)ok=FALSE;
+    if(fclose(f))ok=FALSE;
+    return ok;
 }
 static BOOL recLaunch(void){
-    WCHAR exe[MAX_PATH],args[1600],source[320],codec[300];
+    WCHAR exe[MAX_PATH],args[2100],source[320],codec[480],part[MAX_PATH];
     if(FAILED(StringCchCopyW(exe,MAX_PATH,engine))||!PathRemoveFileSpecW(exe)||
         !PathAppendW(exe,L"ffmpeg.exe")||!fileExists(exe))return FALSE;
-    if(!recFilePath())return FALSE;
-    int width=rec.area.right-rec.area.left,height=rec.area.bottom-rec.area.top;
-    int rate=videoValue(&cfg.video,rec.gif?VID_GIF_FPS:VID_MP4_FPS);
+    if(!rec.ownsStage){
+        if(!recFilePath())return FALSE;
+        rec.options=cfg.video;rec.cursor=videoPointer(&rec.options,cfg.v[CURSOR]);
+    }
+    if(!recOwnsFile()||rec.parts>=10000)return FALSE;
+    if(!recSpace()){rec.failure=44;return FALSE;}
+    BOOL mic=!rec.gif&&!rec.joining&&videoValue(&rec.options,VID_MIC);
+    BOOL sound=!rec.gif&&!rec.joining&&videoValue(&rec.options,VID_SOUND);
+    if(rec.joining){
+        if(!recMakeList(part)||FAILED(StringCchPrintfW(args,ARRAYSIZE(args),
+            L"\"%s\" -hide_banner -loglevel error -n -nostdin -f concat -safe 1 -i \"%s\" -map 0:v:0 -map 0:a? -c copy -f mp4 \"%s\"",
+            exe,part,rec.stage)))return FALSE;
+    }else{
+        int width=rec.area.right-rec.area.left,height=rec.area.bottom-rec.area.top;
+        int rate=videoValue(&rec.options,rec.gif?VID_GIF_FPS:VID_MP4_FPS);
 #ifdef LITE_RECORD_SYNTHETIC
-    if(FAILED(StringCchPrintfW(source,ARRAYSIZE(source),
-        L"-re -f lavfi -i testsrc=size=%dx%d:rate=%d:duration=4",width,height,rate)))return FALSE;
+        if((mic||sound)&&recTestDenied){rec.failure=43;return FALSE;}
+        if(FAILED(StringCchPrintfW(source,ARRAYSIZE(source),
+            L"-re -readrate_initial_burst 0.001 -f lavfi -i testsrc=size=%dx%d:rate=%d:duration=%d",width,height,rate,recTestDuration)))return FALSE;
 #else
-    if(testing)return FALSE;
-    if(FAILED(StringCchPrintfW(source,ARRAYSIZE(source),
-        L"-f gdigrab -draw_mouse %d -framerate %d -offset_x %ld -offset_y %ld -video_size %dx%d -i desktop",
-        videoPointer(&cfg.video,cfg.v[CURSOR]),rate,rec.area.left,rec.area.top,width,height)))return FALSE;
+        if(testing)return FALSE;
+        if(FAILED(StringCchPrintfW(source,ARRAYSIZE(source),
+            L"-f gdigrab -draw_mouse %d -framerate %d -offset_x %ld -offset_y %ld -video_size %dx%d -i desktop",
+            rec.cursor,rate,rec.area.left,rec.area.top,width,height)))return FALSE;
 #endif
-    if(!recEncodeArgs(codec,ARRAYSIZE(codec),rec.gif,&cfg.video))return FALSE;
-    if(FAILED(StringCchPrintfW(args,ARRAYSIZE(args),
-        L"\"%s\" -hide_banner -loglevel error -n -stdin -filter_threads 2 %s -an %s \"%s\"",
-        exe,source,codec,rec.stage)))return FALSE;
+        if(!recEncodeArgs(codec,ARRAYSIZE(codec),rec.gif,&rec.options)||!recPartPath(part,rec.parts))return FALSE;
+        LPCWSTR audio=mic||sound?
+            L"-thread_queue_size 64 -f s16le -ar 48000 -ac 2 -probesize 32 -analyzeduration 0 -i pipe:0 -map 0:v -map 1:a -c:a aac -b:a 160k -shortest":L"-an";
+        if(FAILED(StringCchPrintfW(args,ARRAYSIZE(args),
+            L"\"%s\" -hide_banner -loglevel error -n %s -filter_threads 2 %s %s %s \"%s\"",
+            exe,mic||sound?L"-nostdin":L"-stdin",source,audio,codec,rec.gif?rec.stage:part)))return FALSE;
+    }
     SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
     HANDLE childInput=NULL,sink=NULL;
     BOOL ok=FALSE;
@@ -204,6 +276,7 @@ static BOOL recLaunch(void){
     rec.job=CreateJobObjectW(NULL,NULL);
     if(!rec.job||!SetInformationJobObject(rec.job,JobObjectExtendedLimitInformation,&limits,sizeof(limits)))goto done;
     if(!CreatePipe(&childInput,&rec.input,&sa,0)||!SetHandleInformation(rec.input,HANDLE_FLAG_INHERIT,0))goto done;
+    if((mic||sound)&&!raPrepare(&rec.input,mic,sound)){rec.failure=43;goto done;}
     sink=CreateFileW(L"NUL",GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,&sa,OPEN_EXISTING,0,NULL);
     if(sink==INVALID_HANDLE_VALUE)goto done;
     si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES|STARTF_USESHOWWINDOW;
@@ -214,40 +287,70 @@ static BOOL recLaunch(void){
         TerminateProcess(pi.hProcess,1);CloseHandle(pi.hProcess);
     }else{
         rec.process=pi.hProcess;rec.began=GetTickCount64();ok=TRUE;
+        if(!rec.gif&&!rec.joining)rec.parts++;
+        if(recAudio)SetEvent(recAudio->start);
     }
     CloseHandle(pi.hThread);
 done:
     recDrop(&childInput);recDrop(&sink);
-    if(!ok){recDrop(&rec.input);recDrop(&rec.job);}
+    if(!ok){recDrop(&rec.input);recDrop(&rec.job);raClose();}
     return ok;
 }
-static BOOL recCommit(void){
-    DWORD code=1;WIN32_FILE_ATTRIBUTE_DATA data={0};
-    if(!rec.process||!recOwnsFile()||WaitForSingleObject(rec.process,0)!=WAIT_OBJECT_0)return FALSE;
-    if(rec.cancelled)return recCleanStage();
-    BOOL complete=GetExitCodeProcess(rec.process,&code)&&code==0&&
-        GetFileAttributesExW(rec.stage,GetFileExInfoStandard,&data)&&(data.nFileSizeHigh>0||data.nFileSizeLow>128);
-    if(!complete)return FALSE;
-    // Publish without replacing existing files. If the rename fails, preserve
-    // the finished recording in its unique directory for manual recovery.
-    rec.ownsStage=FALSE;
-    if(!MoveFileExW(rec.stage,rec.output,MOVEFILE_WRITE_THROUGH))return FALSE;
-    RemoveDirectoryW(rec.stagingDir);
-    return TRUE;
+static BOOL recCompletePart(void){
+    if(!rec.process)return rec.paused&&!rec.pausing;
+    DWORD code=1;
+    if(WaitForSingleObject(rec.process,0)!=WAIT_OBJECT_0)return FALSE;
+    BOOL ok=GetExitCodeProcess(rec.process,&code)&&!code;
+    recDrop(&rec.input);recDrop(&rec.process);recDrop(&rec.job);
+    if(!raClose()&&!rec.cancelled){rec.failure=43;ok=FALSE;}
+    if(!ok&&!rec.failure&&!rec.gif&&!rec.joining&&videoValue(&rec.options,VID_HEVC))rec.failure=45;
+    WCHAR part[MAX_PATH];WIN32_FILE_ATTRIBUTE_DATA data;
+    if(!recPartPath(part,rec.parts-1))return FALSE;
+    return ok&&recOwnsFile()&&GetFileAttributesExW(rec.gif||rec.joining?rec.stage:part,GetFileExInfoStandard,&data)&&
+        !(data.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&(data.nFileSizeHigh||data.nFileSizeLow>128);
+}
+static ULONGLONG recTime(void){
+    return rec.elapsed+(rec.paused||rec.state!=REC_LIVE?0:GetTickCount64()-rec.began);
 }
 static void recFinish(BOOL shutdown){
     recUnbindKeys();recHideBounds();
-    if(rec.process&&shutdown){
-        recSendStop();WaitForSingleObject(rec.process,5000);
+    BOOL ok=FALSE;
+    if(shutdown&&rec.process&&!rec.joining)recSendStop();
+    for(;;){
+        if(rec.process&&WaitForSingleObject(rec.process,shutdown?5000:0)==WAIT_TIMEOUT){
+            recDrop(&rec.job);WaitForSingleObject(rec.process,2000);
+        }
+        BOOL complete=recCompletePart();
+        if(rec.cancelled){ok=recCleanStage();break;}
+        if(!complete)break;
+        if(rec.parts>1&&!rec.joining){
+            rec.joining=TRUE;rec.state=REC_SAVING;rec.stopAt=GetTickCount64();
+            if(!recLaunch())break;
+            if(!shutdown){InvalidateRect(rec.panel,NULL,FALSE);return;}
+            continue;
+        }
+        WCHAR part[MAX_PATH];
+        if(!recPartPath(part,0))break;
+        // Single takes need no second copy. Publish only after successful close.
+        if(!MoveFileExW(rec.gif||rec.joining?rec.stage:part,rec.output,MOVEFILE_WRITE_THROUGH)){
+            rec.ownsStage=FALSE;break;
+        }
+        recCleanStage();ok=TRUE;break;
     }
-    if(rec.process&&WaitForSingleObject(rec.process,0)==WAIT_TIMEOUT){
-        recDrop(&rec.job);WaitForSingleObject(rec.process,2000);
+    BOOL discarded=rec.cancelled;int issue=rec.failure;
+    // Preserve interrupted MP4 parts for the recovery command.
+    if(!ok&&!rec.gif&&!rec.cancelled&&rec.parts){
+        WCHAR part[MAX_PATH];WIN32_FILE_ATTRIBUTE_DATA data;
+        if(rec.parts==1&&rec.ownsStage&&recPartPath(part,0)){
+            BOOL found=GetFileAttributesExW(part,GetFileExInfoStandard,&data);
+            if((!found&&GetLastError()==ERROR_FILE_NOT_FOUND)||(found&&!data.nFileSizeHigh&&!data.nFileSizeLow))
+                recCleanStage();
+        }
+        rec.ownsStage=FALSE;
     }
-    BOOL discarded=rec.cancelled;
-    BOOL ok=recCommit();
     DestroyWindow(rec.panel);
     if(!shutdown){
-        if(!ok)report(trayWnd,T(46));
+        if(!ok||issue)report(trayWnd,issue?videoLabel(issue):T(46));
         else if(!discarded){
 #ifdef LITE_RECORD_SYNTHETIC
             recordTestSounds++;
@@ -257,6 +360,20 @@ static void recFinish(BOOL shutdown){
         }
     }
 }
+static void recPause(void){
+    if(rec.state!=REC_LIVE||rec.gif||rec.pausing)return;
+    if(rec.paused){
+        rec.failure=0;
+        if(!recLaunch()){
+            report(trayWnd,rec.failure?videoLabel(rec.failure):T(47));rec.failure=0;return;
+        }
+        rec.paused=FALSE;
+    }else{
+        rec.elapsed=recTime();rec.paused=rec.pausing=TRUE;
+        rec.stopAt=GetTickCount64();recSendStop();
+    }
+    InvalidateRect(rec.panel,NULL,FALSE);
+}
 static void recordShutdown(void){
     if(recordActive())recFinish(TRUE);
 }
@@ -264,7 +381,7 @@ static void recEnd(BOOL discard){
     if(!recordActive())return;
     if(rec.state<=REC_WAIT){DestroyWindow(rec.panel);return;}
     if(rec.state==REC_LIVE){
-        rec.cancelled=discard;
+        rec.elapsed=recTime();rec.cancelled=discard;
         rec.state=REC_SAVING;rec.stopAt=GetTickCount64();
         recUnbindKeys();recHideBounds();recSendStop();
         InvalidateRect(rec.panel,NULL,FALSE);
@@ -319,10 +436,11 @@ static void recSelect(RECT area){
 #include "RecPanel.h"
 static void recStart(void){
     HWND panel=rec.panel;
+    if(!testing&&!rec.gif)rec.keyPause=RegisterHotKey(panel,REC_KEY_PAUSE,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_F9);
     if(!testing)rec.keyEnter=RegisterHotKey(panel,REC_KEY_ENTER,MOD_NOREPEAT,VK_RETURN);
     BOOL visible=recPlacePanel(TRUE);
     if((!recIndicators&&!recShowBounds())||(!visible&&(!rec.keyEsc||!rec.keyEnter))||!recLaunch()){
-        DestroyWindow(panel);report(trayWnd,T(47));return;
+        int issue=rec.failure;DestroyWindow(panel);report(trayWnd,issue?videoLabel(issue):T(47));return;
     }
     rec.state=REC_LIVE;recStatus(TRUE);
     if(!SetTimer(panel,2,250,NULL)){recordShutdown();return;}
@@ -400,6 +518,7 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
             ((rec.state==REC_LIVE&&recHit(w,p))||(rec.state==REC_WAIT&&rec.countdown))?IDC_HAND:IDC_ARROW));return TRUE;
     }
     case WM_HOTKEY:
+        if(a==REC_KEY_PAUSE&&rec.keyPause&&HIWORD(b)==VK_F9){recPause();return 0;}
         if(a==REC_KEY_ESC&&rec.keyEsc&&HIWORD(b)==VK_ESCAPE)recCancel();
         else if(a==REC_KEY_ENTER&&rec.keyEnter&&rec.state==REC_LIVE&&HIWORD(b)==VK_RETURN)recStop();
         return 0;
@@ -457,7 +576,7 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
         if(rec.pressed){
             int down=rec.pressed;rec.pressed=0;ReleaseCapture();
             if(rec.state==REC_LIVE&&recHit(w,(POINT){(short)LOWORD(b),(short)HIWORD(b)})==down){
-                if(down==REC_DISCARD_ACTION)recCancel();else recStop();
+                if(down==REC_PAUSE_ACTION)recPause();else if(down==REC_DISCARD_ACTION)recCancel();else recStop();
             }
         }else if(rec.dragging){
             POINT p;GetCursorPos(&p);rec.dragging=FALSE;ReleaseCapture();
@@ -471,11 +590,21 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
             KillTimer(w,1);
             if(rec.countdown)recDelayTick(GetTickCount64());else recStart();
         }
-        else if(a==2&&rec.process){
-            if(WaitForSingleObject(rec.process,0)==WAIT_OBJECT_0||
-                (rec.state==REC_SAVING&&GetTickCount64()-rec.stopAt>10000))recFinish(FALSE);
-            else if(rec.state==REC_LIVE&&IsWindowVisible(w)&&
-                    (GetTickCount64()-rec.began)/1000!=rec.layout.elapsed)recPresentPanel();
+        else if(a==2&&rec.state>=REC_LIVE){
+            ULONGLONG now=GetTickCount64();
+            BOOL done=!rec.process||WaitForSingleObject(rec.process,0)==WAIT_OBJECT_0;
+            if(rec.state==REC_SAVING){
+                if(done||now-rec.stopAt>(rec.joining?300000u:10000u))recFinish(FALSE);
+            }else if(rec.pausing){
+                if(done){
+                    if(!recCompletePart()){rec.pausing=FALSE;rec.paused=FALSE;recFinish(FALSE);return 0;}
+                    rec.pausing=FALSE;InvalidateRect(w,NULL,FALSE);
+                }else if(now-rec.stopAt>10000)recFinish(FALSE);
+            }else if(!rec.paused){
+                if(done){recFinish(FALSE);return 0;}
+                if(!recSpace()){rec.failure=44;recStop();}
+                else if(IsWindowVisible(w)&&recTime()/1000!=rec.layout.elapsed)recPresentPanel();
+            }
         }
         return 0;
     case WM_CLOSE:recStop();return 0;

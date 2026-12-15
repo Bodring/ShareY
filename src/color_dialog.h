@@ -437,7 +437,7 @@ static void colorDialog(int key){
             cdKey(&c,(UINT)msg.wParam,GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0))continue;
         if(msg.hwnd==trayWnd&&msg.message==WM_HOTKEY){
             UINT cmd=keyCommandFromEvent(msg.wParam,msg.lParam);
-            if(cmd<109||cmd>111)continue;
+            if((cmd<109||cmd>111)&&cmd!=SY_OCR&&cmd!=SY_REPEAT&&msg.wParam!=COUNTDOWN_KEY)continue;
         }
         TranslateMessage(&msg);DispatchMessageW(&msg);
     }
