@@ -47,37 +47,47 @@ enum LaunchChecks {
             precondition(clipboard.copy(png, to: board, timeout: timeout))
             precondition(board.data(forType: .png) == png)
         }
-        func waitForTimeout() async throws {
+        func waitPastShortDelay() async throws {
             try await Task.sleep(for: .milliseconds(180))
+        }
+        func checkExpiration() async throws {
+            let start = ContinuousClock.now
+            copy(delay)
+            let revision = board.changeCount
+            // The main actor may resume the test before the timer on a busy Mac.
+            // Wait for this write to expire, but still fail if the timer never fires.
+            let deadline = start + .seconds(2)
+            while board.changeCount == revision && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let elapsed = start.duration(to: .now)
+            precondition(board.changeCount != revision && (board.types?.isEmpty ?? true) && elapsed >= delay,
+                         "Private clipboard did not expire as expected after \(elapsed), revision \(revision) -> \(board.changeCount)")
         }
 
         copy(nil)
-        try await waitForTimeout()
+        try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
-        copy(delay)
-        try await waitForTimeout()
-        precondition(board.types?.isEmpty ?? true)
+        try await checkExpiration()
         copy(delay)
         board.clearContents()
         precondition(board.setString("Новый текст", forType: .string))
-        try await waitForTimeout()
+        try await waitPastShortDelay()
         precondition(board.string(forType: .string) == "Новый текст")
         copy(delay)
         board.clearContents()
         precondition(board.setData(png, forType: .png))
-        try await waitForTimeout()
+        try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png, "Another copy of the same PNG must survive")
         copy(delay)
         clipboard.cancel()
-        try await waitForTimeout()
+        try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
         for _ in 0..<50 { copy(delay) }
         copy(.seconds(1))
-        try await waitForTimeout()
+        try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
-        copy(delay)
-        try await waitForTimeout()
-        precondition(board.types?.isEmpty ?? true)
+        try await checkExpiration()
         if ProcessInfo.processInfo.environment["SHAREY_CHECK_TIMEOUT"] == "1",
            UserDefaults.standard.bool(forKey: "CheckClipboardTimer") {
             let start = ContinuousClock.now
