@@ -72,7 +72,10 @@ extension LaunchChecks {
                 for x in 0..<bitmap.pixelsWide {
                     guard let color = bitmap.colorAt(x:x,y:y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.9 else { continue }
                     let pixel = CGRect(x:x,y:y,width:1,height:1)
-                    if color.redComponent < 0.25 { stroke = stroke.union(pixel) }
+                    // A cyan focus border also has very little red. Only count black ink.
+                    if max(color.redComponent, color.greenComponent, color.blueComponent) < 0.25 {
+                        stroke = stroke.union(pixel)
+                    }
                     if color.redComponent > background.redComponent * 0.85 && color.blueComponent > background.blueComponent + 0.1 && color.blueComponent < 0.7 {
                         fill = fill.union(pixel)
                     }
@@ -82,6 +85,8 @@ extension LaunchChecks {
             let margins = [fill.minX-stroke.minX, stroke.maxX-fill.maxX, fill.minY-stroke.minY, stroke.maxY-fill.maxY]
             precondition(margins.allSatisfy { abs($0-ink.thickness*scale) <= 1.1 }, "Outline margins \(margins) at \(scale)x")
         }
+        // Keep red near zero on both P3 and sRGB displays, as on the CI runner.
+        input.layer?.borderColor = NSColor(displayP3Red:0, green:0.8, blue:0.93, alpha:1).cgColor
         let bitmap = input.bitmapImageRepForCachingDisplay(in:input.bounds)!
         input.cacheDisplay(in:input.bounds,to:bitmap)
         checkOutline(bitmap,scale:CGFloat(bitmap.pixelsWide)/input.bounds.width)
@@ -263,7 +268,15 @@ extension LaunchChecks {
         precondition(abs(lights.marks[1].rotation - .pi/4) < 0.001 && lights.marks[0].rect == first.rect)
         let turned = try lightExport()
         for x in [110,215,295] { precondition(pixel(turned,x) == pixel(plain,x)) }
-        precondition(pixel(turned,550) == pixel(single,550))
+        // Core Graphics can round a rotated mask one 8-bit step differently
+        // from an axis-aligned mask on Intel. Keep the unshaded checks exact.
+        func outerShade(_ bitmap: NSBitmapImageRep) -> [Int] {
+            let c = pixel(bitmap,550).usingColorSpace(.sRGB)!
+            return [c.redComponent,c.greenComponent,c.blueComponent,c.alphaComponent].map { Int(($0 * 255).rounded()) }
+        }
+        let actual = outerShade(turned), expected = outerShade(single)
+        precondition(zip(actual,expected).allSatisfy { abs($0 - $1) <= 1 },
+                     "Outer spotlight shade \(actual) differs from \(expected)")
         var dim = lights.marks[1].style
         dim.strength = 10
         lights.applyStyle(dim,persist:false)
@@ -272,7 +285,7 @@ extension LaunchChecks {
         precondition(pixel(changed,550) != pixel(turned,550) && pixel(changed,215) == pixel(plain,215))
         lights.undoMark()
         let reverted = try lightExport()
-        precondition(pixel(reverted,550) == pixel(single,550))
+        precondition(pixel(reverted,550) == pixel(turned,550))
         lights.redoMark()
         lights.append(lights.marks[1]) // identical outlines must not cancel each other
         let duplicate = try lightExport()

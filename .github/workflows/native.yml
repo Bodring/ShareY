@@ -97,6 +97,25 @@ jobs:
           path: macOS/dist/ShareY-macOS-arm64.zip
           if-no-files-found: error
           compression-level: 0
+      - name: Build and verify the universal macOS application
+        run: |
+          app=macOS/dist/ShareY.app
+          bin="$app/Contents/MacOS/ShareY"
+          cp "$bin" "$RUNNER_TEMP/ShareY-arm64"
+          SHAREY_MAC_ARCH=x86_64 bash macOS/build.sh
+          lipo -create "$RUNNER_TEMP/ShareY-arm64" "$bin" -output "$RUNNER_TEMP/ShareY-universal"
+          install -m 755 "$RUNNER_TEMP/ShareY-universal" "$bin"
+          lipo "$bin" -verify_arch arm64 x86_64
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" macOS/dist/ShareY-macOS-universal.zip
+          unzip -tq macOS/dist/ShareY-macOS-universal.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal
+          path: macOS/dist/ShareY-macOS-universal.zip
+          if-no-files-found: error
+          compression-level: 0
       - name: Test with synthetic data
         run: |
           SHAREY_STRESS=1 SHAREY_CHECK_TIMEOUT=1 SHAREY_CHECK_IMAGE=macOS/dist/ShareY-preview.png bash macOS/test.sh

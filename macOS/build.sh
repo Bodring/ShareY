@@ -59,7 +59,9 @@ if [[ -z "$identity" && -f "$root/.signing-identity" ]]; then
     [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo 'Invalid .signing-identity' >&2; exit 1; }
 fi
 if [[ -z "$identity" ]]; then
-    if [[ -d "$dist/ShareY.app" ]] && ! codesign -dv "$dist/ShareY.app" 2>&1 | grep -q '^Signature=adhoc'; then
+    # Read all of codesign's output. With pipefail, grep -q can cause SIGPIPE
+    # and make a valid ad hoc bundle look like a signed release on rebuild.
+    if [[ -d "$dist/ShareY.app" ]] && ! codesign -dv "$dist/ShareY.app" 2>&1 | grep -Fx 'Signature=adhoc' >/dev/null; then
         echo 'Refusing to replace signed ShareY with an ad hoc build. Run bash macOS/setup-signing.sh.' >&2
         exit 1
     fi
