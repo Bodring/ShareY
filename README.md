@@ -2,112 +2,114 @@
   <img src="src/ShareY.svg" alt="" width="88" height="88">
 </p>
 <h1 align="center">ShareY</h1>
-<p align="center">Снимки экрана, разметка и запись видео для Windows x64</p>
 <p align="center">
-  <a href="https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe"><strong>Скачать установщик</strong></a>
-  · <a href="https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z">Скачать Portable</a>
-  · <a href="https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview">Релиз 0.5.16</a>
-  · <a href="docs/appearance/README.md">Галерея тем</a>
+  Screenshots, annotations, text recognition and screen recording for Windows and macOS
+</p>
+<p align="center">
+  <strong>English</strong> · <a href="README.ru.md" lang="ru">Русский</a>
 </p>
 
-## ShareY и ShareX в трее
+I built ShareY because I often need just one part of my screen and an arrow pointing at it. I select the area, mark what matters and paste the result into a chat. When a screenshot leaves out a step, I can record a GIF or an MP4 instead.
 
-В нашем тесте ShareY занимала **на 92,8% меньше ОЗУ в покое**. Полный рабочий набор составил 14,74 МиБ против 204,19 МиБ у ShareX. При запуске в трей ShareY дошла до первого ожидания ввода за **37,0 мс**, ShareX — за 214,7 мс.
+## Downloads
 
-[![В покое у ShareY и ShareX соответственно 14,74 и 204,19 МиБ ОЗУ, из них 1,83 и 80,10 МиБ принадлежат только процессу. Время до первого ожидания ввода составляет 37,0 и 214,7 мс.](docs/performance/tray.png)](docs/performance/README.md)
+| Release | Windows x64 | macOS 15 or later |
+| --- | --- | --- |
+| [**0.5.16 · Stable**](https://github.com/Bodring/ShareY/releases/tag/v0.5.16-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z) | Windows only |
+| [**0.8.1 · Preview**](https://github.com/Bodring/ShareY/releases/tag/v0.8.1-preview) | [Installer](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Setup-x64.exe) · [Portable](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-Portable-x64.7z) | [Apple Silicon · ZIP](https://github.com/Bodring/ShareY/releases/download/v0.8.1-preview/ShareY-0.8.1-macOS-arm64.zip) |
 
-Показаны медианы шести запусков на одном ПК с Windows 11. Пиковый расход ОЗУ и скорость создания снимка в этот тест не входили. [Условия теста, исходные данные и скрипты](docs/performance/README.md)
+I'm keeping the Mac version in preview while I test it. The app has an ad hoc signature and hasn’t been notarized by Apple, so macOS may block the first launch. [Setup and permissions](#first-run)
 
-## Шесть вариантов оформления
+## Windows and macOS
 
-В ShareY можно сочетать палитры, шрифты, значки и форму кнопок. Сравните компактную панель Gruvbox с пиксельными значками и Rosé Pine Dawn с тонкими линиями и круглыми кнопками. Нажмите на любой пример, чтобы увидеть всё окно.
-
-| Тёмные темы | Светлые темы |
+| Windows · Gallery | macOS · Capture |
 | --- | --- |
-| **Gruvbox** · Ubuntu Mono · Retro 16<br>[![Предпросмотр ShareY в теме Gruvbox со значками «Retro 16»](docs/appearance/gruvbox.png)](docs/appearance/gruvbox-window.png) | **Rosé Pine Dawn** · Inter · Линейные<br>[![Предпросмотр ShareY в теме Rosé Pine Dawn со значками «Линейные»](docs/appearance/rose-pine-dawn.png)](docs/appearance/rose-pine-dawn-window.png) |
-| **Catppuccin** · Inter · Классические<br>[![Предпросмотр ShareY в теме Catppuccin со значками «Классические»](docs/appearance/catppuccin.png)](docs/appearance/catppuccin-window.png) | **Solarized** · Inter · Pixelarticons<br>[![Предпросмотр ShareY в теме Solarized со значками «Pixelarticons»](docs/appearance/solarized.png)](docs/appearance/solarized-window.png) |
-| **Prism** · IBM Plex Sans · Оптика<br>[![Предпросмотр ShareY в теме Prism со значками «Оптика»](docs/appearance/prism.png)](docs/appearance/prism-window.png) | **Everforest** · IBM Plex Sans · HackerNoon<br>[![Предпросмотр ShareY в теме Everforest со значками «HackerNoon»](docs/appearance/everforest.png)](docs/appearance/everforest-window.png) |
-
-[Скачать шесть тем в ZIP](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Themes.zip) · [Окна настроек, панели редактора и параметры каждой темы](docs/appearance/README.md)
-
-Распакуйте архив. В разделе **«Внешний вид»** сохраните своё оформление через **«Экспорт темы»**, затем нажмите **«Импорт темы»** и откройте выбранный файл `.ini`. Набор значков из подписи к снимку выберите отдельно в разделе **«Значки и боковая панель»**.
-
-## Как отметить место на снимке
-
-![Редактор ShareY с выделенной областью, стрелкой и подписью «Место встречи» на фото озера Морейн](docs/demo/editor.png)
-
-1. Нажмите **Ctrl + Print Screen** и выделите область мышью.
-2. Зажмите **Пробел** и отпустите кнопку мыши. Рамка останется на экране.
-3. Обведите нужное место инструментом «Эллипс», добавьте стрелку и выберите «Текст на плашке» для подписи.
-4. Нажмите **Enter**. В [готовом снимке](docs/demo/lake.png) останется только выделенная область с разметкой.
-
-Для быстрого снимка без разметки просто отпустите кнопку мыши. **Print Screen** захватывает весь монитор, **Alt + Print Screen** — активное окно.
-
-## Как скопировать текст с картинки
-
-В галерее отметьте один снимок галочкой в левом верхнем углу. Нажмите **«Текст (OCR)»** на нижней панели или **Ctrl + T**. Выберите язык и нажмите «Копировать текст». Распознавание выполняется на компьютере и использует языки, установленные в Windows.
-
-![Галерея ShareY с выбранным снимком озера и кнопкой «Текст (OCR)» на нижней панели](docs/demo/gallery.png)
+| [![Windows gallery with a photo of Moraine Lake selected for text recognition](docs/demo/gallery.png)](docs/demo/gallery.png) | [![ShareY on macOS with region, window and display capture options and sample files](docs/demo/macos/capture.png)](docs/demo/macos/capture.png) |
 
 <details>
-<summary><strong>Посмотреть результат распознавания обеих подписей</strong></summary>
+<summary><strong>See the annotation toolbar and recording controls on both platforms</strong></summary>
 
-| Снимок из галереи | Текст, который можно скопировать |
+| Windows | macOS |
 | --- | --- |
-| [![Фрагмент с двумя подписями](docs/demo/lake.png)](docs/demo/lake.png) | [![Окно распознавания с текстом «Место встречи» и «Озеро Морейн»](docs/demo/ocr.png)](docs/demo/ocr.png) |
+| [![Arrange annotation tools on Windows](docs/demo/toolbar.png)](docs/demo/toolbar.png) | [![Customize the toolbar on macOS in light mode](docs/demo/macos/toolbar.png)](docs/demo/macos/toolbar.png) |
+| [![Choose frame rate and output size for MP4 and GIF on Windows](docs/demo/recording.png)](docs/demo/recording.png) | [![Start an MP4 or GIF recording on macOS](docs/demo/macos/recording.png)](docs/demo/macos/recording.png) |
 
 </details>
 
-## Что ещё умеет ShareY
+## From a screenshot to a message
 
-| Панель редактора | Видео и GIF |
+Here's how I'd show someone where to meet by the lake. I draw a circle around the spot, point to it with an arrow and add a label. I can still move the arrow or change the wording before I press **Enter**.
+
+[![Windows annotation editor with a circle, arrow and meeting point label on a photo of Moraine Lake](docs/demo/editor.png)](docs/demo/lake.png)
+
+- **Windows** — Press **Ctrl + Print Screen** and drag. For a quick capture, release the mouse. To annotate, hold **Space** as you release it.
+- **Mac** — Press **Control + Shift + 1** and drag. Press **A** for an arrow or **T** for text. Press **Enter** to finish.
+- **Need the words in the image?** Select a screenshot in the gallery and press **Ctrl + T** on Windows or **⌘T** on Mac. Text recognition runs on your computer. [See the text ShareY read from the lake photo](docs/demo/ocr.png).
+
+By default, screenshots stay on your computer. You can [choose where to save them](docs/demo/storage.png) and decide whether to copy them to the clipboard.
+
+## Default shortcuts
+
+| Action | Windows | macOS |
+| --- | --- | --- |
+| Select a region | Ctrl + Print Screen | Control + Shift + 1 |
+| Capture the active window | Alt + Print Screen | Control + Shift + 2 |
+| Capture a display | Print Screen | Control + Shift + 3 |
+| Record MP4 | Shift + Print Screen | Control + Shift + 4 |
+| Copy text from the last saved screenshot¹ | Ctrl + Shift + 5 | Control + Shift + 5 |
+| Record GIF | Ctrl + Shift + Print Screen | Control + Shift + 6 |
+| Pick a color | Ctrl + I | Control + Shift + 7 |
+| Capture the same region again¹ | Ctrl + Shift + 8 | Control + Shift + 8 |
+
+¹ These two shortcuts are available in the 0.8.1 preview.
+
+When recording MP4 in the preview, you can turn on the microphone and system audio separately. Both are off by default.
+
+## Working on both platforms
+
+In 0.8.1, I can save an editable [`.sharey` project](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/projects.md) with **Ctrl + S** on Windows or **⌘S** on Mac and finish it on the other computer.
+
+**A project includes the entire original screenshot**, even outside the crop and under blurred areas. When I share the finished image, I export a PNG and check it first.
+
+To carry over 37 settings, export `ShareY-Settings.ini` under **General** and import it on the other computer. Folders, custom shortcuts, account details and history stay local. [Settings reference](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/settings-ini.md)
+
+## Appearance
+
+You can mix palettes, typefaces, icons and button shapes. Here are two of the [six downloadable themes](docs/appearance/README.md).
+
+| Gruvbox · Ubuntu Mono · Retro 16 | Rosé Pine Dawn · Inter · Line icons |
 | --- | --- |
-| [![Настройка порядка и видимости 22 инструментов](docs/demo/toolbar.png)](docs/demo/toolbar.png) | [![Параметры записи MP4 и GIF, частота кадров и ограничение ширины](docs/demo/recording.png)](docs/demo/recording.png) |
-| В разделе «Захват области» нажмите «Настроить панель». Оставьте нужные инструменты и перетащите их в удобном порядке. | **Shift + Print Screen** запускает запись MP4 без звука, **Ctrl + Shift + Print Screen** — GIF. Нажмите **Enter**, чтобы сохранить запись, или **Esc**, чтобы отменить. |
+| [![Dark Gruvbox theme with pixel icons](docs/appearance/gruvbox.png)](docs/appearance/gruvbox-window.png) | [![Light Rosé Pine Dawn theme with round buttons](docs/appearance/rose-pine-dawn.png)](docs/appearance/rose-pine-dawn-window.png) |
 
-| Хранение снимков | Внешний вид |
-| --- | --- |
-| [![Выбор между компьютером, облаком и сохранением в обоих местах](docs/demo/storage.png)](docs/demo/storage.png) | [![Предпросмотр светлой темы Prism и галерея из 18 палитр](docs/demo/themes.png)](docs/demo/themes.png) |
-| По умолчанию снимки остаются на компьютере. В разделе «После захвата» → «Облако и сервер…» можно настроить отправку в облако, на NAS или свой сервер. | Откройте «Внешний вид» → «Тема и цвета» → «Галерея тем». Наведите указатель на палитру для предпросмотра. Для светлого и тёмного режимов можно выбрать разные темы. |
+## First run
 
-Для мелкого текста в PDF или на веб-странице используйте рендеринг в повышенном разрешении. Для вкладок браузера понадобится [расширение ShareY Render](Browser/README.txt).
+**Windows** — Quit any running copy from the tray. Choose a new or empty folder in the installer. For the portable version, extract the entire `ShareY` folder and run `ShareY.exe` with the `engine` folder beside it. Both editions use `%LOCALAPPDATA%\ShareY`. [Windows guide in Russian](README.txt)
 
-## Как запустить
+**macOS** — Unzip the download and move ShareY to Applications. To capture the screen, allow ShareY under **System Settings → Privacy & Security → Screen & System Audio Recording**. Restart ShareY if prompted. Closing the window leaves ShareY in the menu bar. [Mac guide in Russian](https://github.com/Bodring/ShareY/blob/codex/platform-sync/macOS/README.md)
 
-Выйдите из запущенной версии ShareY через значок в трее. Выберите один из двух вариантов.
+## How much memory does ShareY use in the tray?
 
-| Вариант | Действие |
-| --- | --- |
-| Установщик | Запустите файл `.exe` и выберите новую или пустую папку для программы. |
-| Portable | Распакуйте папку `ShareY` целиком и запустите `ShareY.exe`. Оставьте папку `engine` рядом с программой. |
+I compared ShareY 0.5.16 with ShareX 22.5.0 on one Windows 11 PC. Across six launches, the median idle working set was **14.74 MiB for ShareY** and **204.19 MiB for ShareX**. This test covers the time spent waiting in the tray. Capture, editing and recording use additional memory.
 
-Обе версии используют настройки из `%LOCALAPPDATA%\ShareY`. Контрольные суммы файлов можно сверить с [SHA-256](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-SHA256.txt).
+[Chart](docs/performance/tray.png) · [Method, raw results and scripts](docs/performance/README.md)
 
-У релиза 0.5.16 сохранился исходный тег `v0.5.16-preview`. В [руководстве](README.txt) описаны сочетания клавиш, профили захвата, настройки хранения и известные ограничения.
+## Build from source
 
-## Сборка из исходников
+The `main` branch contains the stable Windows code. For both platforms, check out the [preview branch](https://github.com/Bodring/ShareY/tree/codex/platform-sync).
 
-Для Windows x64 понадобятся PowerShell 7, .NET SDK 10 и LLVM-MinGW с утилитами `clang`, `clang++`, `windres` и `llvm-objdump` в `PATH`.
-
-1. Клонируйте репозиторий и откройте его корневую папку в PowerShell.
-2. Скачайте [Portable 0.5.16](https://github.com/Bodring/ShareY/releases/download/v0.5.16-preview/ShareY-0.5.16-Portable-x64.7z). Скопируйте содержимое `ShareY\engine` из архива в папку `engine` репозитория. В архиве находятся среда выполнения, библиотеки ShareX, FFmpeg и загрузчик LiteCapture.
-3. Выполните команду сборки.
-
-```powershell
-.\src\build.ps1
+```sh
+git clone --branch codex/platform-sync https://github.com/Bodring/ShareY.git
+cd ShareY
 ```
 
-Готовый файл `ShareY.exe` появится в корне репозитория. Для сборки со встроенным шрифтом GNF передайте параметр `-GnfDirectory` с путём к папке оригинального `GNF.ttf`. [Источник и SHA-256 шрифта](licenses/ShareY-examples.txt).
+**macOS** — Install Xcode Command Line Tools with Swift 6 and the macOS 15 SDK or newer. Run `bash macOS/build.sh` to create `macOS/dist/ShareY.app`.
 
-После сборки можно запустить проверки шрифтов и галереи.
+**Windows x64** — Install PowerShell 7, .NET SDK 10 and LLVM-MinGW. Add `clang`, `clang++`, `windres` and `llvm-objdump` to your PATH. Copy the contents of `ShareY\engine` from the matching portable download into `engine`, then run `.\src\build.ps1` in PowerShell.
 
-```powershell
-.\src\tests\integration.ps1
-.\src\tests\gallery.ps1
-```
+[Build checks](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/native-checks.md) · [Platform differences](https://github.com/Bodring/ShareY/blob/codex/platform-sync/docs/feature-matrix.md) · [Preview notes in Russian](https://github.com/Bodring/ShareY/tree/codex/platform-sync#readme)
 
-## Лицензии
+## Credits and licenses
 
-ShareY — независимый проект на основе компонентов [ShareX](https://github.com/ShareX/ShareX). Исходный код в `src` и `Browser` распространяется под [GPL-3.0](LICENSE). Условия использования сторонних библиотек, значков, звуков, фотографий и шрифтов приведены в [licenses](licenses/), [Fonts](Fonts/) и каталогах соответствующих наборов значков.
+ShareY is my independent project. I use components from [ShareX](https://github.com/ShareX/ShareX). The code in `src` and `Browser` is licensed under [GPL-3.0](LICENSE). See [licenses](licenses/), [Fonts](Fonts/) and the individual icon packs for third-party terms.
 
-В демонстрации использованы фотографии озера Морейн (Garrett Parker, CC0) и северного сияния (vaidyanathan, CC BY-SA 4.0). [Источники фотографий и условия использования фрагментов](licenses/ShareY-examples.txt).
+The Windows examples use photos of Moraine Lake by Garrett Parker (CC0) and the northern lights by vaidyanathan (CC BY-SA 4.0). [Photo credits and reuse terms](licenses/ShareY-examples.txt)
