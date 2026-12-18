@@ -171,7 +171,7 @@ API UINT64 imageClipboard(HWND owner,const BYTE *png,DWORD size,const Pixels *sr
 }
 // Return a single immutable buffer to the caller. The caller releases it
 // with CoTaskMemFree after the clipboard and preview have finished.
-API int imageBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes){
+static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,bool simple){
     if(!src||!opt||!data||!bytes)return Invalid;
     *data=nullptr;*bytes=0;
     return guarded([&]{
@@ -190,7 +190,7 @@ API int imageBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes
                     }
                     std::memcpy(buffer+length,chunk,n);
                     length+=n;
-                });
+                },simple);
             }catch(...){CoTaskMemFree(buffer);throw;}
             *data=buffer;*bytes=int(length);
             return;
@@ -208,6 +208,12 @@ API int imageBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes
         if(FAILED(stream->Read(buffer,ULONG(n),&read))||read!=n){CoTaskMemFree(buffer);throw CodecError;}
         *data=buffer;*bytes=int(n);
     });
+}
+API int imageBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes){
+    return encodedBuffer(src,opt,data,bytes,false);
+}
+API int imageBufferFast(const Pixels *src,const Settings *opt,BYTE **data,int *bytes){
+    return encodedBuffer(src,opt,data,bytes,true);
 }
 
 // One-shot format preview runs in the native worker with an inherited

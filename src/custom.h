@@ -97,7 +97,7 @@ static void headerText(HDC d,HeadLayout a,int widthAvailable,BOOL sample){
     // focusable child, hover highlight, tooltip or menu command.
     if(ui.edit.v[SHOW_LOGO]){
         int x=u(a.logo)+(u(30)-ui.brandPx)/2,y=(u(a.height-1)-ui.brandPx)/2;
-        if(!packDraw(d,L"sharey/logo",x,y,ui.brandPx,ui.fg)&&ui.brandMark)
+        if(ui.brandMark)
             DrawIconEx(d,x,y,ui.brandMark,ui.brandPx,ui.brandPx,0,NULL,DI_NORMAL);
     }
     if(ui.edit.v[SHOW_LOGO]||!ui.edit.v[HEAD_CENTER]||titleInBar())
@@ -152,9 +152,8 @@ static void captionGlyph(HDC dc,int id,int w,int h,BOOL hover,int mode,int s){
         int r=(mode==0||mode==7)?0:mode==1?6:mode==8?3:dh/2;
         buttonBox(dc,(w-dw)/2,(h-dh)/2,dw,dh,r,fill,fill,FALSE);
     }
-    LPCWSTR names[]={L"common/minimize",IsZoomed(mainWnd)?L"common/restore":L"common/maximize",L"common/close"};
-    int px=u(min(h-4,fontSize+2));
-    if(packDraw(dc,names[id-MINBTN],(u(w)-px)/2,(u(h)-px)/2,px,glyphColor))return;
+    // Window controls follow the chosen caption style, independently of
+    // icon packs, in both the real title bar and the appearance previews.
     LPCWSTR marks[]={L"\xE921",IsZoomed(mainWnd)?L"\xE923":L"\xE922",L"\xE8BB"};
     HFONT custom=fontSize!=12?uiFont(fontSize,FW_NORMAL,L"Segoe MDL2 Assets"):NULL;
     textAt(dc,0,0,w,h,marks[id-MINBTN],custom?custom:ui.symbol,glyphColor,DT_CENTER);

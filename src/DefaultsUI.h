@@ -53,9 +53,21 @@ static BOOL defaultsPatch(Settings *s,int page,int id){
         {LOOK_SHAPE,PIXEL_STEP},{9,ACCENT_TITLES},{9,ACCENT},{9,PAPER},{9,INK},{LOOK_SHAPE,RADIUS}
     };
     if(!id&&!defaultsPage(page))return FALSE;
+    if(page==1){
+        if(!id||id==REGION_DIM)s->dimPercent=20;
+        if(!id||id==AUTO_BAR)s->autoBar=1;
+        if(!id||id==SPACE_TEXT)s->spaceText=0;
+        if(id==REGION_DIM||id==AUTO_BAR||id==SPACE_TEXT)return TRUE;
+        if(!id||id==LENS_ZOOM)s->lensZoom=8;
+        if(!id||id==LENS_GRID)s->lensGrid=1;
+        if(id==LENS_ZOOM||id==LENS_GRID)return TRUE;
+    }
     if(page==3){
         AfterPrefs base=defaultAfter();
+        if(!id||id==FAST_PNG)s->fastPng=0;
+        if(id==FAST_PNG)return TRUE;
         if(!id)s->after=base;
+        if(id==AFTER_COMPACT){s->after.compact=1;return TRUE;}
         if(id==AFTER_SHOW){s->after.show=0;return TRUE;}
         if(afterOption(id)){
             setAfterValue(&s->after,id,afterValue(&base,id));

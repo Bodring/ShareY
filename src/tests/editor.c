@@ -1,4 +1,5 @@
 // No hooks, actual input, clipboard access or screen capture in this fixture.
+#define COBJMACROS
 #define _WIN32_WINNT 0x0A00
 #include <windows.h>
 static int modifiers;
@@ -245,6 +246,23 @@ static void viewAndSettings(void){
     testing=TRUE;
     puts("Cropped zoom redraw, styles-v1 migration, pointer, guides and saved style persistence OK");
 }
+static void transparentPaste(void){
+    // Transparent red followed by opaque blue. A CF_BITMAP import would
+    // destroy the first pixel's alpha channel.
+    static const BYTE png[]={
+        137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,1,8,6,0,0,0,244,34,127,138,
+        0,0,0,15,73,68,65,84,120,156,99,248,207,0,2,255,255,3,0,10,254,2,254,95,45,130,53,0,0,0,0,73,69,78,68,174,66,96,130};
+    scene();
+    CHECK(!importPng(png,31)&&!importPng(png+1,sizeof(png)-1));
+    IStream *stream=importPng(png,sizeof(png));CHECK(stream&&ed.pngStream);
+    int w=0,h=0;void *image=ed.pngStream(stream,&w,&h);IStream_Release(stream);
+    CHECK(image&&w==2&&h==1);
+    ed.images[ed.imageN++]=image;
+    ed.list[ed.n++]=(Mark){.tool=13,.image=image,.style={.alpha=255},.a={20,20},.b={22,21}};
+    DWORD *out=pixels();
+    CHECK(out[20*W+20]==source[20*W+20]&&out[20*W+21]==0xff0000ff);
+    puts("PNG paste retains transparency and colors after stream release OK");
+}
 static void capacity(void){
     scene();
     for(int i=0;i<MAX_MARKS;i++){
@@ -266,6 +284,6 @@ static void capacity(void){
 int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff000000|((i*7919u+0x83911f)&0xffffff);
-    groups();turns();effects();toolsAndStyles();capacity();viewAndSettings();
+    groups();turns();effects();toolsAndStyles();transparentPaste();capacity();viewAndSettings();
     studioEnd();dropScratch(&result);dropScratch(&other);return 0;
 }

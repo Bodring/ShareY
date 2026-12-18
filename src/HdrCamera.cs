@@ -79,6 +79,23 @@ internal static partial class LiteCapture {
         public SKBitmap CaptureArea(Rectangle area,bool hidePointer=false)=>
             CaptureBounded(area,false,hidePointer,IntPtr.Zero,out _);
         public SKBitmap CaptureActiveMonitor()=>CaptureArea(ActiveBounds());
+        [DllImport(Library,ExactSpelling=true)]
+        static extern int windowRedraw(IntPtr window,in Box expected,int scale,IntPtr original,out Frame frame);
+        public static SKBitmap WindowRegion(IntPtr window,Rectangle area,bool high,out SKBitmap dense){
+            SKBitmap Read(int scale,IntPtr original){
+                if(windowRedraw(window,new Box(area),scale,original,out var frame)!=0)return null;
+                var info=new SKImageInfo(area.Width*scale,area.Height*scale,SKColorType.Bgra8888,SKAlphaType.Opaque);
+                var image=new SKBitmap();
+                if(image.InstallPixels(info,frame.Pixels,info.RowBytes,static(_,h)=>DeleteObject((IntPtr)h),frame.Bitmap))return image;
+                image.Dispose();return null;
+            }
+            var normal=Read(1,IntPtr.Zero)??throw new IOException(CaptureText(
+                "Окно не поддерживает отдельный захват. Используйте захват области.",
+                "Window capture unavailable. Use region capture.","Fensteraufnahme nicht verfügbar.",
+                "Captura de ventana no disponible.","Capture de fenêtre indisponible.","窗口截图不可用。"));
+            try{dense=high?Read(2,normal.GetPixels()):null;return normal;}
+            catch{normal.Dispose();throw;}
+        }
         public SKBitmap CaptureWindow(IntPtr window){
             var camera=new Screenshot{HDRScreenshotColorCorrection=NeedsHdr(CaptureHelpers.GetWindowRectangle(window)),
                 CaptureCursor=Flag("Cursor"),CaptureShadow=Flag("Shadow"),ShadowOffset=100};

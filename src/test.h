@@ -619,24 +619,34 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     if(!memoryInfo(mainWnd))return 97;
     changePage(3);
     Settings beforeProfile=cfg;
+    if(cfg.lensZoom!=8||!cfg.lensGrid||!cfg.after.compact||cfg.after.doubleClick)return 244;
+    action(mainWnd,SPACE_TEXT);
+    SendDlgItemMessageW(mainWnd,REGION_DIM,WM_KEYDOWN,VK_END,0);
+    SendDlgItemMessageW(mainWnd,REGION_DIM,WM_KEYDOWN,VK_LEFT,0);
+    action(mainWnd,LENS_ZOOM);action(mainWnd,LENS_GRID);
+    action(mainWnd,AFTER_COMPACT);setAfterValue(&ui.edit.after,AFTER_DOUBLE,3);
+    requestSave();readPrefs();
+    if(cfg.dimPercent!=89||!cfg.spaceText||cfg.lensZoom!=10||cfg.lensGrid||cfg.after.compact||cfg.after.doubleClick!=3)return 245;
+    ui.edit=beforeProfile;requestSave();
+    fprintf(f,"Loupe, grid, hover and double-click preferences OK\n");
     if(cfg.after.clear||cfg.after.show||cfg.after.interval!=30||cfg.after.width!=300||cfg.after.seconds!=5)return 231;
     action(mainWnd,AFTER_SHOW);
     if(!cfg.after.show||!(GetWindowLongPtrW(GetDlgItem(mainWnd,AFTER_SECONDS),GWL_STYLE)&WS_VISIBLE))return 232;
     setAfterValue(&ui.edit.after,AFTER_CLEAR,60);
     requestSave();readPrefs();
     if(!cfg.after.clear||cfg.after.interval!=60)return 233;
-    if(images)preview(731);
-    for(int id=AFTER_CORNER;id<=AFTER_CLEAR;id++){
+    if(images){preview(731);action(mainWnd,FAST_PNG);preview(733);action(mainWnd,FAST_PNG);}
+    for(int id=AFTER_CORNER;id<=AFTER_DOUBLE;id++){
         ZeroMemory(optionList,sizeof(optionList));
         if(pickOption(id))return 234;
         int n=0;while(n<UI_OPTIONS&&optionList[n].title[0])n++;
-        if(n!=(id==AFTER_CORNER?4:id==AFTER_WIDTH?11:id==AFTER_SECONDS?29:6))return 235;
+        if(n!=(id==AFTER_CORNER?4:id==AFTER_WIDTH?11:id==AFTER_SECONDS?29:id==AFTER_DOUBLE?5:6))return 235;
     }
     defaultsCommit(mainWnd,3,AFTER_CLEAR);
     if(cfg.after.clear||!cfg.after.show||cfg.after.interval!=30)return 236;
     action(mainWnd,AFTER_SHOW);
     if(cfg.after.show||(GetWindowLongPtrW(GetDlgItem(mainWnd,AFTER_CORNER),GWL_STYLE)&WS_VISIBLE))return 237;
-    fprintf(f,"preview, timeout, four menus, persistence and reset OK\n");
+    fprintf(f,"preview, timeout, five menus, persistence and reset OK\n");
     ZeroMemory(ui.edit.preset,sizeof(ui.edit.preset));requestSave();
     action(mainWnd,PROFILE_USE+1);if(cfg.v[SAVE]||!cfg.v[COPY])return 98;
     action(mainWnd,PROFILE_STORE);readPrefs();

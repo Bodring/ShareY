@@ -24,6 +24,7 @@ static struct {
     BOOL (*caretAt)(const Mark*,int,RECT*);
     void *(*file)(LPCWSTR,int*,int*);
     void *(*bitmap)(HBITMAP,int*,int*);
+    void *(*pngStream)(IStream*,int*,int*);
     void (*freeImage)(void*);
     Mark *list; int n,action,grip;
     MarkPick pick,downPick,dragPick;
@@ -105,7 +106,7 @@ static BOOL startPaint(void){
         PAINT_PROC(init,markPaintStart);PAINT_PROC(close,markPaintStop);
         PAINT_PROC(lights,markPaintLights);PAINT_PROC(paint,markPaint);PAINT_PROC(measure,markTextSize);PAINT_PROC(file,markImage);
         PAINT_PROC(caretAt,markTextCaret);
-        PAINT_PROC(bitmap,markImageFromBitmap);PAINT_PROC(freeImage,markFreeImage);
+        PAINT_PROC(pngStream,markPngStream);PAINT_PROC(bitmap,markImageFromBitmap);PAINT_PROC(freeImage,markFreeImage);
 #undef PAINT_PROC
         if(ed.init&&ed.close&&ed.lights&&ed.paint&&ed.measure&&ed.file&&ed.bitmap&&ed.freeImage&&ed.init()){
             ed.ready=TRUE;return TRUE;
@@ -223,6 +224,48 @@ static void paintScene(HDC dc,RECT clip){
 }
 static void fitLasso(RECT r);
 #include "RenderMarks.h"
+static BOOL stageDensity(Session *s,RECT area){
+    int w=area.right-area.left,h=area.bottom-area.top;
+    if(w<1||h<1||area.left<0||area.top<0||area.right>s->width||area.bottom>s->height||
+       !syScreenFrameBytes(s->width,s->height))return FALSE;
+    BOOL logical=nativeDensity();
+    int factor=logical?1:2;
+    int dw=outputEdge(w,s->percent),dh=outputEdge(h,s->percent);
+    if(logical){
+        if(dw<1||dh<1||dw>w||dh>h||!shot.bgra)return FALSE;
+    }else if(max(s->width,s->height)>2560||min(s->width,s->height)>1440||dw<w||dh<h||dw>2*w||dh>2*h)return FALSE;
+    HANDLE source=NULL,remote=NULL;
+    const DWORD *base=shot.bgra;
+    if(!logical){
+        if(!DuplicateHandle(worker,(HANDLE)(INT_PTR)s->denseSection,GetCurrentProcess(),&source,FILE_MAP_READ,FALSE,0))return FALSE;
+        base=MapViewOfFile(source,FILE_MAP_READ,0,0,(SIZE_T)s->width*s->height*16);
+        CloseHandle(source);if(!base)return FALSE;
+    }
+    HANDLE dest=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,dw*dh*4,NULL);
+    Scratch z={0};BOOL ok=dest&&makeScratch(&z,(RECT){0,0,dw,dh},dest);
+    if(ok&&dw==2*w&&dh==2*h){
+        for(int y=0;y<dh;y++)CopyMemory(z.c.pixels+y*dw,base+(area.top*2+y)*2*s->width+area.left*2,dw*4);
+    }else if(ok){
+        BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=s->width*factor,
+            .biHeight=-h*factor,.biPlanes=1,.biBitCount=32,.biCompression=BI_RGB}};
+        SetStretchBltMode(z.c.dc,HALFTONE);SetBrushOrgEx(z.c.dc,0,0,NULL);
+        // Limit the top-down source to the exact selected rows so the GDI
+        // bottom-origin ySrc convention cannot mirror the crop offset.
+        const DWORD *rows=base+(size_t)area.top*factor*factor*s->width;
+        ok=StretchDIBits(z.c.dc,0,0,dw,dh,area.left*factor,0,w*factor,h*factor,rows,&bi,DIB_RGB_COLORS,SRCCOPY)>0;
+        GdiFlush();
+    }
+    if(!logical)UnmapViewOfFile(base);
+    // Scale vector geometry, effects and masks against the independently
+    // redrawn crop. No unredacted pixels are forwarded to clipboard or OCR.
+    if(ok)ok=renderAnnotations(&z,area);
+    GdiFlush();dropScratch(&z);
+    if(ok)ok=DuplicateHandle(GetCurrentProcess(),dest,worker,&remote,FILE_MAP_READ,FALSE,0);
+    if(dest)CloseHandle(dest);
+    if(ok&&logical)s->afterOptions|=AF_LOGICAL;
+    if(ok){s->denseWidth=dw;s->denseHeight=dh;s->masked=ed.kind>1;s->output=(INT64)(INT_PTR)remote;}
+    return ok;
+}
 static BOOL stageResult(RECT area){
     if(!shot.decision||!shot.haveFrame)return TRUE;
     if(ed.kind==3){fitLasso(area);if(!ed.shape||ed.shapeN<3)return FALSE;}
@@ -243,6 +286,13 @@ static BOOL stageResult(RECT area){
         s->masked=ed.kind>1;
         return TRUE;
     }
+    if(nativeDensity()){
+        // Percent in the worker is relative to the physical frame. The UI
+        // shows density relative to 96 DPI, so never enlarge it a second time.
+        BOOL logical=s->percent==100;
+        s->percent=100;
+        if(logical)return stageDensity(s,area);
+    }else if(denseReady()&&s->percent>100)return stageDensity(s,area);
     if(!ed.n&&ed.kind<=1)return TRUE;
     UINT64 count=(UINT64)(area.right-area.left)*(area.bottom-area.top);
     if(!count||count>67108864)return FALSE;

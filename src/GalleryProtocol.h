@@ -7,6 +7,8 @@ typedef struct {
     DWORD language,sequence;
     COLORREF background,foreground,field,accent,onAccent;
 } OcrRequest;
+// A duplicated read-only mapping in the child. Only the PNG subrange is decoded.
+typedef struct {HANDLE section;DWORD offset,bytes,sequence;} OcrPixels;
 enum { AL_MISS=0, AL_MATCH=1, AL_ERROR=2 };
 static inline BOOL alValidRequest(const AlRequest *r){
     if(!r->path[0]||r->path[MAX_PATH-1]||!r->value[0]||r->value[MAX_PATH-1])return FALSE;

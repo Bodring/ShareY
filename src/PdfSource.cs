@@ -88,9 +88,10 @@ internal sealed class PdfSource : IDisposable {
         double sx=size.Width/previewWidth,sy=size.Height/previewHeight;
         return Draw(new Windows.Foundation.Rect(x*sx,y*sy,w*sx,h*sy),width,height);
     }
-    SKBitmap Draw(Windows.Foundation.Rect source,int width,int height){
-        if(width<1||height<1||width>16384||height>16384||(long)width*height>24000000)
-            throw new ArgumentOutOfRangeException("PDF render size");
+    // Some Windows PDF renderers apply desktop scaling to DestinationWidth
+    // and DestinationHeight. Measure the renderer, not the picker monitor.
+    int renderDpi;
+    SKBitmap RenderPage(Windows.Foundation.Rect source,int width,int height,bool probe){
         using var output=new InMemoryRandomAccessStream();
         var settings=new PdfPageRenderOptions {
             SourceRect=source,DestinationWidth=(uint)width,DestinationHeight=(uint)height,
@@ -100,14 +101,49 @@ internal sealed class PdfSource : IDisposable {
         output.Seek(0);
         using var stream=output.AsStreamForRead();
         using var codec=SKCodec.Create(stream);
-        if(codec==null||codec.Info.Width!=width||codec.Info.Height!=height)
+        if(codec==null)throw new InvalidDataException("Invalid PDF bitmap.");
+        int w=codec.Info.Width,h=codec.Info.Height;
+        if(probe){
+            if(w!=h||w<96||w>768)throw new InvalidDataException("Invalid PDF render density.");
+            renderDpi=w;
+            return null;
+        }
+        if(w<1||h<1||w>16392||h>16392||(long)w*h>24200000)
             throw new InvalidDataException("PDF render size mismatch.");
-        var bitmap=new SKBitmap(new SKImageInfo(width,height,SKColorType.Bgra8888,SKAlphaType.Opaque));
+        var bitmap=new SKBitmap(new SKImageInfo(w,h,SKColorType.Bgra8888,SKAlphaType.Opaque));
         try{
             if(codec.GetPixels(bitmap.Info,bitmap.GetPixels())!=SKCodecResult.Success)
                 throw new InvalidDataException("PDF render incomplete.");
             return bitmap;
         }catch{bitmap.Dispose();throw;}
+    }
+    SKBitmap Draw(Windows.Foundation.Rect source,int width,int height){
+        if(width<1||height<1||width>16384||height>16384||(long)width*height>24000000)
+            throw new ArgumentOutOfRangeException("PDF render size");
+        if(renderDpi==0)RenderPage(source,96,96,true);
+        // Request the smallest native raster covering the selection. Fractional
+        // desktop scales can skip pixel counts or round a half-pixel down.
+        int x=Math.Max(1,(width*96+renderDpi-49)/renderDpi);
+        int y=Math.Max(1,(height*96+renderDpi-49)/renderDpi);
+        for(int attempt=0;attempt<2;attempt++){
+            var frame=RenderPage(source,x,y,false);
+            if(frame.Width==width&&frame.Height==height)return frame;
+            using(frame){
+                int dx=frame.Width-width,dy=frame.Height-height;
+                if(dx < -1||dy < -1||dx>8||dy>8)break;
+                if(dx<0||dy<0){
+                    if(dx<0)x++;
+                    if(dy<0)y++;
+                    continue;
+                }
+                // Only reduce a fresh, slightly oversized render of the exact
+                // source rectangle. Never enlarge a preview or a short frame.
+                var result=frame.Resize(new SKImageInfo(width,height,SKColorType.Bgra8888,SKAlphaType.Opaque),
+                    new SKSamplingOptions(SKFilterMode.Linear));
+                return result??throw new InvalidDataException("PDF pixel alignment failed.");
+            }
+        }
+        throw new InvalidDataException("PDF render size mismatch.");
     }
     public void Dispose(){
         page?.Dispose();page=null;

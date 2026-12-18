@@ -166,6 +166,66 @@ static int readFrame(HDC source,Box area,HANDLE shared,DWORD operation,Overlay o
 
 #define API extern "C" __declspec(dllexport)
 using namespace sdr;
+// Ask a cooperating window to paint into a scaled DC. Some renderers ignore
+// the transform. In that case keep the original and never label a resize HiDPI.
+static bool matchesRedraw(const uint32_t *base,const uint32_t *dense,int w,int h){
+    if(!base||!dense||w<1||h<1)return false;
+    int samples=0,miss=0,details=0;
+    int step=1+(w>h?w:h)/512;
+    for(int y=0;y<h;y+=step)for(int x=0;x<w;x+=step){
+        uint32_t a=base[y*w+x];
+        auto p=dense+4*y*w+2*x;
+        int error=0;
+        for(int k=0;k<24;k+=8){
+            int c=((p[0]>>k&255)+(p[1]>>k&255)+(p[2*w]>>k&255)+(p[2*w+1]>>k&255))/4;
+            int d=c-int(a>>k&255);
+            error+=d<0?-d:d;
+        }
+        samples++;miss+=error>90;
+        details+=((p[0]^p[1])|(p[0]^p[2*w])|(p[0]^p[2*w+1]))&0xffffff?1:0;
+    }
+    return miss*20<samples&&details>8;
+}
+API int windowRedraw(HWND window,const Box *request,int scale,const uint32_t *base,Frame *out){
+    if(!request||!out||!valid(*request)||(scale!=1&&scale!=2))return Invalid;
+    *out={};
+    Box a=*request;
+    if(!syScreenFrameBytes(a.w,a.h)||IsIconic(window)||!IsWindowVisible(window)||IsHungAppWindow(window))return Unavailable;
+    RECT r{};
+    if(!GetWindowRect(window,&r)||!same(a,{r.left,r.top,r.right-r.left,r.bottom-r.top}))return Changed;
+    if(scale==2){
+        if(!base||GetDpiForWindow(window)>96||IsZoomed(window)||
+           (a.w>a.h?a.w:a.h)>2560||(a.w<a.h?a.w:a.h)>1440)return Unavailable;
+        MONITORINFO info{sizeof(info),{},{},0};
+        if(!GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONULL),&info)||
+           !inside(a,{info.rcMonitor.left,info.rcMonitor.top,info.rcMonitor.right-info.rcMonitor.left,info.rcMonitor.bottom-info.rcMonitor.top}))return Unavailable;
+    }
+    Surface target(nullptr);
+    Box area={0,0,a.w*scale,a.h*scale};
+    auto p=target.select(area,nullptr);if(!p)return Unavailable;
+    if(scale==2&&(!SetMapMode(target.dc,MM_ANISOTROPIC)||!SetWindowExtEx(target.dc,a.w,a.h,nullptr)||
+       !SetViewportExtEx(target.dc,area.w,area.h,nullptr)))return Unavailable;
+    // PW_RENDERFULLCONTENT may return success after drawing only the
+    // unscaled top-left quarter. Detect holes even on an all-black background.
+    constexpr uint32_t sentinel=0x592857a3u;
+    if(scale==2)for(int i=0;i<area.w*area.h;i++)p[i]=sentinel;
+    if(!PrintWindow(window,target.dc,2)||!GdiFlush())return Unavailable;
+    RECT now{};
+    if(!GetWindowRect(window,&now)||!EqualRect(&r,&now))return Changed;
+    int untouched=0;
+    bool painted=false;
+    for(int i=0;i<area.w*area.h;i++){
+        if(scale==2&&p[i]==sentinel){
+            if(++untouched>area.w*area.h/100)return Unavailable;
+            p[i]=base[(i/area.w/2)*a.w+(i%area.w)/2];
+        }
+        p[i]|=0xff000000u;
+        if(p[i]!=p[0])painted=true;
+    }
+    if(!painted||(scale==2&&!matchesRedraw(base,p,a.w,a.h)))return Unavailable;
+    out->pixels=p;out->bitmap=target.dib;target.dib=nullptr;
+    return Ok;
+}
 API int screenBounds(int active,Box *out){
     if(!out)return Invalid;
     Box all=desktop();

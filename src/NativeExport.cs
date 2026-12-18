@@ -42,6 +42,8 @@ internal static class NativeExport {
     [DllImport(Library,ExactSpelling=true)]
     static extern ulong imageClipboard(IntPtr owner,IntPtr png,uint size,in Pixels source);
     [DllImport(Library,ExactSpelling=true)]
+    static extern int imageBufferFast(in Pixels source,in Settings settings,out IntPtr data,out int bytes);
+    [DllImport(Library,ExactSpelling=true)]
     static extern int imageBuffer(in Pixels source,in Settings settings,out IntPtr data,out int bytes);
     static void Check(int status){
         if(status==0)return;
@@ -106,10 +108,11 @@ internal static class NativeExport {
         GC.KeepAlive(source);Check(status);
         return path.ToString();
     }
-    internal static SKData Encode(SKBitmap image,Settings settings){
+    internal static SKData Encode(SKBitmap image,Settings settings,bool simple=false){
         using var converted=Normalize(image);
         var source=converted??image;
-        int status=imageBuffer(new Pixels(source),settings,out var data,out var count);
+        int status=simple?imageBufferFast(new Pixels(source),settings,out var data,out var count)
+                         :imageBuffer(new Pixels(source),settings,out data,out count);
         GC.KeepAlive(source);Check(status);
         try{
             return SKData.Create(data,count,static(ptr,_)=>Marshal.FreeCoTaskMem(ptr))??throw new IOException(SizeLimit);

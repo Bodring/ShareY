@@ -223,7 +223,7 @@ static void alRecent(AlWorker *w,AlMonth *target){
     LPCWSTR base=w->prefs.folders[0];if(!alSafeDir(base))return;
     FILE *f=_wfopen(w->recent,L"rt, ccs=UNICODE");if(!f)return;
     WCHAR path[MAX_PATH+4],folder[MAX_PATH];
-    for(int i=0;i<6&&fgetws(path,ARRAYSIZE(path),f);i++){
+    for(int i=0;i<10&&fgetws(path,ARRAYSIZE(path),f);i++){
         path[wcscspn(path,L"\r\n")]=0;
         if(FAILED(StringCchCopyW(folder,MAX_PATH,path))||!PathRemoveFileSpecW(folder)||_wcsicmp(folder,base)||!alSafeFile(path))continue;
         WIN32_FILE_ATTRIBUTE_DATA fd;

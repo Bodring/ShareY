@@ -58,6 +58,12 @@ int wmain(void){
         assert(result&&GetClipboardOwner()==w&&GetClipboardSequenceNumber()==(DWORD)result);
         assert(IsClipboardFormatAvailable(CF_DIB));
         checkContents(w,format,png,sizeof(png));
+#ifdef TEST_STATION
+        assert(OpenClipboard(w));
+        HBITMAP system=GetClipboardData(CF_BITMAP);BITMAP bm={0};
+        assert(system&&GetObjectW(system,sizeof(bm),&bm)&&bm.bmWidth==1&&bm.bmHeight==1);
+        CloseClipboard();
+#endif
         ULONGLONG now=GetTickCount64();
         assert(armShotClear((DWORD)result)&&shotClear.deadline>=now+cfg.after.interval*1000);
         tickShotClear(shotClear.deadline-1);assert(IsClipboardFormatAvailable(format));
@@ -101,6 +107,80 @@ int wmain(void){
     checkContents(w,format,png,sizeof(png));
     assert(OpenClipboard(w)&&EmptyClipboard()&&CloseClipboard());
     puts("Lock contention, change during acquisition and bounded retry OK");
+    Session s={.cmd=SY_REGION,.width=3,.height=1,.x=1,.w=1,.h=1,.percent=100};
+    DWORD frame[]={0xff123456,0xff000000,0xff654321};
+    shot.ctl=&s;shot.bgra=frame;shot.haveFrame=TRUE;worker=GetCurrentProcess();
+    HANDLE map=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,sizeof(png),NULL);assert(map);
+    BYTE *view=MapViewOfFile(map,FILE_MAP_WRITE,0,0,sizeof(png));assert(view);
+    CopyMemory(view,png,sizeof(png));UnmapViewOfFile(view);
+    s.earlySection=(INT64)(INT_PTR)map;s.earlyLength=sizeof(png);
+    for(int i=0;i<3;i++){
+        s.afterOptions=0;s.pngReady=0;
+        testing=FALSE;announceCrop(&s);testing=TRUE;
+        assert((s.afterOptions&AF_EARLY_DIB)&&earlyClip.waiting&&!testGet(format));
+        HGLOBAL dib=testGet(CF_DIB);assert(dib);
+        BITMAPINFOHEADER *h=GlobalLock(dib);assert(h&&h->biWidth==1&&h->biHeight==1&&*(DWORD*)(h+1)==frame[1]);GlobalUnlock(dib);
+        ULONGLONG originalDeadline=shotClear.deadline;
+        assert(originalDeadline&&shotClear.revision==board.sequence);
+        Sleep(2);s.pngReady=1;
+        if(!i){assert(OpenClipboard(w));renderEarlyClip(TRUE);CloseClipboard();}
+        else if(i==1){board.busy=TRUE;renderEarlyClip(FALSE);board.busy=FALSE;assert(earlyClip.pending);renderEarlyClip(FALSE);}
+        else{
+            assert(OpenClipboard(w)&&EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,shotBytes(text,sizeof(text)))&&CloseClipboard());
+            renderEarlyClip(FALSE);
+        }
+        if(i==2)checkContents(w,CF_UNICODETEXT,text,sizeof(text));else checkContents(w,format,png,sizeof(png));
+        if(i!=2)assert(shotClear.deadline==originalDeadline&&shotClear.revision==board.sequence);
+        assert(!earlyClip.pending&&!earlyClip.waiting);
+    }
+    DWORD rows[]={0xff113355,0xff000000,0xff557799,0xff000000};
+    UINT64 write=copy(w,png,sizeof(png),(BYTE*)rows,1,2,8);
+    assert(write&&(DWORD)write==board.sequence);
+    HGLOBAL mixed=testGet(CF_DIB);
+    BITMAPINFOHEADER *header=GlobalLock(mixed);
+    assert(header&&header->biHeight==2&&((DWORD*)(header+1))[0]==rows[2]&&((DWORD*)(header+1))[1]==rows[0]);
+    GlobalUnlock(mixed);
+    assert(paths()&&startPaint()&&ed.pngStream);
+    int w1=0,h1=0;
+    void *image=pasteImage(w,&w1,&h1);assert(image&&w1==1&&h1==1);
+    ed.freeImage(image);studioEnd();
+    puts("PNG preferred over differently sized DIB, delayed PNG keeps initial deadline OK");
+    // The edited crop is already in a different worker-owned mapping.
+    s.masked=1;s.output=0;
+    FinalPixels pixels;
+    assert(!finalPixels(&s,&pixels));
+    DWORD edited=0xff223344;
+    BYTE *change=MapViewOfFile(map,FILE_MAP_WRITE,0,0,sizeof(edited));assert(change);
+    CopyMemory(change,&edited,sizeof(edited));UnmapViewOfFile(change);
+    s.output=(INT64)(INT_PTR)map;
+    assert(finalPixels(&s,&pixels)&&pixels.pixels[0]==edited&&pixels.pixels[0]!=frame[1]);
+    releaseFinal(&pixels);
+    CloseHandle(map);
+    // The encoder may start on the immutable frame before the DIB is
+    // published. Both success and a busy clipboard must release the gate.
+    shot.decision=CreateEventW(NULL,FALSE,FALSE,NULL);
+    shot.pngEvent=CreateEventW(NULL,FALSE,FALSE,NULL);
+    shot.dibReady=CreateEventW(NULL,TRUE,FALSE,NULL);
+    shot.bgra=calloc(1024*1024,4);
+    assert(shot.decision&&shot.pngEvent&&shot.dibReady&&shot.bgra);
+    for(int i=0;i<4;i++){
+        s=(Session){.cmd=SY_REGION,.width=1024,.height=1024,.w=1024,.h=1024,
+                    .percent=100,.canOverlap=i!=2,.afterOptions=i==3?AF_PREVIEW:0};
+        board.busy=i==1;
+        testing=FALSE;announceCrop(&s);testing=TRUE;
+        board.busy=FALSE;
+        assert(!!(s.afterOptions&AF_EARLY_DIB)==(i!=1));
+        assert(!!s.dibSignal==(i<2));
+        assert(WaitForSingleObject(shot.decision,0)==(i<2?WAIT_OBJECT_0:WAIT_TIMEOUT));
+        if(i<2)assert(s.phase==CROPPED&&WaitForSingleObject(shot.dibReady,0)==WAIT_OBJECT_0);
+        forgetEarlyClip();
+    }
+    free(shot.bgra);
+    CloseHandle(shot.decision);CloseHandle(shot.pngEvent);CloseHandle(shot.dibReady);
+    shot.decision=shot.pngEvent=shot.dibReady=NULL;
+    worker=NULL;shot.ctl=NULL;shot.bgra=NULL;
+    assert(OpenClipboard(w)&&EmptyClipboard()&&CloseClipboard());
+    puts("Early DIB cropped, delayed PNG on request, busy clipboard and later text preserved OK");
 #endif
     DestroyWindow(w);return 0;
 }

@@ -278,6 +278,8 @@ static int galleryCheck(void){
     GetWindowRect(GetDlgItem(mainWnd,BAR_OPEN),&openRect);GetWindowRect(GetDlgItem(mainWnd,MEMORY_INFO),&memRect);
     AL_CHECK(!IntersectRect(&overlap,&openRect,&memRect));
     SendDlgItemMessageW(mainWnd,BAR_OPEN,BM_CLICK,0,0);
+    fprintf(log,"toolbar page=%d expected=%d controls=%d/%zu\n",ui.tab,BAR_PAGE,ui.n,ARRAYSIZE(ui.items));
+    AL_CHECK(ui.n<(int)ARRAYSIZE(ui.items));
     AL_CHECK(ui.tab==BAR_PAGE&&crumbParentPage(ui.tab)==1&&GetDlgItem(mainWnd,BAR_END-1));
     changePage(11);preview(104);SetDlgItemTextW(mainWnd,FIND_EDIT,L"убрать надпись");
     AL_CHECK(searchPage.n&&searchPage.hits[0].id==BAR_TOOL+17);preview(102);

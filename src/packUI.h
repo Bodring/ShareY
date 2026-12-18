@@ -49,7 +49,7 @@ static LPCWSTR P(int id){
         {L"Границы фиксируются при отпускании кнопки мыши.",L"Finish the capture when you release the mouse button.",L"Aufnahme bei Loslassen der Maustaste abschließen.",L"Captura al soltar el botón del ratón.",L"Capturer en relâchant le bouton de la souris.",L"松开鼠标时完成截图。"},
         {L"Не удалось сделать снимок панели.",L"Could not capture the toolbar.",L"Leiste konnte nicht aufgenommen werden.",L"No se pudo capturar la barra.",L"Impossible de capturer la barre.",L"无法截取工具栏。"},
         {L"Кнопки подтверждения и отмены",L"Confirm and cancel buttons",L"Bestätigen und Abbrechen",L"Botones de confirmar y cancelar",L"Boutons de validation et annulation",L"确认和取消按钮"},
-        {L"Скрыть обе",L"Hide both",L"Beide ausblenden",L"Ocultar ambos",L"Masquer les deux",L"全部隐藏"},
+        {L"При разметке",L"During annotation",L"Beim Markieren",L"Al anotar",L"À l’annotation",L"标注时显示"},
         {L"Галочка",L"Checkmark",L"Häkchen",L"Confirmar",L"Valider",L"确认"},
         {L"Крестик",L"Cross",L"Kreuz",L"Cancelar",L"Annuler",L"取消"},
         {L"Обе кнопки",L"Both buttons",L"Beide anzeigen",L"Ambos",L"Les deux",L"全部显示"},
@@ -57,6 +57,7 @@ static LPCWSTR P(int id){
         {L"HackerNoon",L"HackerNoon",L"HackerNoon",L"HackerNoon",L"HackerNoon",L"HackerNoon"},
         {L"Retro 16",L"Retro 16",L"Retro 16",L"Retro 16",L"Retro 16",L"Retro 16"},
         {L"Оптика",L"Optics",L"Optik",L"Óptica",L"Optique",L"光学"},
+        {L"Windows · Segoe",L"Windows · Segoe",L"Windows · Segoe",L"Windows · Segoe",L"Windows · Segoe",L"Windows · Segoe"},
     };
     if(id==18&&!ui.edit.v[SIDEBAR_SLIM]){
         static const LPCWSTR both[]={L"Логотип и название",L"Logo and name",L"Logo und Name",L"Logo y nombre",L"Logo et nom",L"标志和名称"};
@@ -65,7 +66,7 @@ static LPCWSTR P(int id){
     return labels[id][currentLanguage];
 }
 // Disk mode 2 belongs to imported packs. Menu positions are independent of disk IDs.
-static const struct { int mode,title; } builtinPacks[]={{0,1},{1,2},{4,46},{5,47},{6,48},{7,49}};
+static const struct { int mode,title; } builtinPacks[]={{0,1},{1,2},{4,46},{5,47},{6,48},{7,49},{8,50}};
 enum { PK_BUILTINS=ARRAYSIZE(builtinPacks), PK_CUSTOM_LIMIT=22 };
 static int packBuiltinIndex(int mode){
     for(int i=0;i<PK_BUILTINS;i++)if(builtinPacks[i].mode==mode)return i;

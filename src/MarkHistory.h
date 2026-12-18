@@ -47,6 +47,12 @@ static size_t markBytes(const Mark *m){
 }
 // Normal edits exchange only the affected marks. Layer moves store a
 // permutation and exchange no paths, strings, image handles or frame pixels.
+static BOOL historyAvailable(int id){
+    return id==LB_UNDO?ed.cursor>0:id==LB_REDO?ed.cursor<ed.used:TRUE;
+}
+static void repaintHistory(HWND w){
+    barRedraw(w,lb.key[LB_UNDO]);barRedraw(w,lb.key[LB_REDO]);
+}
 static void pushDelta(MarkDelta d){
     ed.modified=TRUE;ed.repeatKey=0;trimRedo();
     size_t cost=d.cost;
@@ -56,7 +62,7 @@ static void pushDelta(MarkDelta d){
         memmove(ed.changes,ed.changes+1,(--ed.used)*sizeof(d));
     }
     d.before=d.after=ed.pick;
-    ed.changes[ed.used++]=d;ed.cursor=ed.used;
+    ed.changes[ed.used++]=d;ed.cursor=ed.used;repaintHistory(shot.early);
 }
 static BOOL recordBatch(const BYTE *mask,BOOL add,BOOL remove){
     int n=0;
@@ -108,5 +114,5 @@ static void undoMark(HWND w,BOOL redo){
         Mark tmp=ed.list[i];dirtyMark(&tmp);ed.list[i]=e->m;e->m=tmp;
         dirtyMark(ed.list+i);
     }
-    setPick(w,redo?d->after:d->before);
+    setPick(w,redo?d->after:d->before);repaintHistory(w);
 }

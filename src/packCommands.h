@@ -13,8 +13,9 @@ static int packMenu(int id,LPCWSTR *labels,int count,int sel,int width){
     int pick=(int)trackSheet(menu,SHEET_OPT,source,mainWnd,(POINT){r.right,r.bottom})-1;
     DestroyMenu(menu);return pick>=0&&pick<count?pick:-1;
 }
+static void refreshCards(void);
 static void refreshIcons(void){
-    readPack();syncTrayPack();quitIdle();
+    readPack();syncTrayPack();refreshCards();quitIdle();
     if(mainWnd){packLabels();repaint();}
 }
 static void setPackMode(int mode,LPCWSTR name){

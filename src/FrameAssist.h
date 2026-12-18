@@ -5,6 +5,8 @@ enum { ASSIST_MAX_WINDOWS=512, ASSIST_SIDE=13, ASSIST_PROBE=6607 };
 static struct {
     RECT windows[ASSIST_MAX_WINDOWS],cell,hover,tag,monitor,loupe;
     int count,hit,scale,cellSize;
+    int zoom,wheel;
+    BOOL inverted;
     BOOL ready,deferred;
     UINT_PTR timer;
     POINT requested;
@@ -52,7 +54,7 @@ static POINT assistClamp(POINT p){
     return (POINT){max(0,min(p.x,shot.ctl->width-1)),max(0,min(p.y,shot.ctl->height-1))};
 }
 static BOOL assistFind(POINT p,RECT *out){
-    if(!shot.ctl||!nativeFrame()||!cfg.v[DETECT])return FALSE;
+    if(!shot.ctl||(shot.ctl->afterOptions&AF_WINDOW_AREA)||!nativeFrame()||!cfg.v[DETECT])return FALSE;
     if(!assist.ready){
         assist.ready=TRUE;
         if(!testing)EnumWindows(assistWindow,(LPARAM)GetShellWindow());
@@ -158,7 +160,7 @@ static void assistMove(HWND w,POINT p,BOOL visible,BOOL allowWindow){
         if(assist.timer)assist.requested=p;
         else assistFind(p,&hover);
     }
-    BOOL zoom=visible&&nativeFrame()&&cfg.v[MAGNIFIER]&&shot.bgra;
+    BOOL zoom=visible&&nativeFrame()&&(!!cfg.v[MAGNIFIER]!=assist.inverted)&&shot.bgra;
     if(zoom||!IsRectEmpty(&hover))assistMonitor(p);
     if(scale!=assist.scale||!EqualRect(&hover,&assist.hover)){
         assistDamage(w);assist.hover=hover;SetRectEmpty(&assist.tag);
@@ -171,15 +173,16 @@ static void assistMove(HWND w,POINT p,BOOL visible,BOOL allowWindow){
             assistDamage(w);
         }
     }
-    if(zoom&&assist.mouse.x==p.x&&assist.mouse.y==p.y&&scale==assist.scale&&!IsRectEmpty(&assist.loupe))return;
+    if(!assist.zoom)assist.zoom=cfg.lensZoom?cfg.lensZoom:8;
+    if(zoom&&assist.cellSize==assistPx(assist.zoom)&&assist.mouse.x==p.x&&assist.mouse.y==p.y&&scale==assist.scale&&!IsRectEmpty(&assist.loupe))return;
     barRedraw(w,assist.loupe);SetRectEmpty(&assist.loupe);
     if(zoom){
         assist.mouse=p;
-        int cell=assistPx(8),pad=assistPx(4);
+        int cell=assistPx(assist.zoom),pad=assistPx(4);
         int width=cell*ASSIST_SIDE+2*pad,height=width+assistPx(23);
         assist.cellSize=cell;
         assist.loupe=assistPlace(p,width,height);
-        StringCchPrintfW(assist.coords,ARRAYSIZE(assist.coords),L"%ld, %ld",p.x+shot.ctl->left,p.y+shot.ctl->top);
+        StringCchPrintfW(assist.coords,ARRAYSIZE(assist.coords),L"%ld, %ld",p.x,p.y);
         barRedraw(w,assist.loupe);
     }
     setPointerPlate(w,p,visible&&IsRectEmpty(&assist.loupe));
@@ -225,6 +228,13 @@ static void assistPaint(HDC dc){
         barBox(dc,lens,assistPx(6),paper,edge);
         SetStretchBltMode(dc,COLORONCOLOR);
         StretchDIBits(dc,x,y,side,side,0,0,ASSIST_SIDE,ASSIST_SIDE,samples,&bi,DIB_RGB_COLORS,SRCCOPY);
+        if(cfg.lensGrid){
+            SetDCBrushColor(dc,mix(shot.paper,shot.ink,45));
+            for(int i=1;i<ASSIST_SIDE;i++){
+                RECT v={x+i*cell,y,x+i*cell+1,y+side},h={x,y+i*cell,x+side,y+i*cell+1};
+                FillRect(dc,&v,brush);FillRect(dc,&h,brush);
+            }
+        }
         RECT focus={x+half*cell,y+half*cell,x+(half+1)*cell,y+(half+1)*cell};
         InflateRect(&focus,1,1);SetDCBrushColor(dc,RGB(0,0,0));FrameRect(dc,&focus,brush);
         InflateRect(&focus,-1,-1);SetDCBrushColor(dc,RGB(255,255,255));FrameRect(dc,&focus,brush);

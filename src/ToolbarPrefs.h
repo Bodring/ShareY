@@ -1,6 +1,6 @@
 #pragma once
 #include "../shared/Tools.h"
-_Static_assert(NROLE==36+LB_TOOLS+1,"Synchronize toolbar with icon roles"); // trailing common/info
+_Static_assert(NROLE==36+LB_TOOLS+11,"Synchronize toolbar with icon roles"); // non-tool actions follow common/info
 enum { BO_ALL=1,BO_BASIC,BO_RESET,BO_CONTRAST,BO_LINK,BO_RADIUS,BO_NUMBER,BO_CANCEL,BO_APPLY,
        BO_MIN_REGION,BO_FAILURE,BO_SCROLL,BO_ROW,BO_KEYS=BO_ROW+3*LB_TOOLS };
 static LPCWSTR boLabel(int key){

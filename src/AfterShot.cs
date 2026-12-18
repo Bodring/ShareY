@@ -4,10 +4,38 @@ using System.Runtime.InteropServices;
 using SkiaSharp;
 
 internal static partial class LiteCapture {
+    // Session.afterOptions in quick.h. The native tray alone owns AF_DRAFT.
+    const int AF_PREVIEW=1, AF_EXPIRE=2, AF_EARLY_DIB=4, AF_TEXT_ONLY=8,
+              AF_WINDOW_AREA=16, AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_LOGICAL=512;
     const int ShotCopied=Done+4,ShotPreview=Done+5;
     const int AfterOptions=608,AfterRevision=612,AfterSection=616,AfterSize=624,AfterWidth=628,AfterHeight=632;
     const int MaxPreviewBytes=256*1024*1024;
     static int AfterFlags=>shared==IntPtr.Zero?0:ReadInt(AfterOptions);
+    [DllImport("kernel32.dll",EntryPoint="SetEvent")]
+    static extern bool SignalPng(IntPtr handle);
+    static unsafe void CompletePng(int status){
+        var signal=Marshal.ReadIntPtr(shared,72);
+        System.Threading.Interlocked.Exchange(ref *(int*)((byte*)shared+636),status);
+        if(signal!=IntPtr.Zero)SignalPng(signal);
+    }
+
+    // No synchronous tray calls before the ready flag. A paste request can
+    // already be waiting inside the owner window's WM_RENDERFORMAT handler.
+    static unsafe void SupplyPng(SKData png){
+        int length=checked((int)png.Size);
+        IntPtr section=CreateFileMappingW(new IntPtr(-1),IntPtr.Zero,4,0,(uint)length,null);
+        if(section==IntPtr.Zero)throw new IOException(NativeExport.SizeLimit);
+        try{
+            var view=MapViewOfFile(section,2,0,0,(UIntPtr)(uint)length);
+            if(view==IntPtr.Zero)throw new IOException(NativeExport.SizeLimit);
+            try{CopyPixels(view,png.Data,(UIntPtr)(uint)length);}
+            finally{UnmapViewOfFile(view);}
+            Marshal.WriteIntPtr(shared,640,section);
+            Marshal.WriteInt32(shared,648,length);
+            CompletePng(1);
+            Notify(Done+6);
+        }finally{CloseHandle(section);}
+    }
 
     static void CopyResult(SKBitmap image,SKData png,bool expires){
         ulong revision=NativeExport.Copy(trayWindow,image,png);

@@ -34,7 +34,7 @@ static void dimCut(HDC dc){
     OffsetRgn(mask,origin.x,origin.y);
     int prior=SaveDC(dc);ExtSelectClipRgn(dc,mask,RGN_DIFF);
     OffsetRgn(mask,-origin.x,-origin.y);
-    BLENDFUNCTION dim={AC_SRC_OVER,0,51,0};
+    BLENDFUNCTION dim={AC_SRC_OVER,0,(BYTE)MulDiv(cfg.dimPercent,255,100),0};
     AlphaBlend(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,shot.stamp,26,0,1,1,dim);
     RestoreDC(dc,prior);
     SetDCBrushColor(dc,RGB(9,170,255));FrameRgn(dc,mask,GetStockObject(DC_BRUSH),1,1);
@@ -170,15 +170,43 @@ static BOOL textInput(HWND w,UINT msg,WPARAM key){
     }
     dirtyMark(focusedMark());return TRUE;
 }
+#include <shlwapi.h>
+// Copy encoded bytes before releasing the clipboard. Decode after releasing
+// the lock so a large image doesn't block another app's copy operation.
+static IStream *importPng(const BYTE *p,SIZE_T bytes){
+    if(!p||bytes<33||bytes>256u*1024*1024||memcmp(p,"\x89PNG\r\n\x1a\n\0\0\0\rIHDR",16))return NULL;
+    DWORD w,h;CopyMemory(&w,p+16,4);CopyMemory(&h,p+20,4);
+    w=_byteswap_ulong(w);h=_byteswap_ulong(h);
+    if(!w||!h||w>32767||h>32767||(UINT64)w*h*4+ed.imageBytes>128ull*1024*1024)return NULL;
+    return SHCreateMemStream(p,(UINT)bytes);
+}
+static void *pasteImage(HWND w,int *width,int *height){
+    if(!OpenClipboard(w))return NULL;
+    UINT format=RegisterClipboardFormatW(L"PNG");
+    HGLOBAL png=ed.pngStream&&format?GetClipboardData(format):NULL;
+    IStream *stream=NULL;
+    if(png){
+        const BYTE *p=GlobalLock(png);
+        if(p){stream=importPng(p,GlobalSize(png));GlobalUnlock(png);}
+    }
+    if(stream){
+        DWORD revision=GetClipboardSequenceNumber();
+        CloseClipboard();
+        void *image=ed.pngStream(stream,width,height);
+        IStream_Release(stream);
+        if(image)return image;
+        if(!OpenClipboard(w))return NULL;
+        if(revision!=GetClipboardSequenceNumber()){CloseClipboard();return NULL;}
+    }
+    HBITMAP bitmap=(HBITMAP)GetClipboardData(CF_BITMAP);
+    void *image=bitmap?ed.bitmap(bitmap,width,height):NULL;
+    CloseClipboard();return image;
+}
 static BOOL imageAt(HWND w,POINT p,BOOL paste){
     if(ed.n>=MAX_MARKS||ed.imageN>=64||!studioPrepare()||!startPaint())return FALSE;
     int width=0,height=0;void*data=NULL;
     if(paste){
-        if(OpenClipboard(w)){
-            HBITMAP bmp=(HBITMAP)GetClipboardData(CF_BITMAP);
-            if(bmp)data=ed.bitmap(bmp,&width,&height);
-            CloseClipboard();
-        }
+        data=pasteImage(w,&width,&height);
     }else if(!testing){
         WCHAR path[MAX_PATH]={0};
         OPENFILENAMEW o={.lStructSize=sizeof(o),.hwndOwner=w,.lpstrFilter=L"PNG, JPEG, BMP, GIF, TIFF\0*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff\0\0",
@@ -215,7 +243,7 @@ static void studioChoose(HWND w,int id){
         return;
     }
     if(ed.clone){ed.clone=FALSE;barRedraw(w,lb.desktop);}
-    shot.ctl->tool=id;setFocusMark(w,0);
+    shot.ctl->tool=id;redrawBarConfirm(w);setFocusMark(w,0);
     barRedraw(w,lb.box);lb.clickTime=0;
     if(id==14&&!cfg.hideTips)studioNotice(discovery(14));
 }

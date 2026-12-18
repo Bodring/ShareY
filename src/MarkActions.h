@@ -44,7 +44,7 @@ static void lassoPoint(HWND w,POINT p,BOOL final){
         ed.action=0;
         if(ed.pathN<3||shot.last.x-shot.start.x<3||shot.last.y-shot.start.y<3){
             shot.down=shot.review=FALSE;ed.kind=1;InterlockedExchange(&shot.ctl->phase,PRESENTED);
-        }else if(cfg.v[QUICK]&&GetKeyState(VK_SPACE)>=0){
+        }else if(finishOnRelease()){
             fitLasso(ed.shapeBase);dragDone();return;
         }else{
             if(cfg.v[QUICK]&&!renderSource&&nativeFrame())guideUses=2;
@@ -161,10 +161,23 @@ static BOOL studioKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
     }
     if(textInput(w,msg,key))return TRUE;
     if(msg==WM_CHAR)return TRUE;
+    if(!inProject()&&msg==WM_KEYDOWN&&!lb.press&&!mbp.menu&&GetKeyState(VK_CONTROL)>=0&&(key=='M'||key=='H')){
+        if(flags&(1L<<30))return TRUE;
+        if(key=='H'){
+            lb.hidden=!lb.hidden;hoverBar(w,0);barRedraw(w,lb.box);
+        }else assist.inverted=!assist.inverted;
+        POINT p=ed.mouse;
+        if(!ed.mouseKnown&&GetCursorPos(&p))p=framePoint(p);
+        assistMove(w,p,viewScale()==1&&!barHit(p)&&studioTool()<=3&&!ed.action,!shot.down&&!ed.n&&studioTool()==1);
+        return TRUE;
+    }
     if(ed.action||shot.grip||lb.press||(shot.down&&!shot.review))return key!=VK_ESCAPE;
     if(key==VK_RETURN&&(flags&(1L<<30)))return TRUE;
     BOOL ctrl=GetKeyState(VK_CONTROL)<0,shift=GetKeyState(VK_SHIFT)<0;
     int t=studioTool();BOOL alt=GetKeyState(VK_MENU)<0;
+    if(ctrl&&!alt&&key=='T'&&!inProject()&&!renderSource&&shot.review&&shot.ctl->cmd==SY_REGION){
+        shot.ctl->afterOptions|=AF_TEXT_ONLY;dragDone();return TRUE;
+    }
     if(ctrl&&alt&&(key=='C'||key=='V')){editCommand(w,key=='C'?MC_SAMPLE:MC_PASTE);return TRUE;}
     if(ctrl&&key=='V'){
         POINT p=ed.mouseKnown?viewPoint(ed.mouse):shot.start;imageAt(w,p,TRUE);return TRUE;

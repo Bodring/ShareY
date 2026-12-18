@@ -58,7 +58,7 @@ internal static partial class LiteCapture {
         }
         return dir;
     }
-    // For a custom directory pattern the gallery only uses these six outputs.
+    // For a custom directory pattern the gallery only uses these ten outputs.
     // No directory crawl or full image cache. A gallery failure never invalidates
     // an otherwise successful capture.
     static void RememberOutput(string file){
@@ -66,10 +66,10 @@ internal static partial class LiteCapture {
         try{
             if(!Flag("ShowRecent")||file.Length>=260)return;
             string index=Path.Combine(root,"recent-files.txt");
-            var data=new List<string>(6){file};
-            if(File.Exists(index)&&new FileInfo(index).Length<=4096)
+            var data=new List<string>(10){file};
+            if(File.Exists(index)&&new FileInfo(index).Length<=8192)
                 foreach(string old in File.ReadAllLines(index,Encoding.Unicode)){
-                    if(data.Count>=6)break;
+                    if(data.Count>=10)break;
                     if(old.Length>0&&old.Length<260&&!string.Equals(old,file,StringComparison.OrdinalIgnoreCase))data.Add(old);
                 }
             Directory.CreateDirectory(root);
@@ -113,7 +113,7 @@ internal static partial class LiteCapture {
             string file=StreamPng(source,Folder(),process,percent,filter,Number("Compression",1,0,9));
             // Reuse the final PNG without expanding a potentially huge export.
             // A remote-only staging path is private to the delivery queue.
-            if((AfterFlags&1)!=0&&string.Equals(Marshal.PtrToStringUni(IntPtr.Add(shared,FileOffset)),file,StringComparison.OrdinalIgnoreCase)){
+            if((AfterFlags&AF_PREVIEW)!=0&&string.Equals(Marshal.PtrToStringUni(IntPtr.Add(shared,FileOffset)),file,StringComparison.OrdinalIgnoreCase)){
                 using var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
                 PublishPreview(source,null,input);
             }
@@ -125,6 +125,39 @@ internal static partial class LiteCapture {
     }
 
     // No camera, clipboard, sound, profile, window or global shortcuts.
+    // Isolate PNG time from screen capture, decoding and disk I/O. Alternate
+    // distinct synthetic frames and verify every decoded pixel on every run.
+    static unsafe int CheckPngPerformance(){
+        testing=true;
+        try{
+            Trace("PNG encode only, 10 samples after warmup, fixed compression level 1");
+            foreach(int height in new[]{720,1080,2160}){
+                int width=height*16/9;
+                using var frame=new SKBitmap(width,height,SKColorType.Bgra8888,SKAlphaType.Opaque);
+                var pixels=new Span<uint>((void*)frame.GetPixels(),width*height);
+                for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                    uint rgb=(uint)((x*255/width)<<16|(y*255/height)<<8|((x^y)&255));
+                    pixels[y*width+x]=0xff000000u|(y%36<4?0x253240u:rgb);
+                }
+                foreach(bool fast in new[]{false,true}){
+                    var samples=new double[10];long bytes=0;
+                    for(int i=-1;i<samples.Length;i++){
+                        pixels[0]^=0xffffffu;frame.NotifyPixelsChanged();
+                        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                        using var data=NativeExport.Encode(frame,new NativeExport.Settings(0,100,1,2048),fast);
+                        if(i>=0){samples[i]=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;bytes+=data.Size;}
+                        using var decoded=SKBitmap.Decode(data);
+                        if(decoded==null||decoded.Width!=width||decoded.Height!=height||decoded.RowBytes!=4*width||
+                           !pixels.SequenceEqual(new ReadOnlySpan<uint>((void*)decoded.GetPixels(),pixels.Length)))
+                            throw new InvalidDataException("PNG round-trip mismatch");
+                    }
+                    Array.Sort(samples);
+                    Trace(FormattableString.Invariant($"{width}x{height} {(fast?"Sub":"default")} median_ms={(samples[4]+samples[5])/2:F2} mean_bytes={bytes/10} pixels=OK"));
+                }
+            }
+            return 0;
+        }catch(Exception e){Trace(e.ToString());return 1;}
+    }
     static int CheckExports(){
         testing=true;root=Path.GetFullPath("export-test");
         Directory.CreateDirectory(root);File.WriteAllText(testlog,"Synthetic export\n");
@@ -137,6 +170,13 @@ internal static partial class LiteCapture {
             using var crop=new SKBitmap();
             if(!full.ExtractSubset(crop,new SKRectI(11,12,411,312)))throw new Exception("crop");
             crop.Erase(new SKColor(16,131,217));crop.SetPixel(6,8,SKColors.Yellow);
+            using(var data=NativeExport.Encode(crop,new NativeExport.Settings(0,100,1,2048),true))
+            using(var check=SKBitmap.Decode(data)){
+                if(check.Width!=crop.Width||check.Height!=crop.Height)throw new Exception("fast PNG bounds");
+                for(int y=0;y<crop.Height;y++)for(int x=0;x<crop.Width;x++)
+                    if(check.GetPixel(x,y)!=crop.GetPixel(x,y))throw new Exception("fast PNG mismatch");
+                Trace("Fixed Sub PNG: 120000 source pixels matched");
+            }
             if(NativeExport.Resize(crop,100,0)!=null)throw new Exception("1x allocation");
             for(int i=0;i<4;i++){
                 using var scaled=NativeExport.Resize(crop,150,i);

@@ -31,7 +31,7 @@ static BOOL testEmpty(void){
 }
 static HANDLE testSet(UINT type,HANDLE data){
     assert(board.lock&&board.lock==board.owner);
-    for(int i=0;i<3;i++)if(!board.value[i].type){
+    for(int i=0;i<3;i++)if(!board.value[i].type||(!board.value[i].data&&board.value[i].type==type)){
         board.value[i].type=type;board.value[i].data=data;board.sequence++;return data;
     }
     return NULL;
@@ -40,7 +40,15 @@ static HANDLE testGet(UINT type){
     for(int i=0;i<3;i++)if(board.value[i].type==type)return board.value[i].data;
     return NULL;
 }
-static BOOL testClose(void){assert(board.lock);board.lock=NULL;return TRUE;}
+static BOOL testClose(void){
+    assert(board.lock);
+    // Win32 adds CF_BITMAP and CF_DIBV5 when the publishing lock closes.
+    if(testGet(CF_DIB)&&board.value[2].type==0){
+        board.value[2].type=CF_DIBV5;
+        board.sequence+=2;
+    }
+    board.lock=NULL;return TRUE;
+}
 #define OpenClipboard testOpen
 #define CloseClipboard testClose
 #define EmptyClipboard testEmpty

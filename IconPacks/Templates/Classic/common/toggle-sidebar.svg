@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="toggle sidebar">
-  <rect width="18" height="18" x="3" y="3" rx="2"/>
-  <path d="M9 3v18"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#effbff"/>
+  <stop offset="1" stop-color="#accff4"/>
+  </linearGradient>
+  </defs>
+  <rect x="2" y="3.5" width="20" height="17" rx="2" fill="url(#glass)" stroke="#326a9e"/>
+  <path fill="#64a8ee" stroke="#326a9e" d="M2 5.5q0-2 2-2h5v17H4q-2 0-2-2Z"/>
+  <path d="M4.5 8h2m-2 4h2" stroke="#e3f5ff"/>
 </svg>

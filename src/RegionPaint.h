@@ -48,7 +48,7 @@ static int changedRegions(const SelectionMark *a,const SelectionMark *b,RECT ban
 static void dimOutside(HDC dc,RECT clip){
     if(!ensureStamp(dc))return;
     RECT areas[4];int n=regionStrips(clip,shot.mark.active?shot.mark.area:(RECT){0},areas);
-    BLENDFUNCTION dim={AC_SRC_OVER,0,51,0};
+    BLENDFUNCTION dim={AC_SRC_OVER,0,(BYTE)MulDiv(cfg.dimPercent,255,100),0};
     for(int i=0;i<n;i++){
         RECT r=areas[i];if(!RectVisible(dc,&r))continue;
         AlphaBlend(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,shot.stamp,26,0,1,1,dim);

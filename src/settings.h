@@ -36,6 +36,7 @@ typedef struct Settings {int v[NSET];HdrPrefs hdr;VideoPrefs video;FilePrefs fil
     int savedRadius;
     int extraKeys[2],captureDelay;
     AfterPrefs after;
+    int lensZoom,lensGrid,dimPercent,autoBar,fastPng,spaceText;
     BOOL manualRadius,hideTips,roundWindow,raised,fillOnly;
 } Settings;
 enum { LEGACY_KEYS=BIND_PICK-BIND_REGION+1 };
@@ -148,6 +149,14 @@ static void readPrefs(void){
    }
    loadExtraKeys(&cfg,ini);
    cfg.after=readAfter(ini);
+   int zoom=GetPrivateProfileIntW(L"Lite",L"LoupeZoom",8,ini);
+   cfg.lensZoom=zoom>=6&&zoom<=12&&!(zoom%2)?zoom:8;
+   cfg.lensGrid=GetPrivateProfileIntW(L"Lite",L"LoupeGrid",1,ini)==1;
+   unsigned dim=GetPrivateProfileIntW(L"Lite",L"RegionDim",20,ini);
+   cfg.dimPercent=dim<=90?(int)dim:20;
+   cfg.spaceText=GetPrivateProfileIntW(L"Lite",L"SpaceText",0,ini)==1;
+   cfg.autoBar=GetPrivateProfileIntW(L"Lite",L"AutoMoveToolbar",1,ini)==1;
+   cfg.fastPng=GetPrivateProfileIntW(L"Lite",L"FastCopyPng",0,ini)==1;
    readColors(&cfg.colors,ini);
    int saved=(int)GetPrivateProfileIntW(L"Lite",L"LastCustomRadius",-1,ini);
    cfg.savedRadius=(saved>=0&&saved<=meta[RADIUS].max)?saved:-1;
@@ -226,6 +235,10 @@ static BOOL storePrefs(const Settings* s){
        if(FAILED(StringCchCatW(line,ARRAYSIZE(line),key)))return FALSE;
    }
    if(!railWrite(&s->rail,line,ARRAYSIZE(line)))return FALSE;
+   WCHAR lens[160];
+   StringCchPrintfW(lens,160,L"LoupeZoom=%d\r\nLoupeGrid=%d\r\nRegionDim=%d\r\nAutoMoveToolbar=%d\r\nFastCopyPng=%d\r\nSpaceText=%d\r\n",
+        s->lensZoom,!!s->lensGrid,s->dimPercent,!!s->autoBar,!!s->fastPng,!!s->spaceText);
+   if(FAILED(StringCchCatW(line,ARRAYSIZE(line),lens)))return FALSE;
    if(!writeAfter(&s->after,line,ARRAYSIZE(line)))return FALSE;
    WCHAR capture[100];
    if(FAILED(StringCchPrintfW(capture,ARRAYSIZE(capture),L"KeyOCR=%d\r\nKeyRepeat=%d\r\nCaptureDelay=%d\r\n",
@@ -261,10 +274,17 @@ static BOOL storePrefs(const Settings* s){
    if(f==INVALID_HANDLE_VALUE)return FALSE;
    DWORD len=(DWORD)(wcslen(line)*sizeof(WCHAR));
    BOOL ok=WriteFile(f,line,len,&n,NULL)&&n==len;CloseHandle(f);
-   if(!ok||!MoveFileExW(tmp,ini,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
-       DeleteFileW(tmp);return FALSE;
+   // A short-lived reader can deny replacement. Keep the original intact
+   // until the complete temporary file can be renamed (at most 60 ms retry).
+   if(ok)for(unsigned attempt=0;attempt<5;attempt++){
+       if(MoveFileExW(tmp,ini,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+           WritePrivateProfileStringW(NULL,NULL,NULL,ini);return TRUE;
+       }
+       DWORD error=GetLastError();
+       if(attempt==4||(error!=ERROR_SHARING_VIOLATION&&error!=ERROR_LOCK_VIOLATION&&error!=ERROR_ACCESS_DENIED))break;
+       Sleep(4u<<attempt);
    }
-   WritePrivateProfileStringW(NULL,NULL,NULL,ini);return TRUE;
+   DeleteFileW(tmp);return FALSE;
 }
 static COLORREF mix(COLORREF a,COLORREF b,int q){
 #define BLENDCOMP(k) ((k(a)*(100-q)+k(b)*q)/100)

@@ -1,7 +1,7 @@
 #pragma once
 #include "ButtonLight.h"
 
-enum { FLAT_BUTTON=865, RAISED_BUTTON, ROUND_WINDOW, FILL_SELECTION };
+enum { FLAT_BUTTON=874, RAISED_BUTTON, ROUND_WINDOW, FILL_SELECTION };
 static LPCWSTR surfaceWord(int i){
     static const LPCWSTR labels[][LANG_COUNT]={
         {L"Плоские",L"Flat",L"Flach",L"Planos",L"Plats",L"扁平"},

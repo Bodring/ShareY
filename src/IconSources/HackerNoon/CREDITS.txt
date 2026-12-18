@@ -1,5 +1,8 @@
 HackerNoon · ShareY icon pack
 
+ShareY revision — redrawn navigation, capture and editor glyphs. The
+original source map is retained below for attribution.
+
 Pixel Icon Library by HackerNoon
 Copyright (c) 2023 HackerNoon
 MIT license included in LICENSE.txt

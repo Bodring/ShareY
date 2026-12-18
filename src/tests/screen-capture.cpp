@@ -110,6 +110,14 @@ static void hdrPixels(){
 }
 
 int main(){
+    uint32_t base[64],hi[256];
+    for(auto &p:base)p=0xff808080;
+    for(auto &p:hi)p=0xff808080;
+    assert(!matchesRedraw(base,hi,8,8)); // ordinary nearest resize
+    for(int i=0;i<256;i++)hi[i]=i%2?0xff909090:0xff707070;
+    assert(matchesRedraw(base,hi,8,8));
+    for(int i=0;i<128;i++)hi[i]=0xff000000;
+    assert(!matchesRedraw(base,hi,8,8));
     policy();
     hdrPixels();
     Surface source(nullptr);

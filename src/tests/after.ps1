@@ -1,7 +1,8 @@
 # Requires a full build. Use -PrivateStation on hosts that allow creation of
 # a noninteractive window station for a real, separate Win32 clipboard.
 param([switch]$PrivateStation)
-$options=if($PrivateStation){@('-DTEST_STATION')}else{@()}
+$options=@()
+if($PrivateStation){$options+='-DTEST_STATION'}
 $ErrorActionPreference='Stop'
 $src=Split-Path -Parent $PSScriptRoot
 $repo=Split-Path -Parent $src

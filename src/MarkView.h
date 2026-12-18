@@ -35,7 +35,16 @@ static void changeView(HWND w,int zoom,POINT anchor,int dx,int dy){
 static BOOL viewWheel(HWND w,POINT pt,int delta,WPARAM flags){
     if(!inStudio()||barHit(pt)||markBarHit(pt)||mbp.menu||!delta)return FALSE;
     int z=viewScale();
-    if(!inProject()&&z==1&&!(flags&MK_CONTROL))return FALSE;
+    if(!inProject()&&z==1&&!(flags&MK_CONTROL)){
+        if(IsRectEmpty(&assist.loupe)||ed.text)return FALSE;
+        assist.wheel+=delta;
+        int ticks=assist.wheel/WHEEL_DELTA;assist.wheel%=WHEEL_DELTA;
+        if(ticks){
+            assist.zoom=max(6,min(12,assist.zoom+ticks*2));
+            assistMove(w,pt,TRUE,!shot.down&&!ed.n&&studioTool()==1);
+        }
+        return TRUE;
+    }
     ed.wheel+=delta;
     int step=ed.wheel/WHEEL_DELTA;ed.wheel%=WHEEL_DELTA;
     if(step){

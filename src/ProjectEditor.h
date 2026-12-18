@@ -16,8 +16,46 @@ static BOOL projectModule(void){
     if(!ed.loadFile||!ed.saveFile||!ed.exportFile||!ed.closeFile){FreeLibrary(dll);return FALSE;}
     ed.projectDLL=dll;return TRUE;
 }
+// One inherited section, no file paths or screenshot contents on the command line.
+static BOOL editShot(ShotData *p){
+    HANDLE section=NULL;
+    if(!DuplicateHandle(GetCurrentProcess(),p->section,GetCurrentProcess(),&section,FILE_MAP_READ,TRUE,0))return FALSE;
+    STARTUPINFOEXW si={.StartupInfo.cb=sizeof(si)};PROCESS_INFORMATION pi={0};
+    WCHAR exe[MAX_PATH],cmd[MAX_PATH+128];SIZE_T size=0;BOOL ok=FALSE;
+    DWORD n=GetModuleFileNameW(NULL,exe,MAX_PATH);
+    InitializeProcThreadAttributeList(NULL,1,0,&size);
+    si.lpAttributeList=malloc(size);
+    if(si.lpAttributeList&&InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&size)){
+        if(n&&n<MAX_PATH&&SUCCEEDED(StringCchPrintfW(cmd,ARRAYSIZE(cmd),L"\"%s\" --edit-shot %llu %lu %lu",exe,
+            (UINT64)(UINT_PTR)section,(DWORD)(p->png-p->view),p->size))&&
+            UpdateProcThreadAttribute(si.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,&section,sizeof(section),NULL,NULL)&&
+            CreateProcessW(exe,cmd,NULL,NULL,TRUE,EXTENDED_STARTUPINFO_PRESENT,NULL,NULL,&si.StartupInfo,&pi)){
+            AllowSetForegroundWindow(pi.dwProcessId);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);ok=TRUE;
+        }
+        DeleteProcThreadAttributeList(si.lpAttributeList);
+    }
+    free(si.lpAttributeList);CloseHandle(section);return ok;
+}
+static HGLOBAL cardBase;
+static BOOL mapCardArgument(LPCWSTR args){
+    UINT64 handle=0;DWORD offset=0,length=0;
+    if(swscanf(args,L"--edit-shot %llu %lu %lu",&handle,&offset,&length)!=3||!handle||
+       offset>960*560*4||length<33||length>256u*1024*1024)return FALSE;
+    HANDLE section=(HANDLE)(UINT_PTR)handle;
+    const BYTE *view=MapViewOfFile(section,FILE_MAP_READ,0,0,offset+length);
+    CloseHandle(section);
+    if(!view)return FALSE;
+    ShotData p={.png=view+offset,.size=length};
+    if(!memcmp(p.png,"\x89PNG\r\n\x1a\n",8))cardBase=decodeShotDib(&p);
+    UnmapViewOfFile(view);return cardBase!=NULL;
+}
 static BOOL importProject(Session *s,LPCWSTR path){
-    if(!projectModule()||!ed.loadFile(path,&ed.doc))return FALSE;
+    if(!projectModule())return FALSE;
+    if(cardBase){
+        BITMAPINFOHEADER *h=GlobalLock(cardBase);
+        if(!h)return FALSE;
+        ed.doc=(ProjectFrame){.width=h->biWidth,.height=-h->biHeight,.pixels=(DWORD*)(h+1)};
+    }else if(!ed.loadFile(path,&ed.doc))return FALSE;
     s->width=ed.doc.width;s->height=ed.doc.height;s->tool=4;
     shot.bgra=(void*)ed.doc.pixels;
     shot.header=(BITMAPINFO){.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=s->width,.biHeight=-s->height,
@@ -181,6 +219,7 @@ static int runProject(LPCWSTR file){
     }
     stopEarly();
     if(shot.decision)CloseHandle(shot.decision);
+    if(cardBase){GlobalUnlock(cardBase);GlobalFree(cardBase);cardBase=NULL;}
     if(status)MessageBoxW(NULL,currentLanguage?
         L"Cannot open ShareY project. Check the file, version, image limits and editor modules.":
         L"Не удалось открыть проект ShareY. Проверьте файл, версию формата, размеры изображений и наличие модулей редактора.",

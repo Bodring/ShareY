@@ -6,7 +6,8 @@
 static void finishJob(AlJob *j,UINT id){
     ULONGLONG start=GetTickCount64();
     while(j->done<j->count&&GetTickCount64()-start<20000){alJobTick(id);Sleep(20);}
-    CHECK(j->done==j->count&&!j->errors&&!j->process);
+    CHECK(j->done==j->count&&!j->errors&&!j->busy);
+    CHECK(id==AL_LOOKUP?j->process!=NULL:j->process==NULL);
 }
 static HANDLE pendingSearch(AlFile *f){
     alReset();wcscpy(al->query,L"absent");
@@ -99,6 +100,15 @@ int wmain(int argc,WCHAR **argv){
     HANDLE old=pendingSearch(&file);
     alReset();stopped(old);wcscpy(al->query,L"CAPTURE  share");CHECK(!alMatch(&file));
     finishJob(&al->lookup,AL_LOOKUP);CHECK(alMatch(&file));
+    DWORD pid=GetProcessId(al->lookup.process);
+    CHECK(pid);
+    alReset();wcscpy(al->query,L"unrelated");CHECK(!alMatch(&file));
+    finishJob(&al->lookup,AL_LOOKUP);
+    CHECK(!alMatch(&file)&&GetProcessId(al->lookup.process)==pid);
+    HANDLE cached=NULL;
+    CHECK(DuplicateHandle(GetCurrentProcess(),al->lookup.process,GetCurrentProcess(),&cached,SYNCHRONIZE,FALSE,0));
+    alJobTick(AL_LOOKUP);stopped(cached);CHECK(!al->lookup.process);
+    puts("OCR process reused on second query, negative match and idle cleanup OK");
     for(int i=0;i<2;i++){
         AlJob *j=&al->copies;j->limit=i?-1920:720;wcscpy(j->folder,dest);
         CHECK(alEnqueue(j,path)&&alEnqueue(j,path));

@@ -172,10 +172,12 @@ static std::wstring lineText(OcrResult *result){
     return text;
 }
 
-static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag,std::wstring *fullText=nullptr){
+static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag,std::wstring *fullText=nullptr,IStream *memory=nullptr){
     if(!fullText&&!alValidRequest(&request))return AL_ERROR;
     ComPtr<IInspectable> input;
-    check(CreateRandomAccessStreamOnFile(request.path,GENERIC_READ,iidRandomStream,
+    if(memory)check(CreateRandomAccessStreamOverStream(memory,BSOS_DEFAULT,iidRandomStream,
+                                          reinterpret_cast<void**>(input.GetAddressOf())));
+    else check(CreateRandomAccessStreamOnFile(request.path,GENERIC_READ,iidRandomStream,
                                          reinterpret_cast<void**>(input.GetAddressOf())));
     auto decoders=factory<Decoders>(L"Windows.Graphics.Imaging.BitmapDecoder",iidDecoders);
     ComPtr<Operation<IInspectable>> decoding;
@@ -230,7 +232,41 @@ static int recognizeFile(LPCWSTR path,LPCWSTR tag,bool fallback,std::wstring& te
 
 #include "OcrWindow.h"
 
+// Keep at most 96 results in this gallery worker, never on disk. A changed
+// file cannot reuse text from a prior path, even after an atomic replacement.
+struct SearchCache {
+    struct Item {std::wstring path,text;BY_HANDLE_FILE_INFORMATION info;};
+    std::vector<Item> entries;
+    size_t next=0;
+    static bool statFile(LPCWSTR path,BY_HANDLE_FILE_INFORMATION &info){
+        HANDLE file=CreateFileW(path,FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                                nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+        if(file==INVALID_HANDLE_VALUE)return false;
+        bool ok=GetFileInformationByHandle(file,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY));
+        CloseHandle(file);return ok;
+    }
+    static bool sameFile(const BY_HANDLE_FILE_INFORMATION &a,const BY_HANDLE_FILE_INFORMATION &b){
+        return a.dwVolumeSerialNumber==b.dwVolumeSerialNumber&&a.nFileIndexHigh==b.nFileIndexHigh&&a.nFileIndexLow==b.nFileIndexLow&&
+            a.nFileSizeHigh==b.nFileSizeHigh&&a.nFileSizeLow==b.nFileSizeLow&&CompareFileTime(&a.ftLastWriteTime,&b.ftLastWriteTime)==0;
+    }
+    BYTE lookup(const AlRequest &request,Recognizer &ocr,LPCWSTR tag){
+        BY_HANDLE_FILE_INFORMATION before{},after{};
+        if(!alValidRequest(&request)||!statFile(request.path,before))return AL_ERROR;
+        for(auto &item:entries)if(item.path==request.path&&sameFile(item.info,before))
+            return alWords(item.text.c_str(),request.value)?AL_MATCH:AL_MISS;
+        std::wstring text;
+        if(process(request,ocr,tag,&text)!=AL_MATCH||!statFile(request.path,after)||!sameFile(before,after))return AL_ERROR;
+        bool match=alWords(text.c_str(),request.value);
+        if(text.size()<=32768){
+            Item item{request.path,std::move(text),after};
+            if(entries.size()<96)entries.push_back(std::move(item));
+            else{entries[next]=std::move(item);next=(next+1)%entries.size();}
+        }
+        return match?AL_MATCH:AL_MISS;
+    }
+};
 static int run(HANDLE in,HANDLE out,LPCWSTR tag){
+    SearchCache cache;
     Recognizer ocr;
     for(;;){
         AlRequest request{};
@@ -242,7 +278,7 @@ static int run(HANDLE in,HANDLE out,LPCWSTR tag){
             offset+=n;
         }
         BYTE result=AL_ERROR;
-        try{result=process(request,ocr,tag);}catch(...){}
+        try{result=request.limit?process(request,ocr,tag):cache.lookup(request,ocr,tag);}catch(...){}
         if(!WriteFile(out,&result,1,&n,nullptr)||n!=1)return 1;
     }
 }
@@ -269,6 +305,28 @@ static int formatPreview(WCHAR **args){
     FreeLibrary(dll);
     return result;
 }
+static int copyMappedText(HANDLE pipe,LPCWSTR tag){
+    OcrPixels data{};DWORD n=0;
+    if(!ReadFile(pipe,&data,sizeof(data),&n,nullptr)||n!=sizeof(data)||!data.section||
+       data.offset>960*560*4||data.bytes<33||data.bytes>256u*1024*1024)return OCR_FAILED;
+    auto view=static_cast<const BYTE*>(MapViewOfFile(data.section,FILE_MAP_READ,0,0,data.offset+data.bytes));
+    CloseHandle(data.section);
+    if(!view)return OCR_FAILED;
+    ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(view+data.offset,data.bytes));
+    UnmapViewOfFile(view);
+    if(!stream)return OCR_FAILED;
+    std::wstring text;
+    try{
+        deadline=GetTickCount64()+60000;
+        Recognizer ocr;
+        if(process(AlRequest{},ocr,tag,&text,stream.Get())!=AL_MATCH)return OCR_FAILED;
+    }catch(decltype(OCR_EMPTY) error){return error;}
+    catch(...){return OCR_FAILED;}
+    HWND owner=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+    if(!owner)return OCR_BUSY;
+    int status=copyText(owner,text,&data.sequence);
+    DestroyWindow(owner);return status;
+}
 static int dispatch(int argc,WCHAR **argv){
     if(argc==10&&!wcscmp(argv[1],L"--format-preview"))return formatPreview(argv);
     if(argc!=5)return 1;
@@ -282,6 +340,7 @@ static int dispatch(int argc,WCHAR **argv){
     HANDLE output=reinterpret_cast<HANDLE>(wcstoull(argv[3],nullptr,10));
     if(GetFileType(input)!=FILE_TYPE_PIPE||GetFileType(output)!=FILE_TYPE_PIPE)return 1;
     if(!wcscmp(argv[1],L"--gallery-job"))return run(input,output,argv[4]);
+    if(!wcscmp(argv[1],L"--ocr-pixels"))return copyMappedText(input,argv[4]);
     bool preview=!wcscmp(argv[1],L"--ocr");
     if(!preview&&wcscmp(argv[1],L"--ocr-copy"))return 1;
     OcrRequest request{};DWORD n=0;

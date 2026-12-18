@@ -51,6 +51,15 @@ int main(){
     assert(save(L"image")==Ok&&!wcscmp(path,L".\\image.jpg"));
     CoTaskMemFree(bytes);
     assert(imagePublish(&src,&s,L".",L"auto",path,MAX_PATH,nullptr,0)==Ok&&!wcscmp(path,L".\\auto.jpg"));
+    // The threshold can abort the output sink while other blocks are running.
+    // The pool must join all callbacks before the JPEG retry or DLL unload.
+    Bitmap large(1024,768);
+    for(auto& p:large.pixels)p=random()|0xff000000u;
+    auto view=large.view();
+    assert(imagePublish(&view,&s,L".",L"parallel",path,MAX_PATH,nullptr,0)==Ok&&!wcscmp(path,L".\\parallel.jpg"));
+    s.format=0;
+    assert(imageBuffer(&view,&s,&bytes,&count)==Ok&&count>1000000);
+    CoTaskMemFree(bytes);
     WIN32_FIND_DATAW found;
     assert(FindFirstFileW(L".sy-*.tmp",&found)==INVALID_HANDLE_VALUE&&GetLastError()==ERROR_FILE_NOT_FOUND);
     puts("Bounds, PNG, clipboard substitute, failed writes, name collisions and automatic JPEG OK");

@@ -2,6 +2,8 @@
 // The export scale belongs to this capture, never to the editor zoom or
 // toolbar layout. Drawing, preview and hit tests all use source pixels.
 static const int scaleSteps[]={100,150,200,300,400,800};
+static int scaleCount(void){return windowArea()?densityCount():6;}
+static int scaleOption(int i){return windowArea()?densityPercent(i):scaleSteps[i];}
 static struct {
     RECT box,key[6];
     int unit,hover,pressed,wheel,focus;
@@ -15,6 +17,15 @@ static LPCWSTR renderHeading(void){
     return (renderSource==2?pdf:web)[currentLanguage];
 }
 static LPCWSTR scaleTip(void){
+    if(windowArea()){
+        static const LPCWSTR original[]={L"Исходное разрешение",L"Original resolution",L"Originalauflösung",L"Resolución original",L"Résolution originale",L"原始分辨率"};
+        if(nativeDensity()){
+            static const LPCWSTR native[]={L"1× · логический размер, Alt + 2 · все пиксели",L"1× logical · Alt + 2 native pixels",
+                L"1× logisch · Alt + 2 Originalpixel",L"1× lógico · Alt + 2 píxeles reales",L"1× logique · Alt + 2 pixels natifs",L"1× 逻辑大小 · Alt + 2 原始像素"};
+            return native[currentLanguage];
+        }
+        return denseReady()?L"HiDPI · Alt + 1 / 2":original[currentLanguage];
+    }
     if(renderSource)return renderHeading();
     static const LPCWSTR tips[LANG_COUNT]={
         L"Интерполяция · Alt + колесо",L"Resampling · Alt + wheel",
@@ -25,7 +36,7 @@ static LPCWSTR scaleTip(void){
 static LPCWSTR scaleHeading(void){
     static const LPCWSTR labels[LANG_COUNT]={L"Интерполяция",L"Resampling",L"Interpolation",
         L"Interpolación",L"Interpolation",L"插值"};
-    return renderSource?renderHeading():labels[currentLanguage];
+    return windowArea()?scaleOrigin():renderSource?renderHeading():labels[currentLanguage];
 }
 static LPCWSTR scaleHint(BOOL large){
     static const LPCWSTR hints[2][LANG_COUNT]={
@@ -34,6 +45,7 @@ static LPCWSTR scaleHint(BOOL large){
         {L"Уменьшите область или масштаб",L"Choose a smaller size",L"Kleinere Größe wählen",
          L"Elige un tamaño menor",L"Réduisez la taille",L"请减小区域或缩放比例"}
     };
+    if(!large&&windowArea())return scaleTip();
     if(!large&&!renderSource){
         static const LPCWSTR desktop[LANG_COUNT]={L"Новых деталей не появится",L"No additional detail",L"Keine zusätzlichen Details",
             L"Sin detalles adicionales",L"Pas de détails supplémentaires",L"不会增加新细节"};
@@ -80,6 +92,10 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     if(!zoomPick.font)zoomPick.font=scaleFont(MulDiv(cfg.v[COMPACT]?12:13,lb.tipScale,100),FALSE);
     WCHAR factor[16],value[32];scaleName(factor,n);
     StringCchPrintfW(value,ARRAYSIZE(value),L"%s %s",scaleOrigin(),factor);
+    if(shot.review&&shot.mark.active){
+        RECT area=selectionRect();
+        StringCchPrintfW(value,ARRAYSIZE(value),L"%d × %d",outputEdge(area.right-area.left,n),outputEdge(area.bottom-area.top,n));
+    }
     int radius=max(2,MulDiv(3,lb.tipScale,100));
     RECT label=k;label.right-=4*radius;
     SIZE extent={0};HGDIOBJ old=SelectObject(dc,zoomPick.font?zoomPick.font:GetStockObject(DEFAULT_GUI_FONT));
@@ -100,7 +116,7 @@ static void scaleOpen(HWND w){
     mbClose(w);hoverBar(w,0);assistMove(w,shot.pointer,FALSE,FALSE);
     RECT a=lb.key[LB_SCALE],r=lb.work;
     int roomX=r.right-r.left-4,roomY=r.bottom-r.top-4;
-    int panelHeight=renderSource?166:186;
+    int panelHeight=renderSource||windowArea()?166:186;
     int unit=min(lb.tipScale,min(roomX*100/244,roomY*100/panelHeight));
     if(unit<45)return;
     if(unit!=zoomPick.unit){
@@ -115,7 +131,7 @@ static void scaleOpen(HWND w){
     if(y+h>r.bottom&&lb.box.top-h-gap>=r.top)y=lb.box.top-h-gap;
     y=max(r.top+1,min(r.bottom-h-1,y));
     zoomPick.box=(RECT){x,y,x+width,y+h};
-    for(int i=0;i<6;i++){
+    for(int i=0;i<scaleCount();i++){
         int ox=10+76*(i%3),oy=60+37*(i/3);
         zoomPick.key[i]=(RECT){x+scalePixel(ox),y+scalePixel(oy),x+scalePixel(ox+72),y+scalePixel(oy+32)};
     }
@@ -123,10 +139,15 @@ static void scaleOpen(HWND w){
 }
 static void scaleChoose(HWND w,int value){
     if(value<100||value>800)return;
+    if(windowArea()){
+        if(value==200)value=scaleOption(scaleCount()-1);
+        int i=0;while(i<scaleCount()&&scaleOption(i)!=value)i++;
+        if(i==scaleCount())return;
+    }
     if(scaleVisible())closeScale(w);
     if(value==currentPercent())return;
     ed.scale=value;
-    if(w&&!renderSource&&value>100&&!testing){
+    if(w&&!renderSource&&value>100&&!testing&&!denseReady()){
         static const LPCWSTR prompt[]={L"Экран · увеличение без новых деталей",L"Screen · resampling without new detail",
             L"Bild · keine neuen Details",L"Pantalla · sin más detalle",L"Écran · sans détails supplémentaires",L"屏幕 · 不会增加新细节"};
         studioNotice(prompt[currentLanguage]);
@@ -135,8 +156,8 @@ static void scaleChoose(HWND w,int value){
     barRedraw(w,lb.key[LB_SCALE]);
 }
 static int scaleStep(int value,BOOL up){
-    if(up){for(int i=0;i<6;i++)if(scaleSteps[i]>value)return scaleSteps[i];return 800;}
-    for(int i=5;i>=0;i--)if(scaleSteps[i]<value)return scaleSteps[i];
+    if(up){for(int i=0;i<scaleCount();i++)if(scaleOption(i)>value)return scaleOption(i);return scaleOption(scaleCount()-1);}
+    for(int i=scaleCount()-1;i>=0;i--)if(scaleOption(i)<value)return scaleOption(i);
     return 100;
 }
 static BOOL scaleWheel(HWND w,POINT pt,int delta){
@@ -152,7 +173,7 @@ static BOOL scaleWheel(HWND w,POINT pt,int delta){
     return TRUE;
 }
 static int scaleHit(POINT p){
-    if(scaleVisible())for(int i=0;i<6;i++)if(PtInRect(&zoomPick.key[i],p))return i+1;
+    if(scaleVisible())for(int i=0;i<scaleCount();i++)if(PtInRect(&zoomPick.key[i],p))return i+1;
     return 0;
 }
 static BOOL scaleMouse(HWND w,UINT msg,POINT p){
@@ -172,7 +193,7 @@ static BOOL scaleMouse(HWND w,UINT msg,POINT p){
     if(msg==WM_LBUTTONDOWN)zoomPick.pressed=hit;
     if(msg==WM_LBUTTONUP){
         int down=zoomPick.pressed;zoomPick.pressed=0;
-        if(hit&&hit==down){scaleChoose(w,scaleSteps[hit-1]);return TRUE;}
+        if(hit&&hit==down){scaleChoose(w,scaleOption(hit-1));return TRUE;}
     }
     if(zoomPick.hover!=hit||zoomPick.focus||msg!=WM_MOUSEMOVE){
         zoomPick.hover=hit;zoomPick.focus=0;barRedraw(w,zoomPick.box);
@@ -184,14 +205,14 @@ static BOOL scaleKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
     if(msg!=WM_KEYDOWN&&msg!=WM_SYSKEYDOWN)return TRUE;
     if(key==VK_ESCAPE){closeScale(w);return TRUE;}
     int at=zoomPick.focus?zoomPick.focus:zoomPick.hover;
-    if(!at)for(int i=0;i<6;i++)if(scaleSteps[i]==currentPercent())at=i+1;
+    if(!at)for(int i=0;i<scaleCount();i++)if(scaleOption(i)==currentPercent())at=i+1;
     if(key==VK_RETURN||key==VK_SPACE){
-        if(!(flags&(1L<<30))){if(at)scaleChoose(w,scaleSteps[at-1]);else closeScale(w);}return TRUE;
+        if(!(flags&(1L<<30))){if(at)scaleChoose(w,scaleOption(at-1));else closeScale(w);}return TRUE;
     }
     int delta=key==VK_LEFT?-1:key==VK_RIGHT?1:key==VK_UP?-3:key==VK_DOWN?3:
         key==VK_TAB?(GetKeyState(VK_SHIFT)<0?-1:1):0;
     if(delta){
-        zoomPick.focus=1+(at+delta+5)%6;zoomPick.hover=0;barRedraw(w,zoomPick.box);
+        zoomPick.focus=1+(at-1+delta+scaleCount()*4)%scaleCount();zoomPick.hover=0;barRedraw(w,zoomPick.box);
     }
     return TRUE;
 }
@@ -215,31 +236,32 @@ static void scalePaint(HDC dc,RECT clip){
     scaleText(dc,line,zoomPick.title,fg,scaleHeading(),0);
     line.right=right;
     int focus=zoomPick.focus?zoomPick.focus:zoomPick.hover;
-    int n=focus?scaleSteps[focus-1]:currentPercent();
+    int n=focus?scaleOption(focus-1):currentPercent();
     BOOL tooLarge=FALSE;WCHAR report[96];
     if(shot.review&&shot.mark.active){
         RECT area=selectionRect();LONG w=area.right-area.left,h=area.bottom-area.top;
-        INT64 x=((INT64)w*n+50)/100,y=((INT64)h*n+50)/100;
+        INT64 x=outputEdge(w,n),y=outputEdge(h,n);
         tooLarge=renderSource?!renderFits(x,y):n>100&&(x>65535||y>65535||x*y>536870912ll||(!cfg.v[SAVE]&&x*y>33554432ll));
         StringCchPrintfW(report,96,L"%ld × %ld  →  %lld × %lld",w,h,x,y);
     }else {
         LPCWSTR wheel=wcschr(scaleTip(),L'·');
-        StringCchPrintfW(report,96,L"Alt + 1–8  %s",wheel?wheel:L"·  24 MP");
+        if(windowArea())StringCchPrintfW(report,96,L"%d × %d",outputEdge(shot.ctl->width,n),outputEdge(shot.ctl->height,n));
+        else StringCchPrintfW(report,96,L"Alt + 1–8  %s",wheel?wheel:L"·  24 MP");
     }
     line.top=b.top+scalePixel(29);line.bottom=b.top+scalePixel(54);
     scaleText(dc,line,zoomPick.small,dim,report,0);
-    for(int i=0;i<6;i++){
+    for(int i=0;i<scaleCount();i++){
         RECT r=zoomPick.key[i];
-        BOOL active=scaleSteps[i]==currentPercent(),hot=focus==i+1;
+        BOOL active=scaleOption(i)==currentPercent(),hot=focus==i+1;
         COLORREF bg=active?(lb.raised?mix(paper,shot.accent,19):shot.accent):mix(paper,fg,hot?14:6);
         COLORREF ink=active&&!lb.raised?cdInk(bg):fg;
         barButton(dc,r,min(lb.radius,(r.bottom-r.top)/2),bg,hot||(active&&lb.raised)?shot.accent:active?bg:mix(bg,fg,10),zoomPick.pressed==i+1);
-        WCHAR name[16];scaleName(name,scaleSteps[i]);
+        WCHAR name[16];scaleName(name,scaleOption(i));
         scaleText(dc,r,zoomPick.font,ink,name,DT_CENTER);
     }
     line.top=b.top+scalePixel(133);line.bottom=b.top+scalePixel(159);
     scaleText(dc,line,zoomPick.small,tooLarge?fg:dim,scaleHint(tooLarge),0);
-    if(!renderSource){
+    if(!renderSource&&!windowArea()){
         line.top=b.top+scalePixel(155);line.bottom=b.bottom-scalePixel(6);
         static const LPCWSTR link[]={L"Рендеринг Web · Alt + Shift + Y",L"Web render · Alt + Shift + Y",
             L"Web-Rendering · Alt + Shift + Y",L"Render web · Alt + Shift + Y",

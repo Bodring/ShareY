@@ -28,6 +28,11 @@ static void buildLabel(ULONGLONG v,WCHAR text[32]){
     };
     if(!v){StringCchCopyW(text,32,unknown[currentLanguage]);return;}
     DWORD high=(DWORD)(v>>32),low=(DWORD)v;
+    if(high==9&&low==2){StringCchCopyW(text,32,L"0.9.0");return;}
+    if(high==8&&HIWORD(low)==1&&LOWORD(low)==1946){StringCchCopyW(text,32,L"0.8.1 · 19.4 R6");return;}
+    if(high==8&&HIWORD(low)==1&&LOWORD(low)==1945){StringCchCopyW(text,32,L"0.8.1 · 19.4 R5");return;}
+    if(high==8&&HIWORD(low)==1&&LOWORD(low)==1944){StringCchCopyW(text,32,L"0.8.1 · 19.4 R4");return;}
+    if(high==8&&HIWORD(low)==1&&LOWORD(low)==1943){StringCchCopyW(text,32,L"0.8.1 · 19.4 R3");return;}
     StringCchPrintfW(text,32,LOWORD(low)?L"%u.%u.%u.%u":L"%u.%u.%u",
         (unsigned)HIWORD(high),(unsigned)LOWORD(high),(unsigned)HIWORD(low),(unsigned)LOWORD(low));
 }

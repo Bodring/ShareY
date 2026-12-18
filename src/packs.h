@@ -3,7 +3,7 @@
 #include "../shared/ToolNames.h"
 _Static_assert((int)LANG_COUNT==(int)SY_TOOL_LANGUAGES,"Check tool translations");
 #define SYICON 48
-#define SYMAX 64
+#define SYMAX 72
 typedef struct {LPCWSTR key;int label,legacy;LPCWSTR ru,en;} Role;
 static const Role roles[]={
  {L"sharey/recent",73,11,NULL,NULL},{L"sharey/capture",58,0,NULL,NULL},{L"sharey/record",59,4,NULL,NULL},{L"sharey/eyedropper",18,6,NULL,NULL},
@@ -31,12 +31,18 @@ static const Role roles[]={
  {L"sharey/tool-highlight",0,-1,NULL,NULL},{L"sharey/tool-smart-eraser",0,-1,NULL,NULL},
  {L"sharey/tool-blur",0,-1,NULL,NULL},{L"sharey/tool-pixelate",0,-1,NULL,NULL},
  {L"sharey/tool-magnify",0,-1,NULL,NULL},{L"sharey/tool-spotlight",0,-1,NULL,NULL},
- {L"common/info",0,-1,L"О программе",L"About"}
+ {L"common/info",0,-1,L"О программе",L"About"},
+ {L"common/save",0,-1,L"Сохранить",L"Save"},{L"common/undo",0,-1,L"Отменить",L"Undo"},
+ {L"common/redo",0,-1,L"Повторить",L"Redo"},{L"common/delete",0,-1,L"Удалить",L"Delete"},
+ {L"common/star",0,-1,L"В избранное",L"Favorite"},{L"common/star-filled",0,-1,L"Из избранного",L"Unfavorite"},
+ {L"common/folder-add",0,-1,L"Добавить папку",L"Add folder"},
+ {L"sharey/copy-text",0,-1,L"Скопировать текст",L"Copy text"},
+ {L"sharey/pin",0,-1,L"Закрепить",L"Pin"},{L"sharey/pin-filled",0,-1,L"Открепить",L"Unpin"}
 };
 #define NROLE ((int)ARRAYSIZE(roles))
 _Static_assert(NROLE<=SYMAX,"icon limit");
 // Slot 2 is the user's imported set. Slot 3 was retired in 0.5.7.
-static const LPCWSTR iconFiles[]={L"Classic",L"Mono",L"Active",NULL,L"Pixelarticons",L"HackerNoon",L"Retro16",L"Optics"};
+static const LPCWSTR iconFiles[]={L"Classic",L"Mono",L"Active",NULL,L"Pixelarticons",L"HackerNoon",L"Retro16",L"Optics",NULL};
 static LPCWSTR roleText(int i){
     if(i>=36&&i<36+LB_TOOLS)return syToolTitle(i-35,currentLanguage);
     if(currentLanguage>=2&&currentLanguage<6){
@@ -67,7 +73,8 @@ static LPCWSTR menuRole(const Entry *e){
       L"sharey/capture-window",L"sharey/record",L"sharey/record-gif",L"sharey/record-stop"};
     if(e->id==SY_REPEAT||e->id==MULTI_REGION||e->id==SCROLL_REGION)return L"sharey/region";
     if(e->id==OPEN_PROJECT)return L"common/open";
-    if(e->id==SY_OCR)return L"common/copy";
+    if(e->id==WINDOW_REGION||e->id==WINDOW_DENSE)return L"sharey/capture-window";
+    if(e->id==SY_OCR||e->id==OCR_REGION)return L"sharey/copy-text";
     if(e->id==CHOOSE_MONITOR)return L"sharey/capture-monitor";
     if(e->id==SHOT_DELAY)return L"common/settings";
     if(e->id==CANCEL_SHOT)return L"common/close";
@@ -75,6 +82,8 @@ static LPCWSTR menuRole(const Entry *e){
     if(e->id==115)return L"sharey/after-capture";
     if(e->id==116)return L"sharey/capture-monitor";
     if(e->msg==112||(e->id==112&&e->msg==0))return L"common/open";
+    if(e->id==5620)return L"common/shortcuts";
+    if(e->id>=5600&&e->id<=5610)return L"sharey/recent";
     if(e->id>=4000)return L"common/open-folder";
     if(e->id>=101&&e->id<=114)return commands[e->id-101];
     return e->id==300?L"common/open-folder":e->id==301?L"common/copy":L"common/copy-path";
@@ -142,6 +151,7 @@ static const BYTE *iconPlane(int id,int mode,int *n){
     s=&ip.src[mode];
     mapSource(s,file);*n=s->channels[id];return s->plane[id];
 }
+#include "WindowsSymbols.h"
 static HBITMAP packBitmap(int id,int mode,int size,COLORREF ink){
     if(id<0||id>=NROLE||size<1||size>128)return NULL;
     if(mode<0)mode=ip.mode;
@@ -151,7 +161,7 @@ static HBITMAP packBitmap(int id,int mode,int size,COLORREF ink){
         if(t->bmp&&t->role==id&&t->mode==mode&&t->px==size&&t->ink==ink)return t->bmp;
     }
     int channels=0;
-    const BYTE *plane=iconPlane(id,mode,&channels);
+    const BYTE *plane=iconPlane(id,mode==8?1:mode,&channels);
     BOOL pixel=mode>=4&&mode<=6&&plane&&size>=16;
     if(!plane&&mode>0)plane=iconPlane(id,0,&channels);
     if(!plane)return NULL;
@@ -162,6 +172,7 @@ static HBITMAP packBitmap(int id,int mode,int size,COLORREF ink){
     if(!bmp||!out){if(bmp)DeleteObject(bmp);return NULL;}
     // Each pixel-art source cell occupies exactly 3 x 3 archive samples.
     // Nearest at normal and larger sizes; area coverage for tiny controls.
+    if(mode==8&&windowsTile(id,bmp,out,size,ink))goto cache;
     if(pixel){
         for(int y=0;y<size;y++)for(int x=0;x<size;x++){
             int sy=((2*y+1)*8/size)*3+1,sx=((2*x+1)*8/size)*3+1;
@@ -193,15 +204,23 @@ static HBITMAP packBitmap(int id,int mode,int size,COLORREF ink){
         out+=4;
     }
     
+cache: ;
     IconTile *slot=&ip.tiles[ip.slot++%ARRAYSIZE(ip.tiles)];if(slot->bmp)DeleteObject(slot->bmp);
     *slot=(IconTile){bmp,id,size,mode,ink};return bmp;
 }
-static BOOL packBlit(HDC dc,int id,int mode,int x,int y,int size,COLORREF ink,BYTE alpha){
+static BOOL packBlitRaw(HDC dc,int id,int mode,int x,int y,int size,COLORREF ink,BYTE alpha){
     HBITMAP bitmap=packBitmap(id,mode,size,ink);if(!bitmap)return FALSE;
     HDC src=CreateCompatibleDC(dc);if(!src)return FALSE;
     HGDIOBJ old=SelectObject(src,bitmap);BLENDFUNCTION f={AC_SRC_OVER,0,alpha,AC_SRC_ALPHA};
     BOOL ok=AlphaBlend(dc,x,y,size,size,src,0,0,size,size,f);
     SelectObject(src,old);DeleteDC(src);return ok;
+}
+// Classic used native chrome and the original 32 px Windows glyph sheet for
+// these roles. Preserve their rendering, including DPI-aware window buttons.
+// The archive still supplies every role for new surfaces such as the preview.
+static BOOL packBlit(HDC dc,int id,int mode,int x,int y,int size,COLORREF ink,BYTE alpha){
+    if((mode<0?ip.mode:mode)==0&&id>=0&&id<36&&id!=0&&id!=9&&id!=11&&id!=13&&id!=14)return FALSE;
+    return packBlitRaw(dc,id,mode,x,y,size,ink,alpha);
 }
 static BOOL packDraw(HDC dc,LPCWSTR key,int x,int y,int size,COLORREF ink){
     return packBlit(dc,roleIndex(key),-1,x,y,size,ink,255);

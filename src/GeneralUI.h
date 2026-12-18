@@ -125,6 +125,8 @@ static LONG generalWrite(BOOL enable,BOOL window,BOOL replacement){
     if(key)RegCloseKey(key);
     return result;
 }
+// Timestamps are monotonic and process-local. The user's selection time is excluded.
+static struct {ULONGLONG start,confirmed,frame,clipboard,png,preview,saved;} recentTimes;
 static void generalControls(void){
     item(12,GENERAL_ENABLED,generalText(1),0,0,56,30,-1);
     item(12,GENERAL_TRAY,generalText(4),0,0,324,80,-1);
@@ -167,6 +169,20 @@ static BOOL generalPlace(int id,int *x,int *y,int *width,int *height){
 }
 static void generalPaint(HDC d){
     int left=ui.left,right=ui.right,width=right-left,state=generalCurrent.status;
+    static const LPCWSTR stages[][LANG_COUNT]={
+        {L"Кадр",L"Frame",L"Bild",L"Captura",L"Image",L"帧"},
+        {L"Буфер",L"Clipboard",L"Ablage",L"Portapapeles",L"Presse-papiers",L"剪贴板"},
+        {L"Миниатюра",L"Preview",L"Vorschau",L"Miniatura",L"Aperçu",L"预览"},
+        {L"Файл",L"File",L"Datei",L"Archivo",L"Fichier",L"文件"}
+    };
+    WCHAR line[240]={0},part[56];
+    ULONGLONG values[]={recentTimes.frame,recentTimes.clipboard,recentTimes.png,recentTimes.preview,recentTimes.saved};
+    for(int i=0;i<5;i++)if(values[i]){
+        LPCWSTR name=i==2?L"PNG":stages[i>2?i-1:i][currentLanguage];
+        StringCchPrintfW(part,56,L"%s%s %.1f %s",*line?L"   ·   ":L"",name,values[i]/1000.,currentLanguage?L"ms":L"мс");
+        StringCchCatW(line,240,part);
+    }
+    if(*line)textAt(d,left,682,width,25,line,ui.small,ui.dim,0);
     section(d,108,generalText(0));
     section(d,592,iniWord(INI_HEADER));
     divider(d,512);

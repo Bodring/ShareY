@@ -1,3 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="maximize">
-  <rect width="18" height="18" x="3" y="3" rx="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="1.55" stroke="#27538c" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#c8efff"/>
+  <stop offset=".48" stop-color="#79befc"/>
+  <stop offset="1" stop-color="#4286db"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#effbff"/>
+  <stop offset="1" stop-color="#accff4"/>
+  </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="18" height="18" rx="2" stroke="#30689d" fill="url(#glass)"/>
+  <path d="M3 8h18V5q0-2-2-2H5Q3 3 3 5Z" fill="url(#sky)"/>
+  <path d="M5 5h14" stroke="#e6faff"/>
 </svg>

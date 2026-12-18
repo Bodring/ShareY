@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <defs>
-    <linearGradient id="bf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#def2ff"/><stop offset="0.35" stop-color="#d4ebff"/><stop offset="0.5" stop-color="#c4d9ef"/><stop offset="0.72" stop-color="#c8def4"/><stop offset="1" stop-color="#cde4fa"/></linearGradient>
-    <linearGradient id="bs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6282a0" stop-opacity="0.92"/><stop offset="1" stop-color="#506b86" stop-opacity="0.92"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#effbff"/>
+  <stop offset="1" stop-color="#accff4"/>
+  </linearGradient>
   </defs>
-  <path d="M2.5 2.5H13.5Q14.5 2.5 14.5 3.5V10.5Q14.5 11.5 13.5 11.5H6.8L4.5 13.8V11.5H2.5Q1.5 11.5 1.5 10.5V3.5Q1.5 2.5 2.5 2.5Z" fill="url(#bf)" stroke="url(#bs)" stroke-linejoin="round"/>
-  <path d="M2.5 3.5H13.5" stroke="#fff" stroke-opacity=".35"/>
+  <path d="M5 3h14q3 0 3 3v8q0 3-3 3h-8l-6 5v-5q-3 0-3-3V6q0-3 3-3Z" fill="url(#glass)" stroke="#496d92"/>
+  <path d="M7 10h.1M12 10h.1M17 10h.1" stroke="#2d6195" stroke-width="2.6"/>
 </svg>

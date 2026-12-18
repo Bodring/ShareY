@@ -9,7 +9,7 @@ static BOOL ocrSource(WCHAR path[MAX_PATH]){
     if(*latestShot){
         if(FAILED(StringCchCopyW(path,MAX_PATH,latestShot)))return FALSE;
     }else{
-        WCHAR index[MAX_PATH],lines[2048];
+        WCHAR index[MAX_PATH],lines[4096];
         if(!cfg.v[HISTORY_ON]||FAILED(StringCchPrintfW(index,MAX_PATH,L"%s\\recent-files.txt",dataDir)))return FALSE;
         HANDLE file=CreateFileW(index,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,
                                 FILE_FLAG_OPEN_REPARSE_POINT,NULL);
@@ -20,13 +20,20 @@ static BOOL ocrSource(WCHAR path[MAX_PATH]){
         CloseHandle(file);
         if(!ok)return FALSE;
         DWORD first=lines[0]==0xfeff,end=first;
-        while(end<read/sizeof(WCHAR)&&lines[end]!=L'\r'&&lines[end]!=L'\n'){
-            if(!lines[end]||end-first>=MAX_PATH-1)return FALSE;
-            end++;
+        // Recordings share the gallery index, but are never OCR inputs.
+        while(first<read/sizeof(WCHAR)){
+            end=first;
+            while(end<read/sizeof(WCHAR)&&lines[end]!=L'\r'&&lines[end]!=L'\n'){
+                if(!lines[end]||end-first>=MAX_PATH-1)return FALSE;
+                end++;
+            }
+            if(end==first)return FALSE;
+            CopyMemory(path,lines+first,(end-first)*sizeof(WCHAR));path[end-first]=0;
+            if(alKind(path)==1)break;
+            first=end;
+            while(first<read/sizeof(WCHAR)&&(lines[first]==L'\r'||lines[first]==L'\n'))first++;
         }
-        if(end==first)return FALSE;
-        CopyMemory(path,lines+first,(end-first)*sizeof(WCHAR));
-        path[end-first]=0;
+        if(first>=read/sizeof(WCHAR))return FALSE;
     }
     LPCWSTR ext=PathFindExtensionW(path);
     return (!lstrcmpiW(ext,L".png")||!lstrcmpiW(ext,L".jpg")||!lstrcmpiW(ext,L".jpeg"))&&alSafeFile(path);
@@ -46,6 +53,20 @@ static void pollLatestOcr(HWND w){
     stopLatestOcr(w);
     if(!code)playCaptureSound();
     else report(w,ocrLabel(currentLanguage,code>=OCR_EMPTY&&code<=OCR_CHANGED?code:OCR_FAILED));
+}
+static BOOL recognizeShot(ShotData *p,DWORD sequence){
+    if(latestOcr.process)return FALSE;
+    AlJob job={0};
+    if(!alStartJob(&job,L"--ocr-pixels"))return FALSE;
+    OcrPixels request={.offset=(DWORD)(p->png-p->view),.bytes=p->size,.sequence=sequence};
+    DWORD n=0;
+    if(!DuplicateHandle(GetCurrentProcess(),p->section,job.process,&request.section,FILE_MAP_READ,FALSE,0)||
+       !WriteFile(job.send,&request,sizeof(request),&n,NULL)||n!=sizeof(request)||
+       !SetTimer(trayWnd,OCR_POLL,40,NULL)){
+        alShutdownJob(&job);return FALSE;
+    }
+    latestOcr.started=GetTickCount64();latestOcr.process=job.process;
+    job.process=NULL;alShutdownJob(&job);return TRUE;
 }
 static void startLatestOcr(HWND w){
     if(latestOcr.process)return;

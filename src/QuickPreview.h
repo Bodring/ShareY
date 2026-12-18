@@ -20,7 +20,7 @@ static void captureSample(HDC d){
             drawRect(d,x+176+i*8,t+9+j*8,7,7,j==1||(j==3&&i<2)?ui.accent:paper);
     }
     if(s[CURSOR])DrawIconEx(d,u(b+width-9),u(t+height-12),LoadCursorW(NULL,IDC_ARROW),u(19),u(19),0,NULL,DI_NORMAL);
-    int flags=s[FRAME_BUTTONS];
+    int flags=s[FRAME_BUTTONS];if(!flags&&!s[QUICK])flags=3;
     int step=s[COMPACT]?17:21;
     if(!s[TOOLBAR_LINKED])step=max(15,min(25,MulDiv(step,s[TOOLBAR],100)));
     int tools[5],count=0;
@@ -39,8 +39,12 @@ static void captureSample(HDC d){
     for(int i=0;i<2;i++)if(flags&(1<<i))
         textAt(d,left+step*index++,y+4,step,23,i?L"\xE711":L"\xE73E",ui.symbol,i?ui.fg:ui.accent,DT_CENTER);
     int label=x+w+22,span=ui.right-label;
-    textAt(d,label,y+13,span,24,ST(s[QUICK]?3:4),ui.heading,ui.fg,0);
-    textAt(d,label,y+45,span,21,ST(s[QUICK]?5:6),ui.body,ui.dim,0);
+    textAt(d,label,y+5,span,24,ST(s[QUICK]?3:4),ui.heading,ui.fg,0);
+    static const LPCWSTR guide[]={L"M — лупа    H — панель    Ctrl + T — текст",L"M · Loupe    H · Toolbar    Ctrl + T · OCR",
+        L"M · Lupe    H · Leiste    Ctrl + T · OCR",L"M · Lupa    H · Barra    Ctrl + T · OCR",
+        L"M · Loupe    H · Barre    Ctrl + T · OCR",L"M · 放大镜    H · 工具栏    Ctrl + T · 文字"};
+    textAt(d,label,y+34,span,21,s[QUICK]&&ui.edit.spaceText?afterWord(AW_SPACE):ST(s[QUICK]?5:6),ui.body,ui.dim,0);
+    textAt(d,label,y+59,span,21,guide[currentLanguage],ui.small,ui.dim,0);
 }
 static void outputSummary(const Settings *s,WCHAR buf[144],BOOL full){
     const int *v=s->v;
@@ -54,13 +58,13 @@ static void outputSummary(const Settings *s,WCHAR buf[144],BOOL full){
 static void afterSample(HDC d){
     int x=ui.left,w=ui.right-x;
     WCHAR summary[144];outputSummary(&ui.edit,summary,TRUE);
-    textAt(d,x,109,w,30,T(162),ui.heading,ui.fg,0);
+    textAt(d,x,109,w-218,30,T(162),ui.heading,ui.fg,0);
     int y=146;
     glyph(d,0,x,y+6);
     textAt(d,x+24,y,94,28,ST(11),ui.body,ui.dim,0);
     textAt(d,x+119,y,25,28,L"\xE72A",ui.symbol,ui.dim,0);
-    int r=x+w;
-    if(ui.edit.v[CAPTURE_SOUND]){
+    int r=x+w-(ui.edit.v[COPY]?264:0);
+    if(ui.edit.v[CAPTURE_SOUND]&&r-x>560){
         int sx=r-158;
         textAt(d,sx-30,y,25,28,L"\xE72A",ui.symbol,ui.dim,0);
         textAt(d,sx,y,22,28,L"\xE767",ui.symbol,ui.accent,0);

@@ -73,10 +73,20 @@ static BOOL alEnqueue(AlJob *j,WCHAR *path){
     j->paths[j->count++]=path;
     return TRUE;
 }
+static void alResetSearch(void){
+    AlJob *j=&al->lookup;
+    // Never hand an outstanding response to a new query.
+    if(!al->searchText||j->busy||!j->process){alCancelJob(j);return;}
+    free(j->paths);
+    *j=(AlJob){.process=j->process,.send=j->send,.receive=j->receive};
+    if(!SetTimer(mainWnd,AL_LOOKUP,60000,NULL))alShutdownJob(j);
+}
 static void alJobTick(UINT id){
     if(!al)return;
     AlJob *j=id==AL_LOOKUP?&al->lookup:&al->copies;
-    if(j->done>=j->count)return;
+    if(j->done>=j->count){
+        KillTimer(mainWnd,id);alShutdownJob(j);return;
+    }
     DWORD n=0;
     if(j->busy){
         BYTE result;
@@ -109,7 +119,9 @@ static void alJobTick(UINT id){
     }
     goto finish;
 failed:
-    j->errors+=j->count-j->done;j->done=j->count;j->busy=FALSE;
+    j->errors+=j->count-j->done;j->done=j->count;j->busy=FALSE;alShutdownJob(j);
 finish:
-    KillTimer(mainWnd,id);alShutdownJob(j);alRedraw();
+    KillTimer(mainWnd,id);
+    if(id!=AL_LOOKUP||!j->process||!SetTimer(mainWnd,id,60000,NULL))alShutdownJob(j);
+    alRedraw();
 }

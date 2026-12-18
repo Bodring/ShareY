@@ -2,7 +2,7 @@
 #include <stddef.h>
 // The first frame and the annotation workspace share one tool order. Entries
 // are stable toolbar IDs, not display names, so presets work in every locale.
-enum { LB_TOOLS=22, LB_MOVE=23, LB_OK=24, LB_CANCEL=25, LB_SCALE=26, LB_BODY=27, BAR_TOOLTIP=6601 };
+enum { LB_TOOLS=22, LB_MOVE=23, LB_OK=24, LB_CANCEL=25, LB_SCALE=26, LB_UNDO=27, LB_REDO=28, LB_BODY=29, BAR_TOOLTIP=6601 };
 static const wchar_t *const barIds[LB_TOOLS]={
     L"RegionRectangle",L"RegionEllipse",L"RegionFreehand",L"Select",L"Rectangle",
     L"Ellipse",L"Line",L"Arrow",L"Freehand",L"Text",L"SpeechBalloon",L"Step",

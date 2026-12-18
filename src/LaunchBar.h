@@ -2,7 +2,8 @@
 static struct {
     RECT box,key[LB_BODY],tip,desktop,work;
     int radius,step,gap,icon,hover,press,prior,tipScale;
-    BOOL visible,drag,contrast,raised;
+    BOOL visible,drag,contrast,raised,hidden,manual;
+    int fade,layoutScale;
     BOOL inspect,inspectDrag,escHeld;
     POINT copyStart,copyEnd;
     POINT grab;
@@ -31,11 +32,14 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     // Prefer the user's requested size. Wrap rather than cutting off a tool.
     step=min(step,(maxWidth-2*gap)/4);
     gap=min(gap,step/4);
+    lb.layoutScale=scale;
     int actions=cfg.v[FRAME_BUTTONS];
+    if(!actions&&(inProject()||shot.review||!cfg.v[QUICK]||shot.ctl->tool>3))actions=3;
     BOOL scaling=shot.decision!=NULL;
     int wanted=renderSource?(compact?76:88):(compact?88:100);
     int extra=scaling?min(maxWidth-2*gap-2*step,max(0,MulDiv(wanted,scale,100)-step)):0;
-    int count=lb.count+1+scaling+!!(actions&1)+!!(actions&2);
+    BOOL history=scaling&&shot.ctl->cmd!=SCROLL_REGION;
+    int count=lb.count+1+scaling+2*history+!!(actions&1)+!!(actions&2);
     int cols=min(count,(maxWidth-2*gap-extra)/step);
     if(cols<1)return;
     int rows=(count+cols-1)/cols;
@@ -51,6 +55,7 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     for(int j=0;j<count;j++){
         int slot=lb.count+1;
         int id=j==0?LB_MOVE:j<=lb.count?lb.order[j-1]:scaling&&j==slot?LB_SCALE:
+               history&&j==slot+1?LB_UNDO:history&&j==slot+2?LB_REDO:
                j==count-1&&(actions&2)?LB_CANCEL:LB_OK;
         int line=j/cols,items=min(cols,count-line*cols);
         BOOL wide=scaling&&line==slot/cols;
@@ -77,7 +82,8 @@ static void beginLaunchBar(void){
     UINT dx=96,dy=96;
     if(!testing){
         POINT p;GetCursorPos(&p);
-        HMONITOR monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
+        HMONITOR monitor=windowArea()?MonitorFromWindow((HWND)(INT_PTR)s->target,MONITOR_DEFAULTTONEAREST):
+                         MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
         MONITORINFO info={.cbSize=sizeof(info)};
         if(GetMonitorInfoW(monitor,&info)){
             OffsetRect(&info.rcMonitor,-s->left,-s->top);
@@ -93,9 +99,48 @@ static void barRedraw(HWND w,RECT rect){
     if(inProject()&&EqualRect(&rect,&lb.desktop))rect=projectView;
     if(w&&!IsRectEmpty(&rect))InvalidateRect(w,&rect,FALSE);
 }
-static void redrawBarConfirm(HWND w){barRedraw(w,lb.key[LB_OK]);}
+static void updateSizeButton(HWND w){barRedraw(w,lb.key[LB_SCALE]);}
+static BOOL historyAvailable(int id);
+static void redrawBarConfirm(HWND w){
+    if(!lb.visible)return;
+    if(!cfg.v[FRAME_BUTTONS]&&shot.ctl){
+        BOOL show=inProject()||shot.review||!cfg.v[QUICK]||shot.ctl->tool>3;
+        if(show==IsRectEmpty(&lb.key[LB_OK])){
+            RECT old=lb.box;int radius=lb.radius;
+            ZeroMemory(lb.key,sizeof(lb.key));arrangeLaunchBar(lb.work,lb.layoutScale);
+            lb.radius=radius;
+            int dx=max(lb.work.left-lb.box.left,min(old.left-lb.box.left,lb.work.right-lb.box.right));
+            int dy=max(lb.work.top-lb.box.top,min(old.top-lb.box.top,lb.work.bottom-lb.box.bottom));
+            if(!lb.manual)dx=dy=0;
+            OffsetRect(&lb.box,dx,dy);
+            for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],dx,dy);
+            barRedraw(w,old);barRedraw(w,lb.box);
+        }
+    }
+    if(shot.review&&cfg.autoBar&&!lb.manual&&!inProject()&&lb.visible){
+        RECT area=selectionRect(),overlap;
+        InflateRect(&area,lb.gap,lb.gap);
+        if(IntersectRect(&overlap,&lb.box,&area)){
+            int h=lb.box.bottom-lb.box.top;
+            int top=area.bottom+h<=lb.work.bottom?area.bottom:area.top-h;
+            if(top>=lb.work.top&&top+h<=lb.work.bottom){
+                int dy=top-lb.box.top;
+                barRedraw(w,lb.box);OffsetRect(&lb.box,0,dy);
+                for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],0,dy);
+                barRedraw(w,lb.box);
+            }
+        }
+    }
+    barRedraw(w,lb.key[LB_OK]);
+}
+static void barProximity(HWND w,POINT p,BOOL moving){
+    RECT r=lb.box;
+    int dx=max(0,max(r.left-p.x,p.x-r.right)),dy=max(0,max(r.top-p.y,p.y-r.bottom));
+    int fade=moving?max(0,255-MulDiv(max(dx,dy),255,max(1,lb.step*2))):0;
+    if(fade!=lb.fade){lb.fade=fade;barRedraw(w,r);}
+}
 static int barHit(POINT p){
-    if(!lb.visible||!PtInRect(&lb.box,p))return 0;
+    if(!lb.visible||lb.hidden||lb.fade||!PtInRect(&lb.box,p))return 0;
     for(int id=1;id<LB_BODY;id++)if(PtInRect(&lb.key[id],p))return id;
     return LB_BODY;
 }
@@ -109,6 +154,8 @@ static BOOL barCursor(void){
 static LPCWSTR scaleTip(void);
 static LPCWSTR barLabel(int id){
     if(id==LB_SCALE)return scaleTip();
+    if(id==LB_UNDO)return L"Ctrl + Z";
+    if(id==LB_REDO)return L"Ctrl + Y";
     if(id>0&&id<=LB_TOOLS)return roleText(35+id);
     if(id==LB_MOVE&&shot.ctl&&shot.ctl->cmd==SCROLL_REGION)return captureLabel(PLAIN_SCROLL);
     if(id==LB_MOVE)return currentLanguage?L"Right-click to customize":L"Правая кнопка — настроить панель";
@@ -132,6 +179,7 @@ static void barMove(HWND w,POINT p){
     int dx=max(lb.work.left-r.left,min(p.x-lb.grab.x-r.left,lb.work.right-r.right));
     int dy=max(lb.work.top-r.top,min(p.y-lb.grab.y-r.top,lb.work.bottom-r.bottom));
     if(!dx&&!dy)return;
+    lb.manual=TRUE;
     barRedraw(w,r);OffsetRect(&lb.box,dx,dy);
     for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],dx,dy);
     barRedraw(w,lb.box);
@@ -150,9 +198,10 @@ static void barSymbol(HDC dc,int id,RECT k,COLORREF ink){
         return;
     }
     // The classic set does not supply all shell controls.
-    LPCWSTR role=id==LB_OK?L"common/check":L"common/close";
-    if(!packDraw(dc,role,cx-n/2,cy-n/2,n,ink))
-        packBlit(dc,roleIndex(role),1,cx-n/2,cy-n/2,n,ink,255);
+    LPCWSTR role=id==LB_UNDO?L"common/undo":id==LB_REDO?L"common/redo":id==LB_OK?L"common/check":L"common/close";
+    BYTE alpha=historyAvailable(id)?255:82;
+    if(!packBlit(dc,roleIndex(role),-1,cx-n/2,cy-n/2,n,ink,alpha))
+        packBlit(dc,roleIndex(role),1,cx-n/2,cy-n/2,n,ink,alpha);
 }
 static void barBox(HDC dc,RECT b,int radius,COLORREF bg,COLORREF edge){
     smoothBoxStep(dc,b.left,b.top,b.right-b.left,b.bottom-b.top,radius,bg,noOutline()?bg:edge,MulDiv(pixelStep,lb.tipScale,100));
@@ -181,7 +230,7 @@ static void barContrast(HDC dc,int i,RECT k,COLORREF ink,COLORREF bg){
 }
 static void scaleButtonPaint(HDC dc,RECT r,COLORREF bg);
 static void scaleOpen(HWND w);
-static void paintLaunchBar(HDC dc,RECT clip){
+static void paintSolidBar(HDC dc,RECT clip){
     if(!lb.visible||!shot.haveFrame||!shot.ctl)return;
     COLORREF bg=mix(shot.paper,shot.ink,3),line=mix(bg,shot.ink,17);
     RECT overlap;
@@ -215,12 +264,32 @@ static void paintLaunchBar(HDC dc,RECT clip){
     }
 }
 
+static void paintLaunchBar(HDC dc,RECT clip){
+    if(lb.hidden||lb.fade==255)return;
+    if(!lb.fade){paintSolidBar(dc,clip);return;}
+    RECT r;if(!IntersectRect(&r,&lb.box,&clip)||!RectVisible(dc,&r))return;
+    int x=r.left,y=r.top,w=r.right-x,h=r.bottom-y;
+    HDC tmp=CreateCompatibleDC(dc);
+    HBITMAP bmp=tmp?CreateCompatibleBitmap(dc,w,h):NULL;
+    if(bmp){
+        HGDIOBJ old=SelectObject(tmp,bmp);
+        SetViewportOrgEx(tmp,-x,-y,NULL);
+        BitBlt(tmp,x,y,w,h,dc,x,y,SRCCOPY);
+        paintSolidBar(tmp,r);
+        BLENDFUNCTION blend={AC_SRC_OVER,0,(BYTE)(255-lb.fade),0};
+        AlphaBlend(dc,x,y,w,h,tmp,x,y,w,h,blend);
+        SelectObject(tmp,old);DeleteObject(bmp);
+    }
+    if(tmp)DeleteDC(tmp);
+}
 static void barResume(int phase){
     InterlockedExchange(&shot.ctl->phase,phase);
 }
 static void studioChoose(HWND w,int id);
 static BOOL inStudio(void);
+static void undoMark(HWND w,BOOL redo);
 static void barChoose(HWND w,int i){
+    if(i==LB_UNDO||i==LB_REDO){barResume(lb.prior);if(historyAvailable(i))undoMark(w,i==LB_REDO);barRedraw(w,lb.key[i]);return;}
     if(i==LB_SCALE&&inStudio()){barResume(lb.prior);scaleOpen(w);return;}
     if(i==LB_CANCEL){cancelEarly();return;}
     if(i==LB_OK&&inProject()){barResume(lb.prior);saveDocument(w,TRUE);return;}
@@ -232,16 +301,22 @@ static void barChoose(HWND w,int i){
     barRedraw(w,lb.box);
 }
 static BOOL barKey(HWND w,WPARAM key){
-    if(!lb.visible||lb.press)return FALSE;
+    if(!lb.visible||lb.hidden||lb.press)return FALSE;
     if(key==VK_RETURN&&inProject()&&!lb.hover){saveDocument(w,TRUE);return TRUE;}
     if(key==VK_RETURN&&shot.review){dragDone();return TRUE;}
     if(key==VK_TAB){
-        int next=0,count=lb.count+!!inStudio();
-        for(int i=0;i<count;i++)if((i==lb.count?LB_SCALE:lb.order[i])==lb.hover)
-            next=(i+(GetKeyState(VK_SHIFT)<0?count-1:1))%count;
-        hoverBar(w,next==lb.count?LB_SCALE:lb.order[next]);if(w)barTip(w);return TRUE;
+        int buttons[LB_BODY],count=0,pos=-1;
+        for(int i=0;i<lb.count;i++)buttons[count++]=lb.order[i];
+        int extra[]={LB_SCALE,LB_UNDO,LB_REDO,LB_OK,LB_CANCEL};
+        for(unsigned i=0;i<ARRAYSIZE(extra);i++)if(!IsRectEmpty(&lb.key[extra[i]]))buttons[count++]=extra[i];
+        if(!count)return FALSE;
+        for(int i=0;i<count;i++)if(buttons[i]==lb.hover)pos=i;
+        BOOL back=GetKeyState(VK_SHIFT)<0;
+        int next=pos<0?(back?count-1:0):(pos+(back?count-1:1))%count;
+        hoverBar(w,buttons[next]);if(w)barTip(w);return TRUE;
     }
-    if((key==VK_SPACE||key==VK_RETURN)&&((lb.hover>=1&&lb.hover<=LB_TOOLS)||lb.hover==LB_SCALE)&&(!shot.down||shot.review)){
+    if((key==VK_SPACE||key==VK_RETURN)&&lb.hover>0&&lb.hover<LB_BODY&&lb.hover!=LB_MOVE&&
+       !IsRectEmpty(&lb.key[lb.hover])&&(!shot.down||shot.review)){
         lb.prior=shot.ctl->phase;barChoose(w,lb.hover);return TRUE;
     }
     return FALSE;

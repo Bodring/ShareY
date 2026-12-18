@@ -218,12 +218,10 @@ static void drawNavButton(HDC dc,int id,int w,int h,BOOL hover,BOOL enabled){
     if(hover&&enabled)buttonBox(dc,1,1,w-2,h-2,5,ui.hi,ui.hi,FALSE);
     if(id==SIDEBAR_FOLD){
         int x=(w-16)/2,y=(h-14)/2;
-        if(!packDraw(dc,L"common/toggle-sidebar",u(x),u((h-16)/2),u(16),ink)){
-            COLORREF inside=hover?ui.hi:ui.side;
-            glyphBox(dc,x,y,16,14,3,inside,ink);
-            drawRect(dc,x+5,y+1,1,12,ink);
-        }
-    }else if(!packDraw(dc,id==NAVBACK?L"common/back":L"common/forward",u((w-16)/2),u((h-16)/2),u(16),ink)){
+        COLORREF inside=hover?ui.hi:ui.side;
+        glyphBox(dc,x,y,16,14,3,inside,ink);
+        drawRect(dc,x+5,y+1,1,12,ink);
+    }else{
         textAt(dc,0,0,w,h,id==NAVBACK?L"\xE72B":L"\xE72A",ui.symbol,ink,DT_CENTER);
     }
 }

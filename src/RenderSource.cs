@@ -187,8 +187,19 @@ internal static partial class LiteCapture {
                 stage="save";
                 using var final=pixels.View();
                 string source=browser?(command==ChromiumOrigin?"chromium":"firefox"):"pdf";
-                // Never resize a source render or apply ExportScale twice.
+                // Both sources already return the requested pixel grid.
                 if(testing){
+                    if(pdf!=null){
+                        // Include dimensions that the Windows PDF renderer can
+                        // skip at fractional desktop scales.
+                        foreach(int scale in new[]{1,2}){
+                            int cw=Math.Min(w,107),ch=Math.Min(h,61);
+                            using var sample=pdf.Render(x,y,cw,ch,cw*scale,ch*scale);
+                            if(sample.Width!=cw*scale||sample.Height!=ch*scale)
+                                throw new InvalidDataException("PDF test dimensions");
+                            Trace($"PDF {scale}x crop {sample.Width}x{sample.Height} OK");
+                        }
+                    }
                     Directory.CreateDirectory(root);
                     var name=Save(final,root,source,0,2048);
                     using var check=SKBitmap.Decode(name);

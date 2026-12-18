@@ -8,13 +8,14 @@
 typedef struct {
     IDataObject object;
     LONG refs;
+    HANDLE section;
     const BYTE *view,*png;
     DWORD size;
     int width,height;
     FORMATETC formats[4];
 } ShotData;
 
-static HGLOBAL decodeShotDib(const ShotData *p){
+static HGLOBAL decodeShot(const ShotData *p,BOOL forClipboard){
     HRESULT init=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
     if(FAILED(init)&&init!=RPC_E_CHANGED_MODE)return NULL;
     IWICImagingFactory *factory=NULL;IWICStream *input=NULL;IWICBitmapDecoder *decoder=NULL;
@@ -34,7 +35,17 @@ static HGLOBAL decodeShotDib(const ShotData *p){
         HGLOBAL dib=shotDib(w,h);
         BITMAPINFOHEADER *header=dib?GlobalLock(dib):NULL;
         if(header){
-            if(SUCCEEDED(IWICFormatConverter_CopyPixels(convert,NULL,w*4,w*h*4,(BYTE*)(header+1))))result=dib;
+            if(SUCCEEDED(IWICFormatConverter_CopyPixels(convert,NULL,w*4,w*h*4,(BYTE*)(header+1)))){
+                if(forClipboard){
+                    DWORD *pixels=(DWORD*)(header+1);
+                    for(UINT y=0;y<h/2;y++){
+                        DWORD *top=pixels+y*w,*bottom=pixels+(h-y-1)*w;
+                        for(UINT x=0;x<w;x++){DWORD v=top[x];top[x]=bottom[x];bottom[x]=v;}
+                    }
+                    header->biHeight=(LONG)h;
+                }
+                result=dib;
+            }
             GlobalUnlock(dib);
         }
         if(dib&&!result)GlobalFree(dib);
@@ -48,11 +59,13 @@ static HGLOBAL decodeShotDib(const ShotData *p){
     return result;
 }
 
+static HGLOBAL decodeShotDib(const ShotData *p){return decodeShot(p,FALSE);}
+
 static ULONG STDMETHODCALLTYPE shotAddRef(IDataObject *self){return InterlockedIncrement(&((ShotData*)self)->refs);}
 static ULONG STDMETHODCALLTYPE shotRelease(IDataObject *self){
     ShotData *p=(ShotData*)self;
     LONG left=InterlockedDecrement(&p->refs);
-    if(!left){UnmapViewOfFile(p->view);free(p);}
+    if(!left){if(p->section){CloseHandle(p->section);UnmapViewOfFile(p->view);}free(p);}
     return left;
 }
 static HRESULT STDMETHODCALLTYPE shotInterface(IDataObject *self,REFIID iid,void **obj){
@@ -93,7 +106,7 @@ static HRESULT STDMETHODCALLTYPE shotGetData(IDataObject *self,FORMATETC *f,STGM
         file->nFileSizeLow=p->size;
         StringCchCopyW(file->cFileName,MAX_PATH,L"ShareY.png");
         out->hGlobal=shotBytes(&group,sizeof(group));
-    }else if(f->cfFormat==CF_DIB)out->hGlobal=decodeShotDib(p);
+    }else if(f->cfFormat==CF_DIB)out->hGlobal=decodeShot(p,TRUE);
     else out->hGlobal=shotBytes(p->png,p->size);
     if(!out->hGlobal)return E_OUTOFMEMORY;
     out->tymed=TYMED_HGLOBAL;return S_OK;
@@ -116,20 +129,20 @@ static HRESULT STDMETHODCALLTYPE shotAdvise(IDataObject *s,FORMATETC *f,DWORD ty
 }
 static HRESULT STDMETHODCALLTYPE shotUnadvise(IDataObject *s,DWORD id){(void)s;(void)id;return OLE_E_ADVISENOTSUPPORTED;}
 static HRESULT STDMETHODCALLTYPE shotEnumAdvise(IDataObject *s,IEnumSTATDATA **list){(void)s;(void)list;return OLE_E_ADVISENOTSUPPORTED;}
-static ShotData *openShotData(Session *s){
+static ShotData *mapShotData(Session *s,HANDLE source){
     static IDataObjectVtbl methods={shotInterface,shotAddRef,shotRelease,shotGetData,shotHere,shotQueryData,shotCanonical,
         shotSetData,shotEnum,shotAdvise,shotUnadvise,shotEnumAdvise};
     DWORD w=s->thumbWidth,h=s->thumbHeight,n=s->pngBytes;
     if(!w||!h||w>960||h>560||n<33||n>256u*1024*1024||!s->previewSection)return NULL;
     HANDLE mapping=NULL;
-    if(!DuplicateHandle(worker,(HANDLE)(INT_PTR)s->previewSection,GetCurrentProcess(),&mapping,FILE_MAP_READ,FALSE,0))return NULL;
+    if(!DuplicateHandle(source,(HANDLE)(INT_PTR)s->previewSection,GetCurrentProcess(),&mapping,FILE_MAP_READ,FALSE,0))return NULL;
     const BYTE *view=MapViewOfFile(mapping,FILE_MAP_READ,0,0,w*h*4+n);
-    CloseHandle(mapping);
-    if(!view)return NULL;
+    if(!view){CloseHandle(mapping);return NULL;}
     const BYTE *png=view+w*h*4;
-    if(memcmp(png,"\x89PNG\r\n\x1a\n",8)){UnmapViewOfFile(view);return NULL;}
+    if(memcmp(png,"\x89PNG\r\n\x1a\n",8)){CloseHandle(mapping);UnmapViewOfFile(view);return NULL;}
     ShotData *p=calloc(1,sizeof(*p));
-    if(!p){UnmapViewOfFile(view);return NULL;}
+    if(!p){CloseHandle(mapping);UnmapViewOfFile(view);return NULL;}
+    p->section=mapping;
     p->object.lpVtbl=&methods;p->refs=1;p->width=w;p->height=h;
     p->view=view;p->png=png;p->size=n;
     UINT ids[]={RegisterClipboardFormatW(CFSTR_FILEDESCRIPTORW),RegisterClipboardFormatW(CFSTR_FILECONTENTS),
@@ -138,3 +151,4 @@ static ShotData *openShotData(Session *s){
         i==1?(TYMED_HGLOBAL|TYMED_ISTREAM):TYMED_HGLOBAL};
     return p;
 }
+static ShotData *openShotData(Session *s){return mapShotData(s,worker);}

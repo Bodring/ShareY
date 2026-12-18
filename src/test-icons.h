@@ -23,7 +23,7 @@ static BOOL testArchivePixels(FILE *log,int mode){
     for(int id=0;id<NROLE;id++){
         if(id==15||id==21)continue;
         int channels=0;
-        if(!iconPlane(id,mode,&channels)||channels!=(mode==6?4:1)){
+        if(!iconPlane(id,mode==8?1:mode,&channels)||(mode&&channels!=(mode==6?4:1))){
             fprintf(log,"Bad source: mode %d, role %d, channels %d\n",mode,id,channels);return FALSE;
         }
         for(unsigned i=0;i<ARRAYSIZE(sides);i++)for(unsigned j=0;j<ARRAYSIZE(ink);j++){
@@ -49,15 +49,50 @@ static BOOL testArchivePixels(FILE *log,int mode){
     }
     return mode!=6||chromatic;
 }
+// Compare the same caption at each pack setting, including the imported
+// sample. Keep the title bar's own style and hover effects in the comparison.
+static BOOL testHeaderPack(FILE *log){
+    int width=u(760),height=u(80),mode=ip.mode;
+    BITMAPINFO info={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=width,
+        .biHeight=-height,.biPlanes=1,.biBitCount=32}};
+    SIZE_T bytes=(SIZE_T)width*height*4;
+    HDC dc=CreateCompatibleDC(NULL);
+    void *bits=NULL,*reference=malloc(bytes);
+    HBITMAP bmp=dc?CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,NULL,0):NULL;
+    HGDIOBJ old=bmp?SelectObject(dc,bmp):NULL;
+    BOOL ok=old&&old!=HGDI_ERROR&&reference&&bits;
+    for(int style=0;ok&&style<9;style++){
+        int v[ARRAYSIZE(ui.edit.v)];CopyMemory(v,ui.edit.v,sizeof(v));selectCaption(v,style);
+        for(int hover=0;ok&&hover<2;hover++){
+            for(int pass=0;pass<2;pass++){
+                ip.mode=pass?mode:0;
+                ZeroMemory(bits,bytes);
+                int save=SaveDC(dc);
+                previewHeader(dc,760,v,hover);
+                RestoreDC(dc,save);GdiFlush();
+                if(pass)ok=!memcmp(bits,reference,bytes);
+                else CopyMemory(reference,bits,bytes);
+            }
+        }
+    }
+    ip.mode=mode;
+    if(old&&old!=HGDI_ERROR)SelectObject(dc,old);
+    if(bmp)DeleteObject(bmp);
+    if(dc)DeleteDC(dc);
+    free(reference);
+    fprintf(log,"Title bar mode %d, nine styles, idle + hover: %s\n",mode,ok?"identical":"FAILED");
+    return ok;
+}
 static BOOL testBuiltinArchives(HWND main,FILE *log){
-    static const LPCWSTR names[]={L"Pixelarticons",L"HackerNoon",L"Retro 16",L"Оптика"};
-    if(PK_BUILTINS!=6||packBuiltinIndex(3)!=-1)return FALSE;
+    static const LPCWSTR names[]={L"Pixelarticons",L"HackerNoon",L"Retro 16",L"Оптика",L"Windows · Segoe"};
+    if(PK_BUILTINS!=7||packBuiltinIndex(3)!=-1)return FALSE;
+    for(int mode=0;mode<=1;mode++){setPackMode(mode,NULL);readPack();if(!testArchivePixels(log,mode)||!testHeaderPack(log))return FALSE;}
     for(int j=0;j<(int)ARRAYSIZE(names);j++){
         int index=2+j,mode=4+j;
         if(packBuiltinIndex(mode)!=index)return FALSE;
         setPackMode(mode,NULL);readPack();
         if(ip.mode!=mode||!testPackMenu(main,index)||lstrcmpW(packTitle(PK_LIST),names[j]))return FALSE;
-        if(!testArchivePixels(log,mode))return FALSE;
+        if(!testArchivePixels(log,mode)||!testHeaderPack(log))return FALSE;
         packLabels();moveItems();preview(51+j);
         fprintf(log,"Mode %d: %d roles at 12, 14, 16, 20, 24 and 32 px, light and dark OK\n",mode,NROLE-2);
         fflush(log);
@@ -88,7 +123,7 @@ static int iconTest(void){
     if(ui.tab!=7)return 140;
     action(main,PK_ICONS);
     if(ui.tab!=LOOK_ICONS||!(GetWindowLongPtrW(GetDlgItem(main,PK_LIST),GWL_STYLE)&WS_VISIBLE))return 148;
-    if(!testBuiltinArchives(main,log))return 147;
+    preview(50);if(!testBuiltinArchives(main,log))return 147;
     setPackMode(1,NULL);
     if(ip.mode!=1||!testPackMenu(main,1)||!packBitmap(0,-1,16,RGB(240,240,240)))return 125;
     action(main,PK_LABELS);if(ui.rail!=78||!cfg.v[SIDEBAR_SLIM])return 126;
@@ -118,11 +153,11 @@ static int iconTest(void){
     if(!packDirectory(pack))return 131;
     importIcon(pack,L"ShareY Sample");
     if(!testWaitImport()||ip.mode!=2||lstrcmpW(ip.name,L"ShareY Sample")||!testPackMenu(main,-1))return 132;
-    if(!packBitmap(1,-1,16,ui.fg)||!ip.src[2].plane[1])return 133;
+    if(!packBitmap(1,-1,16,ui.fg)||!ip.src[2].plane[1]||!testHeaderPack(log))return 133;
     savePackValue(L"UI",L"PreviewIndex",L"3");readPack();
     if(GetPrivateProfileIntW(L"UI",L"PreviewIndex",0,ip.prefs)!=3||!packBitmap(arrow,-1,32,ui.fg))return 134;
     // Imported files must remain available after using each embedded collection.
-    for(int mode=4;mode<=7;mode++){
+    for(int mode=4;mode<=8;mode++){
         setPackMode(mode,NULL);
         if(ip.mode!=mode||!testPackMenu(main,mode-2)||!packBitmap(arrow,-1,16,ui.fg))return 148;
         setPackMode(2,L"ShareY Sample");readPack();
@@ -190,7 +225,7 @@ static int iconTest(void){
     ShowWindow(main,SW_HIDE);
     if(beforeLook.bitmap)return 157;
     fprintf(log,"Prism, paired Plex, Optics, hold comparison and focus loss OK\n");
-    fprintf(log,"Six built-in styles, legacy mode 3 -> Pixelarticons, legacy preview key preserved, template import and return, bad pack fallback, slim 52px OK\n");
+    fprintf(log,"Seven built-in styles, legacy mode 3 -> Pixelarticons, legacy preview key preserved, template import and return, bad pack fallback, slim 52px OK\n");
     measure(log,"icons");
     for(int j=0;j<200;j++){
         for(int k=0;k<NROLE;k++)packBitmap(k,-1,16+j%7,ui.fg);

@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <exception>
+#include <memory>
 #include <queue>
 #include "ExportPixels.h"
 
@@ -15,6 +17,15 @@ struct Bits {
         while(used>=8){bytes.push_back(uint8_t(pending));pending>>=8;used-=8;}
     }
     void align(){if(used)put(0,8-used);}
+    // An independently encoded block can begin partway through a byte.
+    void join(const Bits& part){
+        if(!used)bytes.insert(bytes.end(),part.bytes.begin(),part.bytes.end());
+        else{
+            bytes.reserve(bytes.size()+part.bytes.size()+1);
+            for(uint8_t b:part.bytes)put(b,8);
+        }
+        put(part.pending,part.used);
+    }
 };
 
 struct Symbol {
@@ -78,10 +89,11 @@ struct Deflate {
     std::vector<Token> tokens;
     unsigned s1=1,s2=0;
     int level,start=0;
+    bool quick=false;
     Bits bits;
     explicit Deflate(int compression):level(compression){
         data.reserve(window+block);
-        if(level){head.resize(65536);previous.resize(window);tokens.reserve(block);}
+        if(level){head.resize(65536);if(level>1)previous.resize(window);tokens.reserve(block);}
         bits.put(0x78,8);bits.put(level<2?1:level<6?94:level<8?156:218,8);
     }
     static unsigned hash(const uint8_t *p){
@@ -93,16 +105,22 @@ struct Deflate {
         int n=int(data.size());
         auto insert=[&](int i){
             unsigned h=hash(data.data()+i);
-            int prior=head[h];previous[i%window]=prior;head[h]=i;
+            if(level>1)previous[i%window]=head[h];
+            head[h]=i;
         };
-        for(int i=0;i<start&&i+2<n;i++)insert(i);
+        // At level one only the last hash position is examined. In quick mode
+        // reduce dictionary writes, without ever changing decoded pixels.
+        for(int i=0;i<start&&i+2<n;i+=quick?4:1)insert(i);
         for(int i=start;i<n;){
             int best=2,distance=0,maxLen=std::min(258,n-i);
             if(maxLen>=3){
                 int tries=depths[level];
-                for(int j=head[hash(data.data()+i)];j>=0&&i-j<=window&&tries--;j=previous[j%window]){
+                for(int j=head[hash(data.data()+i)];j>=0&&i-j<=window&&tries--;j=level==1?-1:previous[j%window]){
                     if(data[j+best]!=data[i+best])continue;
                     int len=0;
+                    if(maxLen>=16){
+                        while(len+16<=maxLen&&!std::memcmp(data.data()+j+len,data.data()+i+len,16))len+=16;
+                    }
                     while(len<maxLen&&data[j+len]==data[i+len])len++;
                     if(len>best){best=len;distance=i-j;if(best==maxLen)break;}
                 }
@@ -116,7 +134,10 @@ struct Deflate {
                 best=1;tokens.push_back({data[i],0,0,0});literals.freq[data[i]]++;
             }
             int end=i+best;
-            for(;i<end&&i+2<n;i++)insert(i);
+            if(quick&&best>8){
+                insert(i);insert(i+1);insert(i+2);
+                if(end+1<n)insert(end-1);
+            }else for(;i<end&&i+2<n;i++)insert(i);
             i=end;
         }
         literals.freq[256]=1;
@@ -159,16 +180,27 @@ struct Deflate {
         }
         literals.codes[256].emit(bits);
     }
-    template<class Sink> void flush(bool final,Sink& sink){
-        const int n=int(data.size())-start;
+    void checksum(const uint8_t *p,size_t n){
+        while(n){
+            size_t step=std::min(n,size_t(5552));
+            for(size_t i=0;i<step;i++){s1+=p[i];s2+=s1;}
+            s1%=65521;s2%=65521;
+            p+=step;n-=step;
+        }
+    }
+    template<class Sink> void emit(bool final,Sink& sink,Deflate& part){
+        const int n=int(part.data.size())-part.start;
         unsigned pending=bits.pending,used=bits.used;
         size_t mark=bits.bytes.size();
-        if(level&&n>=32)compress(final);
+        if(level&&n>=32){
+            if(&part==this)compress(final);
+            else bits.join(part.bits);
+        }
         if(!level||n<32||bits.bytes.size()-mark>=size_t(n)){
             bits.pending=pending;bits.used=used;bits.bytes.resize(mark);
             bits.put(final?1:0,3);bits.align();
             bits.put(n,16);bits.put(n^65535,16);
-            bits.bytes.insert(bits.bytes.end(),data.begin()+start,data.end());
+            bits.bytes.insert(bits.bytes.end(),part.data.begin()+part.start,part.data.end());
         }
         if(final){
             bits.align();
@@ -176,6 +208,10 @@ struct Deflate {
             for(int shift:{8,0})bits.put((s1>>shift)&255,8);
         }
         sink(bits.bytes.data(),bits.bytes.size());bits.bytes.clear();
+    }
+    template<class Sink> void flush(bool final,Sink& sink){
+        checksum(data.data()+start,data.size()-start);
+        emit(final,sink,*this);
         if(!final){
             start=level?window:0;
             if(start)std::memmove(data.data(),data.data()+data.size()-window,window);
@@ -185,12 +221,97 @@ struct Deflate {
     template<class Sink> void append(const uint8_t *p,size_t n,Sink& sink){
         while(n){
             if(data.size()==size_t(start+block))flush(false,sink);
-            size_t step=std::min({n,size_t(5552),size_t(start+block)-data.size()});
-            for(size_t i=0;i<step;i++){s1+=p[i];s2+=s1;}
-            s1%=65521;s2%=65521;
+            size_t step=std::min(n,size_t(start+block)-data.size());
             data.insert(data.end(),p,p+step);
             p+=step;n-=step;
         }
+    }
+};
+
+// Each block already rebuilds its dictionary from the preceding 32 KiB.
+// Compress those exact blocks on a bounded set of workers. Only the caller
+// joins bits, decides stored blocks and writes IDAT chunks, in source order.
+class PngBlocks {
+    struct Job {
+        Deflate part;
+        PTP_WORK work=nullptr;
+        std::exception_ptr error;
+        bool final=false;
+        static void CALLBACK run(PTP_CALLBACK_INSTANCE,void *context,PTP_WORK) noexcept {
+            auto& job=*static_cast<Job*>(context);
+            auto& d=job.part;
+            try{
+                size_t n=d.data.size()-d.start;
+                d.checksum(d.data.data()+d.start,n);
+                if(n>=32)d.compress(job.final);
+            }catch(...){job.error=std::current_exception();}
+        }
+        explicit Job(int level):part(level){work=CreateThreadpoolWork(run,this,nullptr);}
+        ~Job(){
+            if(work){
+                WaitForThreadpoolWorkCallbacks(work,TRUE);
+                CloseThreadpoolWork(work);
+            }
+        }
+    };
+    std::array<std::unique_ptr<Job>,8> slots;
+    int count=0,first=0,busy=0;
+    Deflate& writer;
+    template<class Sink> void collect(Sink& sink){
+        auto& job=*slots[first];
+        WaitForThreadpoolWorkCallbacks(job.work,FALSE);
+        if(job.error)std::rethrow_exception(job.error);
+        auto& d=job.part;
+        // Concatenate Adler-32 values. Each part begins at (1,0).
+        constexpr unsigned mod=65521;
+        size_t n=d.data.size()-d.start;
+        writer.s2=unsigned((writer.s2+d.s2+n*((writer.s1+mod-1)%mod))%mod);
+        writer.s1=(writer.s1+d.s1+mod-1)%mod;
+        writer.emit(job.final,sink,d);
+        first=(first+1)%count;--busy;
+    }
+    template<class Sink> void submit(bool final,Sink& sink){
+        if(busy==count)collect(sink);
+        auto& job=*slots[(first+busy)%count];
+        auto& d=job.part;
+        d.bits.bytes.clear();d.bits.used=d.bits.pending=0;
+        d.s1=1;d.s2=0;d.quick=writer.quick;
+        d.start=writer.start;d.data.swap(writer.data);
+        if(!final){
+            writer.start=Deflate::window;
+            writer.data.assign(d.data.end()-Deflate::window,d.data.end());
+        }
+        job.final=final;
+        SubmitThreadpoolWork(job.work);
+        ++busy;
+    }
+public:
+    PngBlocks(Deflate& d,size_t bytes):writer(d){
+        if(!d.level||bytes<512*1024)return;
+        int jobs=std::min({int(slots.size()),int(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS))-1,
+                           int(bytes/(256*1024))});
+        if(jobs<2)return;
+        try{
+            for(;count<jobs;count++){
+                slots[count]=std::make_unique<Job>(d.level);
+                if(!slots[count]->work)break;
+            }
+        }catch(const std::bad_alloc&){/* A smaller pool or serial encoding is fine. */}
+        if(count<2)count=0;
+    }
+    template<class Sink> void append(const uint8_t *p,size_t n,Sink& sink){
+        if(!count){writer.append(p,n,sink);return;}
+        while(n){
+            if(writer.data.size()==size_t(writer.start+Deflate::block))submit(false,sink);
+            size_t step=std::min(n,size_t(writer.start+Deflate::block)-writer.data.size());
+            writer.data.insert(writer.data.end(),p,p+step);
+            p+=step;n-=step;
+        }
+    }
+    template<class Sink> void finish(Sink& sink){
+        if(!count){writer.flush(true,sink);return;}
+        submit(true,sink);
+        while(busy)collect(sink);
     }
 };
 
@@ -207,8 +328,28 @@ inline uint32_t crc(uint32_t value,const uint8_t *p,size_t n){
     for(size_t i=0;i<n;i++)value=table[(value^p[i])&255]^(value>>8);
     return value;
 }
+// Most screen captures are opaque BGRA. Pack 16 pixels into exactly
+// 48 RGB bytes without reading row padding or the next scanline.
+#if defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__))
+__attribute__((target("ssse3"))) inline int packScreenRGB(const uint32_t *src,int width,uint8_t *dst){
+    const __m128i mask=_mm_setr_epi8(2,1,0,6,5,4,10,9,8,14,13,12,-1,-1,-1,-1);
+    int x=0;
+    for(;x+16<=width;x+=16,dst+=48){
+        auto in=reinterpret_cast<const __m128i*>(src+x);
+        auto a=_mm_shuffle_epi8(_mm_loadu_si128(in),mask);
+        auto b=_mm_shuffle_epi8(_mm_loadu_si128(in+1),mask);
+        auto c=_mm_shuffle_epi8(_mm_loadu_si128(in+2),mask);
+        auto d=_mm_shuffle_epi8(_mm_loadu_si128(in+3),mask);
+        auto out=reinterpret_cast<__m128i*>(dst);
+        _mm_storeu_si128(out,_mm_or_si128(a,_mm_slli_si128(b,12)));
+        _mm_storeu_si128(out+1,_mm_or_si128(_mm_srli_si128(b,4),_mm_slli_si128(c,8)));
+        _mm_storeu_si128(out+2,_mm_or_si128(_mm_srli_si128(c,8),_mm_slli_si128(d,4)));
+    }
+    return x;
+}
+#endif
 template<class Sink>
-void png(Pixels src,int percent,int filter,int compression,Sink&& write){
+void png(Pixels src,int percent,int filter,int compression,Sink&& write,bool simple=false){
     if(compression<0||compression>9)throw Invalid;
     auto size=sizeFor(src,percent,filter,true);
     Rows rows(src,size,filter);
@@ -227,14 +368,21 @@ void png(Pixels src,int percent,int filter,int compression,Sink&& write){
                     8,uint8_t(src.opaque?2:6),0,0,0};
     chunk("IHDR",head,sizeof(head));chunk("sRGB",head,1);
     auto idat=[&](const uint8_t *buf,size_t length){chunk("IDAT",buf,length);};
-    Deflate encoder(compression);
+    Deflate encoder(compression);encoder.quick=simple&&compression==1;
     const int channels=src.opaque?3:4;
+    PngBlocks blocks(encoder,size_t(1+size.width*channels)*size.height);
     std::vector<uint32_t> pixels(size.width);
     std::vector<uint8_t> raw(1+size.width*channels),prior(raw.size()),filtered(raw.size());
     for(int y=0;y<size.height;y++){
-        rows.render(y,pixels.data());
-        size_t at=1;
-        for(auto c:pixels){
+        const uint32_t *line=src.w==size.width&&src.h==size.height?src.row(y):nullptr;
+        if(!line){rows.render(y,pixels.data());line=pixels.data();}
+        int first=0;
+#if defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__))
+        if(src.opaque&&__builtin_cpu_supports("ssse3"))first=packScreenRGB(line,size.width,raw.data()+1);
+#endif
+        size_t at=1+first*3;
+        for(int x=first;x<size.width;x++){
+            auto c=line[x];
             unsigned a=c>>24;
             for(int shift:{16,8,0}){
                 unsigned v=(c>>shift)&255;
@@ -243,7 +391,14 @@ void png(Pixels src,int percent,int filter,int compression,Sink&& write){
             }
             if(!src.opaque)raw[at++]=uint8_t(a);
         }
-        if(!compression){encoder.append(raw.data(),raw.size(),idat);continue;}
+        if(!compression){blocks.append(raw.data(),raw.size(),idat);continue;}
+        if(simple){
+            // Fixed Sub, no previous-row dependency. Preserve every channel.
+            filtered[0]=1;
+            for(int k=1;k<=channels;k++)filtered[k]=raw[k];
+            for(size_t j=1+channels;j<raw.size();j++)filtered[j]=uint8_t(raw[j]-raw[j-channels]);
+            blocks.append(filtered.data(),filtered.size(),idat);continue;
+        }
         int up=0,sub=0;
         for(size_t j=1+channels;j<raw.size();j+=29){
             up+=std::abs(raw[j]-prior[j]);sub+=std::abs(raw[j]-raw[j-channels]);
@@ -254,10 +409,10 @@ void png(Pixels src,int percent,int filter,int compression,Sink&& write){
         int offset=vertical?0:channels;
         for(int k=1;k<=offset;k++)filtered[k]=raw[k];
         for(size_t j=1+offset;j<raw.size();j++)filtered[j]=uint8_t(raw[j]-other[j-offset]);
-        encoder.append(filtered.data(),filtered.size(),idat);
+        blocks.append(filtered.data(),filtered.size(),idat);
         prior.swap(raw);
     }
-    encoder.flush(true,idat);
+    blocks.finish(idat);
     chunk("IEND",nullptr,0);
 }
 }

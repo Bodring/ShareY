@@ -61,3 +61,9 @@ common/info
 common/undo
 common/redo
 common/delete
+common/star
+common/star-filled
+common/folder-add
+sharey/copy-text
+sharey/pin
+sharey/pin-filled

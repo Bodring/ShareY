@@ -1,13 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6aa6f0"/><stop offset=".6" stop-color="#b5d4ff"/><stop offset="1" stop-color="#e2eeff"/></linearGradient>
-    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#70ab7b"/><stop offset="1" stop-color="#246642"/></linearGradient>
-    <linearGradient id="copy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8e8fa"/><stop offset=".45" stop-color="#bbd5ee"/><stop offset="1" stop-color="#8eb5df"/></linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#94b5da"/><stop offset="1" stop-color="#678fbc"/></linearGradient>
-  </defs>
-    <path d="M1.5 4V1.5H4M5 1.5h2M8 1.5h2.5V4M1.5 5v2M1.5 8v2.5H4" fill="none" stroke="#638bb4"/>
-  <rect x="5.5" y="5.5" width="10" height="10" rx=".5" fill="url(#sky)"/>
-  <path d="M6 15V12.5L9 10L11 11.5L13.5 9.5L15 10.5V15Z" fill="url(#hill)"/>
-  <rect x="5.5" y="5.5" width="10" height="10" rx=".5" fill="none" stroke="url(#edge)"/>
-  <path d="M6.5 14.5v-8h8" fill="none" stroke="#ffffff" stroke-opacity=".85"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fbff"/><stop offset="1" stop-color="#a7b6cc"/></linearGradient>
+<linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4ad"/><stop offset="1" stop-color="#efb345"/></linearGradient>
+</defs>
+<path d="M7 12Q10 11 9 8L8 5Q8 2 12 2T16 5L15 8Q14 11 17 12Z" fill="url(#yellow)" stroke="#ab762a" stroke-width="1.6"/>
+<rect x="4" y="12" width="16" height="6" rx="1.5" fill="url(#grey)" stroke="#63748d" stroke-width="1.7"/>
+<path d="M4 21h16" stroke="#3879b8" stroke-width="2.5"/>
+
 </svg>

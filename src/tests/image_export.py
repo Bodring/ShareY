@@ -108,4 +108,16 @@ assert encode(src, 1, 2, 100) == encode(src, 1)
 encode(src, 10, fail=True)
 encode(src, 1, mode=4, fail=True)
 encode(src, 1, scale=801, fail=True)
+
+# Cross the parallel threshold and alternate stored and Huffman blocks.
+for w, h in ((679, 257), (680, 257), (21845, 13), (1920, 389)):
+    stride = w * 4
+    raw = b''.join(rng.randbytes(stride) if (y * w * 3 // 85000) % 2
+                   else bytes([y % 256, 20, 30, 255]) * w for y in range(h))
+    pixels = Pixels(w, h, raw)
+    expected = rgb(raw)
+    for level in (1, 9):
+        first = encode(pixels, level)
+        assert decode(first) == (w, h, expected)
+        assert encode(pixels, level) == first
 print('PNG CRC, zlib, 10 compression levels, RGB/RGBA, stride, thumbnail, scaling, auto and bounds OK')

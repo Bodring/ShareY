@@ -63,7 +63,8 @@ static struct {
     BOOL switching,contrast,pressed,settingCorners,regionCorners,ownsClip;
     int cornerPref;
     SYWorkspaceLayout workspace;
-    Item items[320];int n,tab,unit,cw,ch,offset,left,right,rail,railScroll,hover,sampleFocus;
+    // Includes on-demand toolbar and storage controls, independent of visit order.
+    Item items[384];int n,tab,unit,cw,ch,offset,left,right,rail,railScroll,hover,sampleFocus;
     HFONT body,number,title,heading,brand,small,symbol,crumbParent,crumbCurrent,label,labelSmall;
     COLORREF activePage,activeRail,activeBar,onAccent;
     HBRUSH field;HWND tips;
@@ -600,7 +601,10 @@ static void moveItems(void){
         Item a=ui.items[i];int x=a.x,y=a.y,width=a.cx;
         BOOL visible=a.tab<0||a.tab==ui.tab;
         if(ui.tab==LOOK_THEMES&&a.id>=MODEBTN&&a.id<=MODEBTN+2){visible=TRUE;y=318;}
-        if(a.id==AFTER_CLEAR&&!ui.edit.v[COPY])visible=FALSE;
+        if(a.id==SPACE_TEXT&&!ui.edit.v[QUICK])visible=FALSE;
+        if((a.id==LENS_ZOOM||a.id==LENS_GRID)&&!ui.edit.v[MAGNIFIER])visible=FALSE;
+        if((a.id==AFTER_DOUBLE||a.id==AFTER_COMPACT)&&!ui.edit.after.show)visible=FALSE;
+        if((a.id==AFTER_CLEAR||a.id==FAST_PNG)&&!ui.edit.v[COPY])visible=FALSE;
         if(a.id>=AFTER_CORNER&&a.id<=AFTER_SECONDS&&!ui.edit.after.show)visible=FALSE;
         if(a.id==OPT+WARM_SECONDS&&!ui.edit.v[KEEP_WARM])visible=FALSE;
         if(a.id==OPT+TOOLBAR&&ui.edit.v[TOOLBAR_LINKED])visible=FALSE;
@@ -864,11 +868,11 @@ static void paintMain(HWND w,HDC d){
     case BAR_PAGE:barPaint(d);break;
     case 1:
         captureSample(d);
-        row(d,206,40,P(36),NULL,220);
+        row(d,206,40,P(36),NULL,410);
         row(d,246,40,T(113),NULL,72);
-        row(d,286,40,T(275),NULL,190);
+        row(d,286,40,T(275),NULL,404);
         row(d,326,40,T(114),NULL,90);
-        row(d,366,40,T(115),NULL,90);
+        row(d,366,40,T(115),NULL,ui.edit.v[MAGNIFIER]?340:90);
         row(d,406,40,T(152),NULL,90);
         row(d,446,40,T(117),NULL,90);
         textAt(d,X,491,R-X-212,31,T(154),ui.heading,ui.fg,0);
@@ -888,9 +892,15 @@ static void paintMain(HWND w,HDC d){
     case 3:
         afterSample(d);
         row(d,184,52,storageWord(4),storageWord(storageFailed?5:!ui.edit.v[SAVE]?8:1+storageMode),268);
-        row(d,236,52,T(124),T(164),ui.edit.v[COPY]?268:90);
+        {
+            static const LPCWSTR sizeWarning[]={L"Быстрый PNG может увеличить размер файла",L"Fast PNG may produce larger files",
+                L"Schnelles PNG kann größere Dateien erzeugen",L"PNG rápido puede generar archivos más grandes",
+                L"Le PNG rapide peut produire de plus gros fichiers",L"快速 PNG 可能增加文件大小"};
+            row(d,236,52,T(124),ui.edit.fastPng&&ui.edit.v[COPY]?sizeWarning[currentLanguage]:T(164),ui.edit.v[COPY]?268:90);
+        }
         row(d,288,52,afterWord(AW_PREVIEW),ui.edit.after.show?NULL:afterWord(AW_DRAG),ui.edit.after.show?440:90);
-        section(d,348,T(165));
+        if(ui.edit.after.show)row(d,337,40,afterWord(AW_DOUBLE),NULL,554);
+        else section(d,348,T(165));
         row(d,377,37,T(125),NULL,90);
         row(d,414,37,T(167),NULL,90);
         section(d,455,T(254));
@@ -1030,6 +1040,24 @@ static void drawButton(DRAWITEMSTRUCT *d){
         surfaceBox(dc,0,0,w,h,curve,active?mix(fill,ui.activePage,noOutline()?22:12):fill,active?ui.activePage:hover?ui.dim:ui.edge,raised,ui.pressed);
         if(active)textAt(dc,7,0,20,h,L"\xE73E",ui.symbol,ui.activePage,DT_CENTER);
         textAt(dc,17,0,w-34,h,surfaceWord(raised),ui.body,active?ui.activePage:ui.fg,DT_CENTER);
+    }else if(id>=REGION_DIM&&id<=SPACE_TEXT){
+        WCHAR value[80];
+        if(id==REGION_DIM)StringCchPrintfW(value,80,L"%s  %d%%",afterWord(AW_DIM),ui.edit.dimPercent);
+        else StringCchPrintfW(value,80,L"%s  %s",(id==AUTO_BAR?ui.edit.autoBar:id==SPACE_TEXT?ui.edit.spaceText:ui.edit.fastPng)?L"✓":L"○",afterWord(AW_DIM+id-REGION_DIM));
+        buttonBox(dc,0,0,w,h,curve,hover?ui.hi:fill,hover?ui.activePage:ui.edge,FALSE);
+        if(id==REGION_DIM){
+            int pos=12+MulDiv(w-24,ui.edit.dimPercent,90);
+            textAt(dc,2,0,w-4,h-8,value,ui.small,ui.fg,DT_CENTER);
+            drawRect(dc,12,h-8,w-24,2,ui.edge);
+            if(pos>12)drawRect(dc,12,h-8,pos-12,2,ui.activePage);
+            glyphBox(dc,pos-4,h-11,8,8,4,ui.activePage,ui.activePage);
+        }else textAt(dc,2,0,w-4,h,value,ui.body,ui.fg,DT_CENTER);
+    }else if(id==LENS_ZOOM||id==LENS_GRID||id==AFTER_COMPACT){
+        WCHAR value[80];
+        if(id==LENS_ZOOM)StringCchPrintfW(value,80,L"%d×",ui.edit.lensZoom);
+        else StringCchPrintfW(value,80,L"%s  %s",(id==LENS_GRID?ui.edit.lensGrid:ui.edit.after.compact)?L"✓":L"○",afterWord(id==LENS_GRID?AW_GRID:AW_COMPACT));
+        buttonBox(dc,0,0,w,h,curve,hover?ui.hi:fill,hover?ui.activePage:ui.edge,FALSE);
+        textAt(dc,0,0,w,h,value,ui.body,ui.fg,DT_CENTER);
     }else if(id==AFTER_SHOW){
         drawSwitch(dc,(int)slot-1,ui.edit.after.show,heat);
     }else if(id==FILL_SELECTION){
@@ -1214,15 +1242,15 @@ static BOOL pickOption(int id){
     if(id==OPT+FRAME_RATIO)count=5;
     int afterValues[29];
     if(afterOption(id)){
-        count=id==AFTER_CLEAR?6:id==AFTER_CORNER?4:id==AFTER_WIDTH?11:29;
+        count=id==AFTER_DOUBLE?5:id==AFTER_CLEAR?6:id==AFTER_CORNER?4:id==AFTER_WIDTH?11:29;
         for(int i=0;i<count;i++)afterValues[i]=id==AFTER_CLEAR?syClipboardInterval(i-1):
-            id==AFTER_CORNER?i:id==AFTER_WIDTH?280+i*20:i+2;
+            (id==AFTER_DOUBLE||id==AFTER_CORNER)?i:id==AFTER_WIDTH?280+i*20:i+2;
         presets=afterValues;
     }
     if(!count||count>(int)ARRAYSIZE(optionList)){releaseUnusedFonts(cfg.v[FACE_OPT],cfg.v[HEAD_FACE]);return FALSE;}
     HMENU menu=CreatePopupMenu();if(!menu){releaseUnusedFonts(cfg.v[FACE_OPT],cfg.v[HEAD_FACE]);return FALSE;}
     int current=afterOption(id)?afterValue(&ui.edit.after,id):id==OPT+THEME?themeFor(&ui.edit):ui.edit.v[id==OUT_PRESET?EXPORT_SCALE:id==PRESET?SCALE:id-OPT];
-    optionWidth=id==AFTER_CORNER?186:(id==OPT+THEME||id==OPT+LANG_OPT||fontChoice)?235:presets?104:248;
+    optionWidth=id==AFTER_DOUBLE?240:id==AFTER_CORNER?186:(id==OPT+THEME||id==OPT+LANG_OPT||fontChoice)?235:presets?104:248;
     MENUINFO mi={0};mi.cbSize=sizeof(mi);mi.fMask=MIM_BACKGROUND;mi.hbrBack=ui.field;
     SetMenuInfo(menu,&mi);
     for(int i=0;i<count;i++){
@@ -1437,6 +1465,20 @@ static void action(HWND w,int id){
         }
         styleUI();moveItems();return;
     }
+    if(id==LENS_ZOOM||id==LENS_GRID||id==AFTER_COMPACT){
+        if(id==LENS_ZOOM)ui.edit.lensZoom=ui.edit.lensZoom>=12?6:ui.edit.lensZoom+2;
+        else if(id==LENS_GRID)ui.edit.lensGrid=!ui.edit.lensGrid;
+        else ui.edit.after.compact=!ui.edit.after.compact;
+        repaint();requestSave();return;
+    }
+    if(id>=REGION_DIM&&id<=SPACE_TEXT){
+        if(id==REGION_DIM)ui.edit.dimPercent=(ui.edit.dimPercent+1)%91;
+        else if(id==SPACE_TEXT)ui.edit.spaceText=!ui.edit.spaceText;
+        else if(id==AUTO_BAR)ui.edit.autoBar=!ui.edit.autoBar;
+        else ui.edit.fastPng=!ui.edit.fastPng;
+        repaint();requestSave();return;
+    }
+    if(id==AFTER_SAMPLE){if(saveChanged()&&!sampleCard())report(w,T(68));return;}
     if(id==AFTER_SHOW){ui.edit.after.show=!ui.edit.after.show;moveItems();requestSave();return;}
     if(id==STORAGE_OPEN){if(saveChanged())changePage(STORAGE_PAGE);return;}
     if(id>=STORE_MODE&&id<STORE_LAST){storeAction(id);return;}
@@ -1471,7 +1513,7 @@ static void action(HWND w,int id){
     else if((id>=OPT&&id<=OPT+KEYS)||id==OPT+CAPTURE_SOUND||id==OPT+ACTION_SOUND||id==OPT+TOOLBAR_LINKED||id==OPT+KEEP_WARM||isExtraToggle(id)){
         int k=id-OPT;
         if((k==COPY||k==SAVE)&&ui.edit.v[k]&&!ui.edit.v[k==COPY?SAVE:COPY]){report(w,T(208));return;}
-        ui.edit.v[k]=!ui.edit.v[k];if(k==SHOW_LOGO||k==SHOW_TITLE)packLabels();if(k==COPY||k==TOOLBAR_LINKED||k==KEEP_WARM||k==QUICK||isExtraToggle(id))moveItems();else repaint();}
+        ui.edit.v[k]=!ui.edit.v[k];if(k==SHOW_LOGO||k==SHOW_TITLE)packLabels();if(k==COPY||k==MAGNIFIER||k==TOOLBAR_LINKED||k==KEEP_WARM||k==QUICK||isExtraToggle(id))moveItems();else repaint();}
     else if(id==OPT+THEME||id==OPT+WARM_SECONDS||id==OPT+LANG_OPT||(id==OPT+FACE_OPT||id==OPT+HEAD_FACE)||id==PRESET||isExtraOption(id)||afterOption(id)){
         if(!pickOption(id))return;
     }

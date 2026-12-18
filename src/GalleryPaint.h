@@ -8,7 +8,9 @@ static void alButton(HDC d,int id,int k,int x,int y,int w,LPCWSTR text,BOOL symb
     BOOL hot=alHit(id,k,x,y,w,31);
     COLORREF fill=on?mix(ui.bg,ui.accent,14):hot?ui.hi:ui.fill;
     buttonBox(d,x,y,w,31,radiusFor(31),fill,on?ui.activePage:hot?ui.edge:fill,on);
-    if(symbol&&(id==AH_ROOT||id==AH_REFRESH)&&packDraw(d,id==AH_ROOT?L"common/open-folder":L"common/refresh",
+    LPCWSTR role=id==AH_ROOT?L"common/open-folder":id==AH_REFRESH?L"common/refresh":id==AH_PREV?L"common/back":
+        id==AH_NEXT?L"common/forward":id==AH_CANCEL?L"common/close":id==AH_ACTIONS||id==AH_SET?L"common/menu":NULL;
+    if(symbol&&role&&packDraw(d,role,
         u(x+(w-15)/2),u(y+8),u(15),hot?ui.activePage:ui.fg))return;
     textAt(d,x+4,y,w-8,31,text,symbol?ui.symbol:ui.body,on?ui.activePage:ui.fg,DT_CENTER);
 }
@@ -79,7 +81,8 @@ static void alDrawTile(HDC d,int i,int x,int y,int w,int h){
     }
     if(showStar){
         box(d,x+w-33,y+6,27,25,min(8,r),ui.side,ui.edge);
-        textAt(d,x+w-33,y+6,27,25,f->tags&1?L"\xE735":L"\xE734",ui.symbol,star||f->tags&1?ui.activePage:ui.fg,DT_CENTER);
+        if(!packDraw(d,f->tags&1?L"common/star-filled":L"common/star",u(x+w-28),u(y+10),u(17),star||f->tags&1?ui.activePage:ui.fg))
+            textAt(d,x+w-33,y+6,27,25,f->tags&1?L"\xE735":L"\xE734",ui.symbol,star||f->tags&1?ui.activePage:ui.fg,DT_CENTER);
     }
     if(showCheck){
         COLORREF fill=f->selected?ui.activePage:check?mix(ui.side,ui.activePage,22):ui.side;

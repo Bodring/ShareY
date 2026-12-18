@@ -7,7 +7,7 @@ static struct {
     int scale,scroll,rows,focus,hover,down,warning,wheel,grab;
     BarPrefs p;
     WPARAM consume;
-    BOOL editing;
+    BOOL editing,resetPosition;
     WCHAR number[4];
 } bo;
 static BOOL optionsVisible(void){return !IsRectEmpty(&bo.box);}
@@ -93,6 +93,7 @@ static void boApply(HWND w){
     int width=lb.box.right-lb.box.left,height=lb.box.bottom-lb.box.top;
     int x=max(lb.work.left,min((previous.left+previous.right-width)/2,lb.work.right-width));
     int y=max(lb.work.top,min(previous.top,lb.work.bottom-height));
+    if(bo.resetPosition){x=lb.box.left;y=lb.box.top;lb.manual=FALSE;}
     int dx=x-lb.box.left,dy=y-lb.box.top;
     OffsetRect(&lb.box,dx,dy);
     for(int k=1;k<LB_BODY;k++)if(!IsRectEmpty(&lb.key[k]))OffsetRect(&lb.key[k],dx,dy);
@@ -135,7 +136,7 @@ static void boChange(HWND w,int key){
     }else if(key==BO_LINK)bo.p.link=!bo.p.link;
     else if(key==BO_CONTRAST)bo.p.contrast=!bo.p.contrast;
     else if(key>=BO_ALL&&key<=BO_RESET){
-        barPreset(&bo.p,key);
+        barPreset(&bo.p,key);if(key==BO_RESET)bo.resetPosition=TRUE;
         boFocus(0);
     }
     barRedraw(w,bo.box);

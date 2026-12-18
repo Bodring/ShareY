@@ -11,7 +11,8 @@ try {
    }
    & .\compile-engine.ps1
    foreach($pack in 'Classic','Mono','Pixelarticons','HackerNoon','Retro16','Optics'){
-     $process=Start-Process -WindowStyle Hidden -PassThru -Wait -FilePath '..\engine\LiteCapture.exe' -WorkingDirectory $PSScriptRoot -ArgumentList "--make-icons IconSources\$pack ..\engine\$pack.syi"
+     $icons=if($pack -eq "Classic"){"IconSources\WindowsClassic"}else{"IconSources\$pack"}
+     $process=Start-Process -WindowStyle Hidden -PassThru -Wait -FilePath '..\engine\LiteCapture.exe' -WorkingDirectory $PSScriptRoot -ArgumentList "--make-icons $icons ..\engine\$pack.syi"
      if($process.ExitCode -ne 0){throw "Icon compiler failed for $pack (exit $($process.ExitCode))"}
    }
  }

@@ -57,7 +57,7 @@ static BOOL alEligible(const AlRecord *r,ULONGLONG now){
 
 // Per-item sink, scoped to this synchronous shell operation. Veto a direct
 // delete or a file/profile change between queueing and the shell callback.
-typedef struct { IFileOperationProgressSink iface;const AlRecord *record;ULONGLONG now;BOOL recycled; } AlGuard;
+typedef struct { IFileOperationProgressSink iface;const AlRecord *record;ULONGLONG now;BOOL recycled,manual; } AlGuard;
 typedef IFileOperationProgressSink AlSink;
 static ULONG WINAPI alGuardRef(AlSink *s){(void)s;return 1;}
 static HRESULT WINAPI alGuardQuery(AlSink *s,REFIID id,void **out){
@@ -68,7 +68,7 @@ static HRESULT WINAPI alGuardQuery(AlSink *s,REFIID id,void **out){
 static HRESULT WINAPI alBeforeTrash(AlSink *s,DWORD flags,IShellItem *item){
     AlGuard *g=(AlGuard*)s;PWSTR path=NULL;
     if(!(flags&TSF_DELETE_RECYCLE_IF_POSSIBLE)||FAILED(IShellItem_GetDisplayName(item,SIGDN_FILESYSPATH,&path)))return E_ABORT;
-    BOOL ok=!_wcsicmp(path,g->record->path)&&alEligible(g->record,g->now);
+    BOOL ok=!_wcsicmp(path,g->record->path)&&(g->manual?alUnchanged(g->record):alEligible(g->record,g->now));
     CoTaskMemFree(path);return ok?S_OK:E_ABORT;
 }
 static HRESULT WINAPI alAfterTrash(AlSink *s,DWORD flags,IShellItem *item,HRESULT hr,IShellItem *dest){
@@ -78,17 +78,17 @@ static HRESULT WINAPI alAfterTrash(AlSink *s,DWORD flags,IShellItem *item,HRESUL
 static HRESULT WINAPI alGuardOk(AlSink *s){(void)s;return S_OK;}
 static HRESULT WINAPI alGuardFinish(AlSink *s,HRESULT hr){(void)s;return hr;}
 static HRESULT WINAPI alGuardProgress(AlSink *s,UINT total,UINT done){(void)s;(void)total;(void)done;return S_OK;}
-static BOOL alTrash(const AlRecord *r,ULONGLONG now){
+static BOOL alTrashChecked(const AlRecord *r,ULONGLONG now,BOOL manual){
     static IFileOperationProgressSinkVtbl methods={
         .QueryInterface=alGuardQuery,.AddRef=alGuardRef,.Release=alGuardRef,
         .StartOperations=alGuardOk,.FinishOperations=alGuardFinish,
         .PreDeleteItem=alBeforeTrash,.PostDeleteItem=alAfterTrash,.UpdateProgress=alGuardProgress,
         .ResetTimer=alGuardOk,.PauseTimer=alGuardOk,.ResumeTimer=alGuardOk
     };
-    AlGuard guard={{&methods},r,now,FALSE};
+    AlGuard guard={{&methods},r,now,FALSE,manual};
     WCHAR volume[]={r->path[0],L':',L'\\',0};
     SHQUERYRBINFO bin={.cbSize=sizeof(bin)};
-    if(!alEligible(r,now)||FAILED(SHQueryRecycleBinW(volume,&bin))||
+    if(!(manual?alUnchanged(r):alEligible(r,now))||FAILED(SHQueryRecycleBinW(volume,&bin))||
        FAILED(CoInitializeEx(NULL,COINIT_APARTMENTTHREADED)))return FALSE;
     IFileOperation *op=NULL;IShellItem *item=NULL;
     DWORD flags=FOFX_RECYCLEONDELETE|FOFX_EARLYFAILURE|FOF_ALLOWUNDO|FOF_NOERRORUI|
@@ -102,6 +102,7 @@ static BOOL alTrash(const AlRecord *r,ULONGLONG now){
     if(op)IFileOperation_Release(op);
     CoUninitialize();return ok&&!aborted&&guard.recycled;
 }
+static BOOL alTrash(const AlRecord *r,ULONGLONG now){return alTrashChecked(r,now,FALSE);}
 static BOOL alLedgerIO(AlLedger *list,BOOL save){
     WCHAR path[MAX_PATH],tmp[MAX_PATH];
     if(!alSafeDir(dataDir)||FAILED(StringCchPrintfW(path,MAX_PATH,L"%s\\captures-v1.bin",dataDir))||

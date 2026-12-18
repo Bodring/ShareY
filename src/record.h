@@ -335,6 +335,7 @@ static void recFinish(BOOL shutdown){
         if(!MoveFileExW(rec.gif||rec.joining?rec.stage:part,rec.output,MOVEFILE_WRITE_THROUGH)){
             rec.ownsStage=FALSE;break;
         }
+        if(!testing)rememberOutput(rec.output);
         recCleanStage();ok=TRUE;break;
     }
     BOOL discarded=rec.cancelled;int issue=rec.failure;

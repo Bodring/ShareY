@@ -182,7 +182,7 @@ static int alWhich(int key){
     return -1;
 }
 static void alResetView(void){
-    alClearCopy();alCancelJob(&al->lookup);
+    alClearCopy();alResetSearch();
     alResume.month=0;*alResume.path=0;
     al->scrub=al->scroll=al->pad=al->scrollBack=0;al->dirty=TRUE;al->version++;al->focus=al->anchor=NULL;al->at=0;al->calendar=0;
     al->jump=NULL;al->findDate=0;al->hoverMonth=-1;al->chooseYear=FALSE;al->under=-1;alRedraw();

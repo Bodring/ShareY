@@ -66,6 +66,10 @@ internal static partial class LiteCapture {
     static int WholePercent()=>Flag("ScaleAll",false)?ExportPercent():100;
     static void Finish(SKBitmap image,string process,int percent=100,bool transparentCrop=false){
         if(image==null||image.IsEmpty) throw new InvalidOperationException("Не удалось получить изображение.");
+        if((AfterFlags&AF_TEXT_ONLY)!=0&&ReadInt(12)==0){
+            using var textPng=NativeExport.Png(image);
+            PublishPreview(image,textPng);return;
+        }
         // Only the final, cropped and redacted pixels enter the resampler.
         bool save=Flag("Save"),copy=Flag("Copy");
         int format=transparentCrop?0:Number("Format",2,0,2);
@@ -78,21 +82,42 @@ internal static partial class LiteCapture {
     static void FinishReady(SKBitmap image,string process,bool save,bool copy,int format,Action<SKBitmap,SKData,bool> writer=null){
         Exception issue=null;
         int flags=AfterFlags;
-        bool expires=copy&&(flags&2)!=0,preview=(flags&1)!=0;
+        bool expires=copy&&(flags&AF_EXPIRE)!=0,preview=(flags&AF_PREVIEW)!=0;
         SKData png=null;
         try{
+            if(copy)try{
+                bool simple=(flags&AF_FAST_PNG)!=0&&(long)image.Width*image.Height>=2000000;
+                int compression=save&&format!=1?Number("Compression",1,0,9):1;
+                png=NativeExport.Encode(image,new NativeExport.Settings(0,100,compression,2048),simple);
+                if(shared!=IntPtr.Zero&&ReadInt(12)==0){
+                    var gate=Marshal.ReadIntPtr(shared,688);
+                    if(gate!=IntPtr.Zero){
+                        // Re-read the publication result after the tray has
+                        // closed the clipboard. On contention CopyResult retries.
+                        if(WaitForSingleObject(gate,3000)!=0)throw new IOException("Clipboard timeout");
+                        flags=AfterFlags;
+                    }
+                }
+                if((flags&AF_EARLY_DIB)!=0&&ReadInt(12)==0)SupplyPng(png);
+                else (writer??CopyResult)(image,png,expires);
+            }catch(Exception e){
+                if((flags&AF_EARLY_DIB)!=0||(shared!=IntPtr.Zero&&Marshal.ReadIntPtr(shared,688)!=IntPtr.Zero))
+                    CompletePng(-1);
+                issue=e;
+            }
+            if(preview&&png!=null&&!testing){
+                // Copy and preview can finish before filesystem or network I/O.
+                preview=false;
+                try{PublishPreview(image,png);}catch(Exception e){issue??=e;}
+            }
             if(save){
                 // Share a single PNG with the file, clipboard and preview. If the
                 // in-memory path fails, still try the streaming file writer.
-                if(format!=1&&(copy||preview))try{
+                if(png==null&&format!=1&&preview)try{
                     png=NativeExport.Encode(image,new NativeExport.Settings(0,100,Number("Compression",1,0,9),2048));
                 }catch(IOException){}catch(InvalidOperationException){}catch(OutOfMemoryException){}
-                try{Save(image,Folder(),process,format,Number("Threshold",2048,1,100000),png);}catch(Exception e){issue=e;}
+                try{Save(image,Folder(),process,format,Number("Threshold",2048,1,100000),format==1?null:png);}catch(Exception e){issue=e;}
             }
-            if(copy)try{
-                png??=NativeExport.Png(image);
-                (writer??CopyResult)(image,png,expires);
-            }catch(Exception e){issue??=e;}
             if(issue!=null)throw issue;
             if(preview&&(save||copy)){
                 png??=NativeExport.Png(image);
@@ -113,6 +138,7 @@ internal static partial class LiteCapture {
         }
         if(args.Length>0&&args[0]=="--make-icons")return IconCompiler.Run(args);
         if(args.Length==1&&args[0]=="--export-test")return CheckExports();
+        if(args.Length==1&&args[0]=="--png-benchmark")return CheckPngPerformance();
         if(args.Length>0&&(args[0]=="session"||args[0]=="--session-test")){
             SetProcessDpiAwarenessContext(new IntPtr(-4));return SessionMain(args);
         }

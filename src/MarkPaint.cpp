@@ -647,6 +647,11 @@ void *markImage(const WCHAR *path,int *w,int *h){
     Gdiplus::Bitmap src(path,FALSE);
     return detachedImage(src,w,h);
 }
+extern "C" void *markPngStream(IStream *stream,int *w,int *h){
+    if(!stream||!markPaintStart())return nullptr;
+    Gdiplus::Bitmap src(stream,FALSE);
+    return detachedImage(src,w,h);
+}
 void *markImageFromBitmap(HBITMAP bmp,int *w,int *h){
     if(!bmp||!markPaintStart())return nullptr;
     Gdiplus::Bitmap src(bmp,nullptr);

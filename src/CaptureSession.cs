@@ -47,6 +47,21 @@ internal static partial class LiteCapture {
         view.Dispose();
         return original;
     }
+    // The editor uses a read-only duplicate of this anonymous section. Keep it
+    // live until the current selection is confirmed or cancelled.
+    static IntPtr denseSection;
+    static bool PublishDensity(SKBitmap image){
+        if(image==null||image.RowBytes!=image.Width*4)return false;
+        uint bytes=checked((uint)(image.RowBytes*image.Height));
+        denseSection=CreateFileMappingW(new IntPtr(-1),IntPtr.Zero,4,0,bytes,null);
+        if(denseSection==IntPtr.Zero)return false;
+        var ptr=MapViewOfFile(denseSection,2,0,0,(UIntPtr)bytes);
+        if(ptr==IntPtr.Zero)return false;
+        try{CopyPixels(ptr,image.GetPixels(),(UIntPtr)bytes);}
+        finally{UnmapViewOfFile(ptr);}
+        Marshal.WriteIntPtr(shared,656,denseSection);
+        return true;
+    }
     static SKBitmap StartFrame(){
         presentedNative=false;
         bool direct=false;
@@ -58,6 +73,12 @@ internal static partial class LiteCapture {
                 bounds=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
                 image=new SKBitmap(bounds.Width,bounds.Height,SKColorType.Bgra8888,SKAlphaType.Opaque);
                 image.Erase(new SKColor(12,130,200));
+            }else if((AfterFlags&AF_WINDOW_AREA)!=0){
+                bounds=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
+                image=HdrCamera.WindowRegion(foreground,bounds,(AfterFlags&AF_DENSE_REQUEST)!=0,out var denseWindow);
+                using(denseWindow){
+                    if(PublishDensity(denseWindow))Marshal.WriteInt32(shared,AfterOptions,AfterFlags|AF_DENSE_READY);
+                }
             }else{
                 var expected=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
                 bounds=HdrCamera.DesktopBounds(expected);
@@ -130,7 +151,18 @@ internal static partial class LiteCapture {
             throw new IOException("Во время выделения изменилась конфигурация дисплеев. Повторите снимок.");
         int scale=ReadInt(3968);if(scale<100||scale>800)scale=ExportPercent();
         var flattened=Marshal.ReadIntPtr(shared,3960);
-        if(flattened!=IntPtr.Zero){NativeResult(flattened,w,h,scale,series);return;}
+        if(flattened!=IntPtr.Zero){
+            if((AfterFlags&AF_LOGICAL)!=0){
+                int dw=ReadInt(664),dh=ReadInt(668);
+                if(dw<1||dh<1||dw>w||dh>h){CloseHandle(flattened);throw new IOException(NativeExport.SizeLimit);}
+                NativeResult(flattened,dw,dh,100,series);
+            }else if((AfterFlags&AF_DENSE_READY)!=0&&scale>100){
+                int dw=ReadInt(664),dh=ReadInt(668);
+                if(dw<w||dh<h||dw>w*2||dh>h*2){CloseHandle(flattened);throw new IOException(NativeExport.SizeLimit);}
+                NativeResult(flattened,dw,dh,100,series);
+            }else NativeResult(flattened,w,h,scale,series);
+            return;
+        }
         using var subset=new SKBitmap();
         if(!screen.ExtractSubset(subset,new SKRectI(x,y,x+w,y+h)))throw new IOException("Не удалось выделить область.");
         if(series!=null){series.Append(subset,scale,false);return;}
@@ -218,6 +250,9 @@ internal static partial class LiteCapture {
     }
     static bool NativeFrame(SeriesParts series){
         foreground=Marshal.ReadIntPtr(shared,16);
+        // Advertise the DIB handshake before FRAME_READY. Older trays leave
+        // the optional handle at zero and use the original serial path.
+        if(series==null&&!testing)Marshal.WriteInt32(shared,684,1);
         using(var screen=StartFrame()){
             if(testing)Report("native "+(pass+1));
             while(presentedNative&&(Phase is NativeShown or Dragging)){
@@ -235,7 +270,7 @@ internal static partial class LiteCapture {
     }
     static void NativeRegions(){
         do{
-            NativeFrame(null);
+            try{NativeFrame(null);}finally{if(denseSection!=IntPtr.Zero){CloseHandle(denseSection);denseSection=IntPtr.Zero;}}
             ++pass;
             if(testing)Report("native done "+pass);
             if(!testing&&!Flag("KeepWarm"))break;
