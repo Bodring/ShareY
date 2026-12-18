@@ -19,11 +19,31 @@ private extension EnvironmentValues {
     }
 }
 
+// The main window and the floating preview have separate hosting views.
+// Observe icon preferences once per view hierarchy, including on pinned shots.
+private struct GlyphPreferences: ViewModifier {
+    @AppStorage("IconStyle") private var style = 0
+    @AppStorage("EditorIconStyle") private var editorStyle = -1
+    @AppStorage("CustomIconPack") private var custom = ""
+    @AppStorage("CustomIconBase") private var base = 0
+    @AppStorage("IconRevision") private var revision = 0
+
+    func body(content: Content) -> some View {
+        content.environment(\.glyphOptions, GlyphOptions(style:style,editorStyle:editorStyle,custom:custom,
+                                                         base:base,revision:revision))
+    }
+}
+
+extension View {
+    func shareGlyphPreferences() -> some View { modifier(GlyphPreferences()) }
+}
+
 struct ShareGlyph: View {
     let name: String
     let size: CGFloat
     private let editor: Bool
     @Environment(\.glyphOptions) private var options
+    @Environment(\.displayScale) private var displayScale
 
     init(_ name: String, _ size: CGFloat = 18, editor: Bool = false) {
         self.name = name
@@ -32,10 +52,17 @@ struct ShareGlyph: View {
     }
     var body: some View {
         let selected = editor && options.editorStyle >= 0 ? options.editorStyle : options.style
-        if let image = ShareIcons.image(name,style:selected,custom:options.custom,fallback:options.base) {
+        // Keep compact tool lists at the capture bar's size, including on Retina.
+        let gridSize: CGFloat = editor && (16..<20).contains(size) ? 16 : size
+        let pixels = Int((gridSize * displayScale).rounded())
+        if let (image,pack) = ShareIcons.glyph(name,style:selected,custom:options.custom,fallback:options.base,pixels:pixels) {
+            let side = pack.usesPixelGrid ? gridSize : size
+            // Below the native grid a nearest-neighbour reduction drops entire strokes.
+            let nearest = pack.usesPixelGrid && pixels >= 16
             Image(nsImage:image).renderingMode(image.isTemplate ? .template : .original)
-                .resizable().interpolation([4,5,6].contains(selected) ? .none : .high)
-                .scaledToFit().frame(width:size,height:size).id(options.revision)
+                .resizable().interpolation(nearest ? .none : .high)
+                .scaledToFit().frame(width:side,height:side)
+                .frame(width:size,height:size).id(options.revision)
         }
     }
 }
@@ -184,11 +211,6 @@ private struct WorkspaceContents: View {
     let systemSidebar: Bool
     @ObservedObject var model: WorkspaceState
     @Environment(\.colorScheme) private var scheme
-    @AppStorage("IconStyle") private var style = 0
-    @AppStorage("EditorIconStyle") private var editorStyle = -1
-    @AppStorage("CustomIconPack") private var custom = ""
-    @AppStorage("CustomIconBase") private var base = 0
-    @AppStorage("IconRevision") private var revision = 0
 
     @State private var previewTheme:Int?
     @AppStorage("SidebarSections") private var sections = ""
@@ -235,7 +257,7 @@ private struct WorkspaceContents: View {
         .background(background)
         .environment(\.shareKeyboardNavigation, model.keyboardNavigation)
         .environment(\.shareRadius, prefs[RADIUS] < 0 ? nil : prefs.corner(10))
-        .environment(\.glyphOptions, GlyphOptions(style:style,editorStyle:editorStyle,custom:custom,base:base,revision:revision))
+        .shareGlyphPreferences()
     }
 
     private func header(_ plan: SYWorkspaceLayout) -> some View {
@@ -402,7 +424,9 @@ private struct WorkspaceContents: View {
                     }.padding(.vertical, 8).padding(.bottom, 18)
                 }.id(model.page)
             default:
-                SettingsView(previewTheme:$previewTheme,inset:inset, page: model.page, changed: { model.changed() }, navigate: { model.go($0) })
+                SettingsView(previewTheme:$previewTheme, inset:inset, page:model.page,
+                             changed:{ model.changed() }, navigate:{ model.go($0) },
+                             showPreviewExample:{ model.window?.showPreviewExample?() })
                     .id(model.page)
             }
         }
@@ -459,6 +483,14 @@ private struct WorkspaceContents: View {
             HStack {
                 Button(uiString("Повторить область") + "  " + Hotkey.repeatRegion.label) { run(.repeatRegion) }
                 Menu("Ещё") {
+                    Button("Скопировать текст области") { model.window?.captureText?() }
+                        .disabled(!model.enabled(.region))
+                    Button("Область активного окна 1:1…") { model.window?.captureWindowRegion?() }
+                        .disabled(!model.enabled(.region))
+                    if model.retinaAvailable {
+                        Button("Область окна · HiDPI…") { model.window?.captureRetinaRegion?() }
+                            .disabled(!model.enabled(.region))
+                    }
                     ForEach(NSScreen.screens.indices,id:\.self) { i in
                         if let screen = NSScreen.screens.dropFirst(i).first {
                             Menu("\(i+1). \(screen.localizedName)") {
@@ -544,9 +576,10 @@ private struct WorkspaceContents: View {
     }
 
     private var about: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        return VStack(alignment: .leading, spacing: 18) {
             ShareGlyph("logo", 62)
-            Text("ShareY   " + version).font(.title.bold())
+            Text("ShareY   " + version + (build.map { " (\($0))" } ?? "")).font(.title.bold()).textSelection(.enabled)
             Text("Снимки экрана, разметка и запись видео для macOS 15 и новее.")
             Link("Исходный код ShareY", destination: URL(string: "https://github.com/Bodring/ShareY")!)
             Text("GPL-3.0   ·   Значки ShareY, Fugue и Lucide").foregroundStyle(.secondary)

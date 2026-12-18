@@ -28,7 +28,8 @@ enum LaunchChecks {
     }
 
     @MainActor
-    static func checkClipboard(_ png: Data) async throws {
+    static func checkClipboard(_ image: CGImage) async throws {
+        let png = try CaptureFiles.encodePNG(image)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let initial = board.changeCount
@@ -43,8 +44,11 @@ enum LaunchChecks {
         precondition(board.string(forType: .string) == "newer")
         let clipboard = ScreenshotClipboard()
         let delay = Duration.milliseconds(60)
-        func copy(_ timeout: Duration?) {
-            precondition(clipboard.copy(png, to: board, timeout: timeout))
+        func copy(_ timeout: Duration?) async throws {
+            let transfer = clipboard.begin(to: board) { image }
+            let revision = board.changeCount
+            let result = try await clipboard.finish(transfer, timeout: timeout)
+            precondition(result.copied && result.png == png && board.changeCount == revision)
             precondition(board.data(forType: .png) == png)
         }
         func waitPastShortDelay() async throws {
@@ -63,7 +67,7 @@ enum LaunchChecks {
                 clearedAfter = elapsed
             }
             defer { clipboard.willClearForTesting = nil }
-            copy(timeout)
+            try await copy(timeout)
             let revision = board.changeCount
             try await Task.sleep(until: start + timeout, tolerance: .zero, clock: .continuous)
             while clearedAfter == nil && ContinuousClock.now < start + limit {
@@ -77,26 +81,60 @@ enum LaunchChecks {
             print("Private clipboard PNG intact until expiry at \(elapsed) (timeout \(timeout)).")
         }
 
-        copy(nil)
+        // Request the PNG before the producer has even finished preparing it.
+        let early = clipboard.begin(to: board) {
+            Thread.sleep(forTimeInterval: 0.025)
+            return image
+        }
+        let published = board.changeCount
+        precondition(board.types?.contains(.png) == true && board.data(forType: .png) == png)
+        let first = try await clipboard.finish(early, timeout: nil)
+        precondition(first.copied && first.png == png && board.changeCount == published)
+        var prefs = Preferences()
+        prefs[EXPORT_SCALE] = 200
+        let settings = prefs
+        let scaled = clipboard.begin(to: board) {
+            try CaptureFiles.scaled(image, preferences:settings, region:true)
+        }
+        let pasted = board.data(forType:.png)
+        let enlarged = try await clipboard.finish(scaled, timeout:nil)
+        precondition(enlarged.copied && enlarged.image.width == image.width * 2 && pasted == enlarged.png && pasted != png)
+        let stale = clipboard.begin(to: board) { image }
+        board.clearContents()
+        precondition(board.setString("fresh text", forType: .string))
+        let superseded = try await clipboard.finish(stale, timeout: delay)
+        precondition(!superseded.copied && board.string(forType: .string) == "fresh text")
+        let old = clipboard.begin(to: board) { image }
+        let next = clipboard.begin(to: board) { enlarged.image }
+        let latest = try await clipboard.finish(next, timeout:nil)
+        let late = try await clipboard.finish(old, timeout:delay)
+        precondition(latest.copied && !late.copied && board.data(forType:.png) == enlarged.png)
+        let failed = clipboard.begin(to: board) { throw CaptureFailure.pngEncoding }
+        do {
+            _ = try await clipboard.finish(failed, timeout: nil)
+            preconditionFailure("Unexpected PNG after failed export")
+        } catch CaptureFailure.pngEncoding {}
+        precondition(board.types?.isEmpty ?? true)
+        try await copy(nil)
         try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
         try await checkExpiration(after: delay, within: .seconds(2))
-        copy(delay)
+        try await copy(delay)
         board.clearContents()
         precondition(board.setString("Новый текст", forType: .string))
         try await waitPastShortDelay()
         precondition(board.string(forType: .string) == "Новый текст")
-        copy(delay)
+        try await copy(delay)
         board.clearContents()
         precondition(board.setData(png, forType: .png))
         try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png, "Another copy of the same PNG must survive")
-        copy(delay)
+        try await copy(delay)
         clipboard.cancel()
         try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
-        for _ in 0..<50 { copy(delay) }
-        copy(.seconds(1))
+        for _ in 0..<50 { try await copy(delay) }
+        try await copy(.seconds(1))
         try await waitPastShortDelay()
         precondition(board.data(forType: .png) == png)
         try await checkExpiration(after: delay, within: .seconds(2))
@@ -107,7 +145,7 @@ enum LaunchChecks {
             }
             try await checkExpiration(after: timeout, within: .seconds(35))
         }
-        print("Private clipboard: off, expiration, text, identical PNG, cancellation and rapid copies passed.")
+        print("Private clipboard: immediate paste, scaling, newer text/image, failure, expiration and rapid copies passed.")
     }
 
     @MainActor
@@ -219,7 +257,7 @@ enum LaunchChecks {
             model.expandNarrow = size.width == 710
             window.setContentSize(size)
             var settingsEdge: Int?
-            let pages = stress ? SectionID.allCases : [.capture,.record,.appearance,.video,.gallery,.toolbar,.after]
+            let pages = stress ? SectionID.allCases : [.capture,.record,.appearance,.video,.gallery,.toolbar,.after,.region,.keys]
             for page in pages {
                 model.go(page)
                 model.hasAccess = true
@@ -379,6 +417,14 @@ enum LaunchChecks {
             precondition(!window.isVisible)
         }
         let shortcuts = Hotkey.allCases.map(\.commandID)
+        let systemKeys: [[String:Any]] = [
+            ["kHISymbolicHotKeyEnabled":true, "kHISymbolicHotKeyCode":NSNumber(value:21), "kHISymbolicHotKeyModifiers":768],
+            ["kHISymbolicHotKeyEnabled":false, "kHISymbolicHotKeyCode":NSNumber(value:20), "kHISymbolicHotKeyModifiers":768],
+            ["kHISymbolicHotKeyEnabled":true, "kHISymbolicHotKeyCode":NSNumber(value:21), "kHISymbolicHotKeyModifiers":4864],
+            ["kHISymbolicHotKeyEnabled":true]
+        ]
+        precondition(Hotkey.systemBindings(in:systemKeys) == [147])
+        print("System hotkeys: detected Shift-Command-4, ignored disabled shortcuts and different modifiers.")
         let shared = (0..<KEY_COUNT).map { syCommand(UInt32($0)) }
         precondition(shortcuts.sorted() == shared.sorted() && Set(shared).count == shared.count)
         precondition(Tool.ordered.count == LB_TOOLS && Tool.ordered.count == Tool.allCases.count)
@@ -426,9 +472,24 @@ enum LaunchChecks {
         precondition(textFilter.needsOCR(sample) && textFilter.matches("Share Y\nCapture"))
         precondition(!textFilter.needsOCR(.init(url: root.appending(path: "clip.mkv"), date: now)))
         precondition(!Archive.Filter(query: "   ", kind: 1, members: nil, days: 0, ocr: true).needsOCR(sample))
+        let ocr = Archive.TextSearch()
+        let probe = root.appending(path: "OCR-cache.png")
+        let entry = Archive.Entry(url: probe, date: .now)
+        try Data([1]).write(to: probe)
+        let originalMatch = await ocr.matches(entry, filter:textFilter) { _ in "share capture" }
+        let cachedMatch = await ocr.matches(entry, filter:textFilter) { _ in preconditionFailure("Repeated OCR") }
+        try Data([2,3]).write(to: probe, options:.atomic)
+        let replacedMatch = await ocr.matches(entry, filter:textFilter) { _ in "another image" }
+        precondition(originalMatch && cachedMatch && !replacedMatch)
+        try FileManager.default.removeItem(at:probe)
         let ids = Archive.range(from: months[1].id, to: months[0].id, in: months)
         precondition(ids.count == 2 && Archive.range(from: nil, to: months[0].id, in: months).count == 1)
         let collection = Archive.members([months[0].id], adding: months)
+        let query = Archive.Filter(query:"fixture",kind:0,members:nil,days:0,ocr:true)
+        let mixed = months + [sample, entry, Archive.Entry(url:root.appending(path:"movie.mp4"),date:now)]
+        let plan = try await query.plan(mixed)
+        precondition(Array(plan.names) == [0,1,2] && plan.candidates == [3])
+        precondition(plan.candidates == mixed.indices.filter { query.needsOCR(mixed[$0]) })
         precondition(collection.count == 2 && Set(collection) == ids)
         let copies = root.appending(path: "copies")
         try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
@@ -455,7 +516,7 @@ enum LaunchChecks {
         context.fill(CGRect(x: 0, y: 0, width: 240, height: 160))
         let image = context.makeImage()!
         try await checkFeatures(image,root:root)
-        try await checkClipboard(CaptureFiles.encodePNG(image))
+        try await checkClipboard(image)
         try await checkRegion()
         if stress { try checkEditorLoad(image) }
         let canvas = MarkCanvas(image)

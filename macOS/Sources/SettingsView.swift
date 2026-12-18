@@ -1,4 +1,36 @@
 import SwiftUI
+
+@MainActor
+final class CaptureTimings: ObservableObject {
+    static let shared = CaptureTimings()
+    @Published var frame: Duration?
+    @Published var publish: Duration?
+    @Published var ready: Duration?
+    @Published var save: Duration?
+}
+
+private struct CaptureDiagnostics: View {
+    @ObservedObject var times = CaptureTimings.shared
+    private func row(_ title:String, _ duration:Duration?) -> some View {
+        LabeledContent(uiString(title)) {
+            if let duration {
+                let parts = duration.components
+                let ms = Double(parts.seconds)*1000 + Double(parts.attoseconds)/1e15
+                Text(Measurement(value:ms,unit:UnitDuration.milliseconds),
+                     format:.measurement(width:.abbreviated,usage:.asProvided,numberFormatStyle:.number.precision(.fractionLength(2))))
+                    .monospacedDigit()
+            } else { Text("—") }
+        }
+    }
+    var body: some View {
+        DisclosureGroup("Последние замеры") {
+            row("Получение кадра",times.frame)
+            row("Публикация в буфере",times.publish)
+            row("Готовность PNG",times.ready)
+            row("Запись файла",times.save)
+        }
+    }
+}
 import UniformTypeIdentifiers
 
 extension Preferences {
@@ -27,6 +59,13 @@ extension Preferences {
 struct SettingsView: View {
     @State private var preferences = Preferences()
     @AppStorage("SmartGuides") private var smartGuides = false
+    @AppStorage("ShowQuickActions") private var showQuickActions = false
+    @AppStorage("LoupeSize") private var loupeSize = 8
+    @AppStorage("LoupeGrid") private var loupeGrid = true
+    @AppStorage("SelectionDimming") private var dimming = 52
+    @AppStorage("AvoidSelection") private var avoidSelection = true
+    @AppStorage("FastClipboardPNG") private var fastPNG = false
+    @AppStorage("ShowPreview") private var showPreview = false
     @AppStorage("CaptureDelay") private var delay = 0
     @AppStorage("ExcludeNotifications") private var excludeNotifications = false
     @AppStorage("CaptureHDR") private var hdr = false
@@ -51,6 +90,7 @@ struct SettingsView: View {
     let page: SectionID
     let changed: () -> Void
     let navigate: (SectionID) -> Void
+    let showPreviewExample: () -> Void
 
     private func save() {
         preferences.save()
@@ -110,16 +150,40 @@ struct SettingsView: View {
                 }
                 browserSettings
                 transferSettings
+                Section { CaptureDiagnostics() }
             case .region:
                 Section("Редактор") {
                     ToolStrip(tools: ToolbarOrder(order).visible)
                     Button("Настроить панель…") { navigate(.toolbar) }
                     toggle("Быстрый снимок при отпускании мыши", QUICK)
+                    if preferences[QUICK] == 1 {
+                        Toggle("Показывать ✓ и × при быстром снимке", isOn: $showQuickActions)
+                    }
                     Text(uiString(preferences[QUICK] == 1 ? "Удерживайте пробел при отпускании мыши, чтобы остаться в редакторе." :
                          "После выделения добавьте разметку. Enter сохраняет результат, Esc отменяет снимок."))
                         .foregroundStyle(.secondary)
                 }
+                Section {
+                    toggle("Лупа при выделении", MAGNIFIER)
+                    if preferences[MAGNIFIER] == 1 {
+                        Picker("Увеличение", selection: $loupeSize) {
+                            ForEach(CaptureLoupe.sizes, id: \.self) { size in
+                                Text("\(size)×").tag(size)
+                            }
+                        }.pickerStyle(.segmented)
+                        Toggle("Сетка пикселей", isOn: $loupeGrid)
+                        Text("Колесо меняет увеличение лупы. Стрелки сдвигают рамку на один пиксель.").foregroundStyle(.secondary)
+                    }
+                    Text("M переключает лупу на время снимка. Нажмите H, чтобы начать выделение под панелью.")
+                        .foregroundStyle(.secondary)
+                }
                 Section("Выделение") {
+                    LabeledContent("Затемнение") {
+                        Slider(value:Binding(get:{ Double(dimming) },set:{ dimming = Int($0) }),in:0...90,step:1)
+                        Text("\(dimming)%").monospacedDigit().frame(width:46)
+                    }
+                    Toggle("Убирать панель за границы выделения", isOn:$avoidSelection)
+                    Text(uiString("Скопировать текст области") + " · ⌘T").foregroundStyle(.secondary)
                     Stepper(delay == 0 ? uiString("Без задержки") : "\(uiString("Задержка снимка")) — \(delay) \(uiString("с"))",value:$delay,in:0...10)
                     Toggle("Исключать окна Центра уведомлений",isOn:$excludeNotifications)
                     #if arch(arm64)
@@ -127,12 +191,16 @@ struct SettingsView: View {
                     if hdr { Text("Для HDR используйте PNG без разметки и увеличения. Редактор и JPEG работают в стандартном диапазоне.").foregroundStyle(.secondary) }
                     #endif
                     toggle("Выделять окно по щелчку", DETECT)
-                    toggle("Лупа при выделении", MAGNIFIER)
                     Toggle("Умные направляющие", isOn: $smartGuides)
                     Text("При перемещении удерживайте ⌥ для копии или ⌃ для отключения привязки. ⌘0 возвращает исходный масштаб.").foregroundStyle(.secondary)
                     choice("Пропорции области", value(FRAME_RATIO), ["Свободно", "1:1", "4:3", "16:9", "9:16"])
                     toggle("Показывать курсор", CURSOR)
                     toggle("Снимать тень окна", SHADOW)
+                }
+                Section("После захвата") {
+                    Toggle("Показывать миниатюру снимка", isOn: $showPreview)
+                        .onChange(of: showPreview) { changed() }
+                    Button("Настроить миниатюру…") { navigate(.after) }
                 }
             case .toolbar:
                 Section("Вид панели") {
@@ -145,9 +213,13 @@ struct SettingsView: View {
                 ToolSettings()
             case .keys:
                 Section { toggle("Глобальные сочетания клавиш", KEYS) }
-                Section("Команды") { ShortcutSettings(changed: changed) }
+                Section("Команды") { ShortcutSettings(changed: changed, enabled: preferences[KEYS] == 1) }
             case .after:
                 Section("Результат снимка") {
+                    if preferences[COPY] == 1 {
+                        Toggle("Упрощённый фильтр PNG для больших снимков",isOn:$fastPNG)
+                        if fastPNG { Text("Качество сохраняется. Размер файла может увеличиться.").foregroundStyle(.secondary) }
+                    }
                     toggle("Сохранять файл", SAVE)
                     toggle("Копировать изображение", COPY)
                     if preferences[COPY] == 1 {
@@ -169,7 +241,7 @@ struct SettingsView: View {
                         }
                     }
                 }
-                PreviewSettings()
+                PreviewSettings(changed: changed, showExample: showPreviewExample)
                 DeliverySettings()
             case .files: fileSettings
             case .format: formatSettings
@@ -349,11 +421,9 @@ struct SettingsView: View {
                 if preferences[FMT] != 0 {
                     Stepper("Качество JPEG · \(preferences[QUALITY])%", value: value(QUALITY), in: 1...100)
                 }
-                Stepper("Масштаб области · \(preferences[EXPORT_SCALE])%", value: value(EXPORT_SCALE),
-                        in: 100...800, step: 25)
-                if preferences[EXPORT_SCALE] > 100 {
-                    choice("Интерполяция", value(EXPORT_FILTER), ["Высокая", "Средняя", "Низкая", "Без сглаживания"])
-                    toggle("Увеличивать также окна и монитор", SCALE_ALL)
+                if RetinaCapture.available {
+                    Text("В режиме HiDPI выбор масштаба появляется после получения кадра с повышенной детализацией.")
+                        .foregroundStyle(.secondary)
                 }
                 choice("Пипетка", $colorFormat, ["HEX", "RGB", "HSL"])
             }

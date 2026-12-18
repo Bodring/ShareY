@@ -38,9 +38,15 @@ struct Mark {
     var locked = false
 
     var rect: CGRect {
-        var bounds = CGRect.null
-        for point in points { bounds = bounds.union(CGRect(origin: point, size: .zero)) }
-        return bounds
+        guard let first = points.first else { return .null }
+        var left = first.x, right = first.x, bottom = first.y, top = first.y
+        for point in points.dropFirst() {
+            left = min(left, point.x)
+            right = max(right, point.x)
+            bottom = min(bottom, point.y)
+            top = max(top, point.y)
+        }
+        return CGRect(x:left,y:bottom,width:right-left,height:top-bottom)
     }
 
     func path() -> NSBezierPath {
@@ -64,10 +70,26 @@ struct Mark {
 @MainActor
 final class MarkCanvas: NSView {
     private static let filters = CIContext(options: [.cacheIntermediates: false])
-    private let original: CGImage
-    private let base: NSImage
+    let original: CGImage
+    private var retinaImage: CGImage?
+    private var nativeImage: CGImage { outputFactor > 1 ? (retinaImage ?? original) : original }
+    private var density: CGFloat { outputFactor > 1 ? 2 : 1 }
+    private(set) var outputFactor: CGFloat = 1
+    private lazy var filterSource = CIImage(cgImage:nativeImage)
+    private lazy var effects: NSCache<NSString,CGImage> = {
+        let cache = NSCache<NSString,CGImage>()
+        cache.countLimit = 12
+        cache.totalCostLimit = 16 * 1024 * 1024
+        return cache
+    }()
+    private var base: NSImage
     private let area: CGRect
-    private(set) var marks: [Mark] = []
+    private(set) var marks: [Mark] = [] {
+        didSet {
+            if quick { quickModeChanged?() }
+            if isCapture && drag == nil && draft == nil { updateBarPosition() }
+        }
+    }
     private typealias Snapshot = (marks: [Mark], selected: IndexSet, frame: Mark?)
     private var history: [Snapshot] = []
     private var redoHistory: [Snapshot] = []
@@ -92,13 +114,51 @@ final class MarkCanvas: NSView {
     private var drag: (index: Int, grip: Int, mark: Mark, origin: CGPoint)?
     private var tracking: NSTrackingArea?
     private var hover: CGRect?
+    // Keep the cursor in view coordinates. Zoom and pan change the sampled
+    // image pixel even when macOS sends no new mouse movement.
     private var pointer: CGPoint?
+    var loupe = CaptureLoupe()
+    private var wheelDelta: CGFloat = 0
+    var dimming: CGFloat = 0.52
+    var cropChanged: ((CGRect?) -> Void)?
+    func updateBarPosition() {
+        guard let box = selectedRegion else { cropChanged?(nil); return }
+        cropChanged?(CGRect(x:offset.x + box.minX * scale, y:offset.y + box.minY * scale,
+                            width:box.width * scale, height:box.height * scale))
+    }
     var toolbarKey: ((NSEvent) -> Bool)?
     var clearBarFocus: (() -> Void)?
     var exportScale = 100 { didSet { needsDisplay = true } }
+    var logicalSelectionSize: CGSize {
+        let rect = (crop?.rect ?? area).integral.intersection(area)
+        return rect.size
+    }
+    var nativeSelectionSize: CGSize { RetinaScale.size(logicalSelectionSize,at:outputFactor) }
+
+    // Preserve the logical space of an in-progress drag, including its history.
+    func adoptRetina(_ image: CGImage, factor: CGFloat = 2) -> Bool {
+        guard image.width == 2 * original.width, image.height == 2 * original.height,
+              factor > 1, factor <= 2,
+              CaptureFiles.outputSize(CGSize(width:image.width,height:image.height),percent:100) != nil else { return false }
+        retinaImage = image
+        selectOutput(factor)
+        return true
+    }
+
+    func selectOutput(_ factor: CGFloat) {
+        guard retinaImage != nil, (1...2).contains(factor) else { return }
+        let old = density
+        outputFactor = factor
+        needsDisplay = true
+        guard old != density else { return }
+        base = NSImage(cgImage:nativeImage,size:area.size)
+        base.cacheMode = .never
+        filterSource = CIImage(cgImage:nativeImage)
+        effects.removeAllObjects()
+    }
     var canExport: Bool {
-        guard let crop else { return false }
-        return CaptureFiles.outputSize(crop.rect.integral.size,percent:exportScale) != nil
+        guard crop != nil else { return false }
+        return CaptureFiles.outputSize(nativeSelectionSize,percent:exportScale) != nil
     }
     var previousRegion: CGRect?
     var selectedRegion: CGRect? { crop?.rect }
@@ -120,8 +180,12 @@ final class MarkCanvas: NSView {
         CGPoint(x: (bounds.width - area.width * scale) / 2 + pan.x, y: (bounds.height - area.height * scale) / 2 + pan.y)
     }
     var isCapture = false
-    var quick = false
-    var magnifier = true
+    var quick = false { didSet { quickModeChanged?() } }
+    var quickSelection: Bool { quick && tool.crops && marks.isEmpty }
+    var quickModeChanged: (() -> Void)?
+    var selectionPointerChanged: ((CGPoint?) -> Void)?
+    private var selectingRegion: Bool { draft?.tool.crops == true || drag?.mark.tool.crops == true }
+    var magnifier = true { didSet { needsDisplay = true } }
     var frameRatio = 0
     var targets: [CGRect] = []
     private var space = false
@@ -141,6 +205,7 @@ final class MarkCanvas: NSView {
         didSet {
             hover = nil
             pointer = nil
+            quickModeChanged?()
             sample = nil
             selection = nil
             refreshStyle(expand: true)
@@ -151,6 +216,7 @@ final class MarkCanvas: NSView {
     var weight: CGFloat = 4
     var selectTool: ((Tool) -> Void)?
     var finish: (() -> Void)?
+    var copyRegionText: (() -> Void)?
 
     init(_ image: CGImage) {
         original = image
@@ -224,6 +290,9 @@ final class MarkCanvas: NSView {
         guard input == nil, !(window?.firstResponder is NSTextView), drag == nil, draft == nil, marquee == nil else { return false }
         if event.modifierFlags.contains(.command) {
             switch event.keyCode {
+            case 17 where hasCrop && copyRegionText != nil && event.modifierFlags.intersection([.shift,.control,.option]).isEmpty:
+                if !event.isARepeat { copyRegionText?() }
+                return true
             case 24,69: changeZoom(zoom*1.25); return true
             case 27,78: changeZoom(zoom/1.25); return true
             case 29,82: changeZoom(1); return true
@@ -264,7 +333,10 @@ final class MarkCanvas: NSView {
     }
 
     private func point(_ event: NSEvent) -> CGPoint {
-        let p = convert(event.locationInWindow, from: nil)
+        imagePoint(convert(event.locationInWindow, from: nil))
+    }
+
+    private func imagePoint(_ p: CGPoint) -> CGPoint {
         return CGPoint(x: max(0, min(area.width, (p.x - offset.x) / scale)),
                        y: max(0, min(area.height, (p.y - offset.y) / scale)))
     }
@@ -315,6 +387,9 @@ final class MarkCanvas: NSView {
         duplicateOnDrag = event.modifierFlags.contains(.option)
         hover = nil
         pointer = nil
+        defer {
+            if isCapture && selectingRegion { trackSelection(event) }
+        }
         needsDisplay = true
         if tool == .select && event.modifierFlags.contains(.shift) &&
             transformFrame?.objectGrip(at:p,scale:scale) == nil {
@@ -443,11 +518,16 @@ final class MarkCanvas: NSView {
         // Keep one budget across the current document and the undo/redo stacks.
         var seen = Set<ObjectIdentifier>()
         var bytes: Double = 0
-        for list in [marks] + history.map(\.marks) + redoHistory.map(\.marks) {
-            for case let picture? in list.map(\.picture) where seen.insert(ObjectIdentifier(picture)).inserted {
-                bytes += imageCost(picture)
+        func account(_ layers:[Mark]) {
+            for layer in layers {
+                if let picture = layer.picture, seen.insert(ObjectIdentifier(picture)).inserted {
+                    bytes += imageCost(picture)
+                }
             }
         }
+        account(marks)
+        for snapshot in history { account(snapshot.marks) }
+        for snapshot in redoHistory { account(snapshot.marks) }
         guard seen.count < 64, bytes + imageCost(image) <= 128*1024*1024 else { NSSound.beep(); return }
         let limit = crop?.rect ?? area
         let factor = min(1, limit.width / image.size.width, limit.height / image.size.height)
@@ -470,9 +550,19 @@ final class MarkCanvas: NSView {
         CGPoint(x: point.x.rounded(), y: point.y.rounded())
     }
 
+    private func trackSelection(_ event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        selectionPointerChanged?(local)
+        pointer = CGPoint(x: min(bounds.maxX, max(bounds.minX, local.x)),
+                          y: min(bounds.maxY, max(bounds.minY, local.y)))
+    }
+
     override func mouseDragged(with event: NSEvent) {
+        if isCapture && selectingRegion { trackSelection(event) }
         var p = point(event)
-        let previous = draft?.rect
+        // A freehand stroke only changes the last cap and the new segment.
+        let strokeStart = draft?.tool == .freehand ? draft?.points.last : nil
+        let previous = strokeStart == nil && draft?.tool.crops == false ? draft?.rect : nil
         if let marquee {
             let rect = CaptureGeometry.region(from:marquee.origin,to:p,in:area)
             self.marquee?.rect = rect
@@ -563,7 +653,13 @@ final class MarkCanvas: NSView {
                 draft?.points[1] = p
             }
         }
-        if let previous, let draft, !draft.tool.crops, draft.tool != .spotlight {
+        if let strokeStart, let draft, let end = draft.points.last {
+            let margin = 2 * draft.width * scale + 4
+            let segment = CGRect(x:min(strokeStart.x,end.x)*scale + offset.x,
+                                 y:min(strokeStart.y,end.y)*scale + offset.y,
+                                 width:abs(end.x-strokeStart.x)*scale,height:abs(end.y-strokeStart.y)*scale)
+            setNeedsDisplay(segment.insetBy(dx:-margin,dy:-margin))
+        } else if let previous, let draft, !draft.tool.crops, draft.tool != .spotlight {
             let padding = 6 * draft.width + 3 / scale
             let rect = previous.union(draft.rect).insetBy(dx: -padding, dy: -padding)
             setNeedsDisplay(rect.applying(CGAffineTransform(translationX: offset.x, y: offset.y)
@@ -582,11 +678,18 @@ final class MarkCanvas: NSView {
             return
         }
         if draft != nil || drag != nil { mouseDragged(with: event) }
+        if isCapture && selectingRegion {
+            pointer = nil
+            selectionPointerChanged?(nil)
+            needsDisplay = true
+        }
         if moving, let drag, drag.grip != GRIP_MOVE, !drag.mark.tool.crops {
             refreshStyle()
         }
         let transformed = drag != nil && drag?.grip != GRIP_MOVE
+        let adjustedCrop = drag?.mark.tool.crops == true
         drag = nil
+        if adjustedCrop { updateBarPosition() }
         groupDrag = nil
         if !snapRects.isEmpty { snapRects = []; guides = (SYSnap(),SYSnap()); needsDisplay = true }
         moving = false
@@ -624,6 +727,11 @@ final class MarkCanvas: NSView {
 
     override func keyDown(with event: NSEvent) {
         let code = event.keyCode
+        if isCapture, code == 46, tool.crops || selectingRegion,
+           event.modifierFlags.intersection([.command, .control, .option]).isEmpty {
+            if !event.isARepeat { magnifier.toggle() }
+            return
+        }
         if handleSelectionKey(event) { return }
         if let marquee {
             if code == 53 { selectedIndices = marquee.initial; self.marquee = nil; refreshStyle(); needsDisplay = true }
@@ -731,14 +839,15 @@ final class MarkCanvas: NSView {
         context.scaleBy(x: scale, y: scale)
         context.clip(to: area)
         let region = draft?.tool.crops == true ? draft : crop
-        context.draw(original, in:area)
+        var hint: CGRect?
+        context.draw(nativeImage, in:area)
         if let region {
             shade(region.path(), in:context)
         } else if isCapture {
             if let hover {
                 shade(NSBezierPath(rect:hover), in:context)
             } else {
-                NSColor.black.withAlphaComponent(0.25).setFill()
+                NSColor.black.withAlphaComponent(dimming * 0.25 / 0.52).setFill()
                 area.fill()
             }
         }
@@ -749,19 +858,18 @@ final class MarkCanvas: NSView {
             if guides.y.active != 0 { CGRect(x:0,y:guides.y.guide,width:area.width,height:1/scale).fill() }
         }
         if isCapture {
-            if let region { drawFrame(region) }
+            if let region { hint = drawFrame(region) }
             else if let hover {
                 NSColor.systemCyan.setStroke()
                 let frame = NSBezierPath(rect: hover)
                 frame.lineWidth = 2 / scale
                 frame.stroke()
-                drawHint("\(Int(hover.width)) × \(Int(hover.height)) px", x: hover.minX+8/scale, y: hover.maxY-30/scale)
+                hint = drawHint("\(Int(hover.width)) × \(Int(hover.height)) px", x: hover.minX+8/scale, y: hover.maxY-30/scale)
             } else if marks.isEmpty && draft == nil && editing == nil {
-                let hint = previousRegion == nil ? "Выделите область   ·   Shift — квадрат   ·   Esc — отмена"
+                let message = previousRegion == nil ? "Выделите область   ·   Shift — квадрат   ·   Esc — отмена"
                     : "Выделите область   ·   R — предыдущая область   ·   Esc — отмена"
-                drawHint(hint, x: area.midX - 185 / scale, y: area.midY)
+                hint = drawHint(message, x: area.midX - 185 / scale, y: area.midY)
             }
-            if region == nil, let pointer, magnifier { drawLoupe(pointer) }
         }
         if let marquee {
             NSColor.systemCyan.withAlphaComponent(0.12).setFill()
@@ -806,9 +914,17 @@ final class MarkCanvas: NSView {
             NSBezierPath(ovalIn: CGRect(x: sample.x - 5, y: sample.y - 5, width: 10, height: 10)).stroke()
         }
         context.restoreGState()
+        if isCapture, magnifier, let pointer {
+            let lens = loupe.frame(at: pointer, in: bounds, bar: barFrame, hint: hint)
+            if lens.intersects(dirtyRect) {
+                let sample = imagePoint(pointer).applying(CGAffineTransform(scaleX:density,y:density))
+                loupe.draw(nativeImage, pixel: sample, in: lens, context: context)
+            }
+        }
     }
 
-    private func drawHint(_ text: String, x: CGFloat, y: CGFloat) {
+    @discardableResult
+    private func drawHint(_ text: String, x: CGFloat, y: CGFloat) -> CGRect {
         let label = NSAttributedString(string: text, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12 / scale, weight: .medium), .foregroundColor: NSColor.white
         ])
@@ -819,9 +935,10 @@ final class MarkCanvas: NSView {
         NSColor(white: 0.08, alpha: 0.95).setFill()
         NSBezierPath(roundedRect: box, xRadius: 5 / scale, yRadius: 5 / scale).fill()
         label.draw(at: p)
+        return box.applying(CGAffineTransform(translationX: offset.x, y: offset.y).scaledBy(x: scale, y: scale))
     }
 
-    private func drawFrame(_ mark: Mark) {
+    private func drawFrame(_ mark: Mark) -> CGRect {
         let box = mark.rect, unit = 1 / scale
         let path = mark.path()
         NSColor.systemCyan.setStroke()
@@ -837,49 +954,37 @@ final class MarkCanvas: NSView {
                 grip.stroke()
             }
         }
-        let size = box.integral.size
+        let size = RetinaScale.size(box.integral.size,at:outputFactor)
         let source = "\(Int(size.width)) × \(Int(size.height))"
         let label: String
         if let output = CaptureFiles.outputSize(size,percent:exportScale) {
             let dimensions = exportScale == 100 ? source : "\(source) → \(Int(output.width)) × \(Int(output.height))"
-            label = "\(dimensions) px    ·    Enter — готово"
+            label = quickSelection && !space ? "\(dimensions) px" : "\(dimensions) px    ·    Enter — готово"
         } else {
             label = "\(source) px    ·    Уменьшите область или масштаб"
         }
-        drawHint(label, x: box.minX + 6 * unit, y: box.minY > 38 * unit ? box.minY - 30 * unit : box.minY + 12 * unit)
-        if magnifier, draft?.tool.crops == true, let p = draft?.points.last { drawLoupe(p) }
-    }
-
-    private func drawLoupe(_ p: CGPoint) {
-        let unit = 1/scale
-        let x = max(0,min(area.width-1,floor(p.x))), y = max(0,min(area.height-1,floor(p.y)))
-        let slice = CGRect(x: x-8, y: y-6, width: 17, height: 13)
-        let rect = CGRect(x: x+(x > area.maxX-155*unit ? -150 : 14)*unit,
-                          y: y+(y > area.maxY-155*unit ? -120 : 36)*unit, width: 136*unit, height: 104*unit)
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        NSGraphicsContext.current?.imageInterpolation = .none
-        NSColor.black.setFill()
-        rect.fill()
-        base.draw(in: rect, from: slice, operation: .sourceOver, fraction: 1)
-        NSColor.white.setStroke()
-        NSBezierPath(rect: rect).stroke()
-        NSColor.systemCyan.setStroke()
-        let cross = NSBezierPath(rect: CGRect(x: rect.midX-4*unit,y: rect.midY-4*unit,width: 8*unit,height: 8*unit))
-        cross.lineWidth = 2*unit
-        cross.stroke()
-        drawHint("X \(Int(x))  Y \(Int(area.height-y-1))",x: rect.minX+8*unit,y: rect.minY-23*unit)
+        return drawHint(label, x: box.minX + 6 * unit, y: box.minY > 38 * unit ? box.minY - 30 * unit : box.minY + 12 * unit)
     }
 
     func result() throws -> CGImage {
+        try renderExport(percent:100,filter:0).image
+    }
+
+    // Keep a plain crop on the fast path. When layers exist, draw their
+    // geometry and text directly in output pixels, without an intermediate
+    // flattened image. The captured background still has its original detail.
+    func renderExport(percent:Int, filter:Int) throws -> (image:CGImage, remainingScale:Int) {
         endInput()
         let crop = marks.last { $0.tool.crops }
         let rect = (crop?.rect ?? area).integral.intersection(area)
-        if marks.count == 1, crop?.tool == .regionRectangle, !rect.isEmpty,
-           let raw = original.cropping(to: CGRect(x: rect.minX, y: area.height - rect.maxY,
-                                                 width: rect.width, height: rect.height)) { return raw }
-        guard !rect.isEmpty, rect.width * rect.height <= 64_000_000,
-              let context = CGContext(data: nil, width: Int(rect.width), height: Int(rect.height), bitsPerComponent: 8,
+        guard !rect.isEmpty else { throw CaptureFailure.pngEncoding }
+        if marks.isEmpty, outputFactor == density { return (nativeImage,percent) }
+        let pixels = CGRect(x:rect.minX*density,y:(area.height-rect.maxY)*density,
+                            width:rect.width*density,height:rect.height*density)
+        if marks.count == 1, crop?.tool == .regionRectangle, outputFactor == density,
+           let raw = nativeImage.cropping(to:pixels) { return (raw,percent) }
+        guard let size = CaptureFiles.outputSize(nativeSelectionSize,percent:percent) else { throw CocoaError(.fileReadTooLarge) }
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
             throw CaptureFailure.pngEncoding
@@ -887,12 +992,20 @@ final class MarkCanvas: NSView {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        context.scaleBy(x:size.width/rect.width, y:size.height/rect.height)
         context.translateBy(x: -rect.minX, y: -rect.minY)
         crop?.path().addClip()
-        context.draw(original, in:area)
+        if percent > 100 || outputFactor < density {
+            context.saveGState()
+            context.interpolationQuality = outputFactor < density ? .high : CaptureFiles.interpolation(filter)
+            // Sampling outside a crop could expose the colour of excluded pixels.
+            guard let background = nativeImage.cropping(to:pixels) else { throw CaptureFailure.pngEncoding }
+            context.draw(background,in:rect)
+            context.restoreGState()
+        } else { context.draw(nativeImage, in:area) }
         paintAnnotations(in:context)
         guard let image = context.makeImage() else { throw CaptureFailure.pngEncoding }
-        return image
+        return (image,100)
     }
 
     // The editor's crop mask is below this pass. Spotlight is a fixed
@@ -926,16 +1039,16 @@ final class MarkCanvas: NSView {
         context.restoreGState()
     }
 
-    private func shade(_ path: NSBezierPath, in context: CGContext, opacity: CGFloat = 0.52) {
+    private func shade(_ path: NSBezierPath, in context: CGContext) {
         let mask = NSBezierPath(rect: area)
         mask.append(path)
         mask.windingRule = .evenOdd
-        NSColor.black.withAlphaComponent(opacity).setFill()
+        NSColor.black.withAlphaComponent(dimming).setFill()
         mask.fill()
     }
 
     private func draw(_ mark: Mark, in context: CGContext) {
-        var box = mark.rect
+        var box = mark.tool == .freehand && mark.rotation == 0 ? .zero : mark.rect
         context.saveGState()
         defer { context.restoreGState() }
         if mark.rotation != 0 {
@@ -1032,16 +1145,28 @@ final class MarkCanvas: NSView {
             stroke(mark.rotatedBox, color: style.ink)
         case .blur, .pixelate, .eraser:
             guard !box.isEmpty else { return }
-            let input = CIImage(cgImage: original)
+            // Upgrading the source clears this cache. Rotation only changes the
+            // clipping mask above; the sampled pixels depend on the final box.
+            let key = "\(mark.tool.rawValue)/\(box.minX)/\(box.minY)/\(box.width)/\(box.height)/\(style.strength)" as NSString
+            if let cached = effects.object(forKey:key) {
+                context.draw(cached,in:box)
+                return
+            }
+            let input = filterSource
+            let extent = box.applying(CGAffineTransform(scaleX:density,y:density))
             let output: CIImage
             if mark.tool == .eraser {
-                output = input.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: box)])
+                output = input.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: extent)])
             } else if mark.tool == .blur {
-                output = input.clampedToExtent().applyingGaussianBlur(sigma: style.strength).cropped(to: box)
+                output = input.clampedToExtent().applyingGaussianBlur(sigma: style.strength*density).cropped(to: extent)
             } else {
-                output = input.applyingFilter("CIPixellate", parameters: [kCIInputScaleKey: max(2,style.strength), kCIInputCenterKey: CIVector(x: box.minX,y: box.maxY)]).cropped(to: box)
+                output = input.applyingFilter("CIPixellate", parameters: [kCIInputScaleKey: max(2,style.strength)*density, kCIInputCenterKey: CIVector(x: extent.minX,y: extent.maxY)]).cropped(to: extent)
             }
-            if let result = Self.filters.createCGImage(output, from: output.extent) { context.draw(result, in: box) }
+            if let result = Self.filters.createCGImage(output, from: output.extent) {
+                let bytes = result.bytesPerRow * result.height
+                if bytes <= 8 * 1024 * 1024 { effects.setObject(result,forKey:key,cost:bytes) }
+                context.draw(result, in: box)
+            }
         }
     }
 }
@@ -1268,9 +1393,9 @@ extension MarkCanvas {
     }
 
     private func sampleColor(at p: CGPoint) -> NSColor {
-        let x = min(area.width-1,floor(p.x)), y = min(area.height-1,floor(p.y))
-        let pixel = CGRect(x: x, y: area.height-y-1, width: 1, height: 1)
-        guard let image = original.cropping(to: pixel) else { return .black }
+        let x = min(area.width*density-1,floor(p.x*density)), y = min(area.height*density-1,floor(p.y*density))
+        let pixel = CGRect(x: x, y: area.height*density-y-1, width: 1, height: 1)
+        guard let image = nativeImage.cropping(to: pixel) else { return .black }
         return NSBitmapImageRep(cgImage: image).colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB) ?? .black
     }
 
@@ -1284,8 +1409,18 @@ extension MarkCanvas {
     }
 
     override func mouseExited(with event: NSEvent) {
+        guard !selectingRegion else { return }
         updateHover(nil)
         if drag == nil { NSCursor.arrow.set() }
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        if isCapture { mouseMoved(with: event) }
+    }
+
+    func updateCapturePointer(at location: CGPoint) {
+        guard isCapture, tool.crops, marks.isEmpty, draft == nil, drag == nil else { return }
+        updateHover(bounds.contains(location) && barFrame?.contains(location) != true ? location : nil)
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -1298,7 +1433,7 @@ extension MarkCanvas {
             return
         }
         let p = point(event)
-        updateHover(isCapture && tool.crops && marks.isEmpty ? p : nil)
+        updateHover(isCapture && tool.crops && marks.isEmpty ? location : nil)
         if inspector.samplePending { NSCursor.crosshair.set(); return }
         if let frame = transformFrame, let grip = frame.objectGrip(at:p,scale:scale) {
             setGripCursor(grip, for:frame, at:p)
@@ -1318,16 +1453,15 @@ extension MarkCanvas {
         }
     }
 
-    private func updateHover(_ point: CGPoint?) {
-        let next = tool == .regionRectangle ? point.flatMap { p in targets.first { $0.contains(p) } } : nil
+    private func updateHover(_ location: CGPoint?) {
+        let next = tool == .regionRectangle ? location.map(imagePoint).flatMap { p in targets.first { $0.contains(p) } } : nil
         if next != hover { hover = next; needsDisplay = true }
-        if magnifier && point != pointer {
-            for p in [point, pointer].compactMap({ $0 }) {
-                let q = CGPoint(x: offset.x+p.x*scale, y: offset.y+p.y*scale)
-                setNeedsDisplay(CGRect(origin: q, size: .zero).insetBy(dx: -174, dy: -174))
+        if magnifier && location != pointer {
+            for p in [location, pointer].compactMap({ $0 }) {
+                setNeedsDisplay(CGRect(origin: p, size: .zero).insetBy(dx: -loupe.redrawRadius, dy: -loupe.redrawRadius))
             }
         }
-        pointer = point
+        pointer = location
     }
 }
 
@@ -1347,6 +1481,8 @@ extension MarkCanvas {
         let dy = max(0,(area.height*scale-bounds.height)/2)
         pan.x = min(dx,max(-dx,pan.x))
         pan.y = min(dy,max(-dy,pan.y))
+        if isCapture && hasCrop { updateBarPosition() }
+        if let pointer, !selectingRegion { updateHover(pointer) }
         needsDisplay = true
     }
 
@@ -1355,6 +1491,13 @@ extension MarkCanvas {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        if isCapture, magnifier, pointer != nil, input == nil, zoom == 1,
+           (tool.crops || selectingRegion), event.modifierFlags.intersection([.command,.option,.control]).isEmpty {
+            guard event.momentumPhase.isEmpty else { return }
+            if event.phase == .began { wheelDelta = 0 }
+            adjustLoupe(by:event.scrollingDeltaY, precise:event.hasPreciseScrollingDeltas)
+            return
+        }
         guard drag == nil, draft == nil, input == nil else { return }
         if event.modifierFlags.contains(.command) {
             changeZoom(zoom*exp(event.scrollingDeltaY*0.025),anchor:convert(event.locationInWindow,from:nil))
@@ -1364,6 +1507,19 @@ extension MarkCanvas {
             pan.y += event.scrollingDeltaY*unit
             constrainPan()
         } else { super.scrollWheel(with:event) }
+    }
+
+    func adjustLoupe(by delta: CGFloat, precise: Bool) {
+        guard delta != 0 else { return }
+        if delta * wheelDelta < 0 { wheelDelta = 0 }
+        wheelDelta += delta
+        guard !precise || abs(wheelDelta) >= 26 else { return }
+        let sizes = CaptureLoupe.sizes
+        let next = (sizes.firstIndex(of:Int(loupe.cell)) ?? 1) + (wheelDelta > 0 ? 1 : -1)
+        wheelDelta = 0
+        guard sizes.indices.contains(next) else { return }
+        loupe = CaptureLoupe(size:sizes[next],gridVisible:loupe.gridVisible)
+        needsDisplay = true
     }
 
     func toggleLock(all: Bool) {

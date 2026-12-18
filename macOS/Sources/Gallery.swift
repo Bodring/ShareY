@@ -7,13 +7,57 @@ enum Archive {
     struct Entry: Identifiable, Sendable {
         let url: URL
         let date: Date
-        var id: String { url.path }
-        var kind: Int {
-            switch url.pathExtension.lowercased() {
+        let id: String
+        let name: String
+        let kind: Int
+
+        init(url: URL, date: Date, name: String? = nil, fileExtension: String? = nil) {
+            self.url = url
+            self.date = date
+            id = url.path
+            self.name = name ?? url.lastPathComponent
+            kind = switch fileExtension ?? url.pathExtension.lowercased() {
             case "gif": 2
             case "mov", "mp4", "webm", "mkv", "avi", "m4v": 3
             default: 1
             }
+        }
+    }
+
+    // Per-gallery session only. Never persist recognized text. Verify the file
+    // identity before reusing a result and after a potentially long Vision call.
+    actor TextSearch {
+        private final class Record {
+            let identity: CaptureLedger.Item
+            let text: String
+            init(_ identity: CaptureLedger.Item, _ text: String) {
+                self.identity = identity
+                self.text = text
+            }
+        }
+        private let cache = NSCache<NSString, Record>()
+        init() {
+            cache.countLimit = 256
+            cache.totalCostLimit = 4 * 1024 * 1024
+        }
+
+        func matches(_ entry: Entry, filter: Filter,
+                     recognize: @Sendable (URL) throws -> String = { try CaptureFiles.recognizeText(in: $0) }) -> Bool {
+            // Candidates have already passed the metadata and filename checks.
+            guard !Task.isCancelled, filter.ocr, !filter.words.isEmpty, entry.kind == 1 else { return false }
+            let key = entry.id as NSString
+            if let result = cache.object(forKey: key), result.identity.matches(entry.url) {
+                return filter.matches(result.text)
+            }
+            cache.removeObject(forKey:key)
+            guard let identity = CaptureLedger.Item(entry.url, application:"", eligible:false) else { return false }
+            let text: String
+            do { text = try recognize(entry.url) }
+            catch CaptureFailure.noText { text = "" }
+            catch { return false }
+            guard !Task.isCancelled, identity.matches(entry.url) else { return false }
+            cache.setObject(Record(identity, text), forKey:key, cost:text.utf8.count)
+            return filter.matches(text)
         }
     }
 
@@ -30,8 +74,9 @@ enum Archive {
             self.kind = kind
             self.members = members
             self.ocr = ocr
+            guard days > 0 else { dates = nil; return }
             let today = calendar.startOfDay(for: now)
-            if days > 0, let first = calendar.date(byAdding: .day, value: 1 - days, to: today),
+            if let first = calendar.date(byAdding: .day, value: 1 - days, to: today),
                let end = calendar.date(byAdding: .day, value: 1, to: today) {
                 dates = first..<end
             } else { dates = nil }
@@ -47,7 +92,22 @@ enum Archive {
         }
 
         func needsOCR(_ entry: Entry) -> Bool {
-            ocr && !words.isEmpty && entry.kind == 1 && includes(entry) && !matches(entry.url.lastPathComponent)
+            ocr && !words.isEmpty && entry.kind == 1 && includes(entry) && !matches(entry.name)
+        }
+
+        var unrestricted: Bool { words.isEmpty && kind == 0 && dates == nil && members == nil }
+
+        // One pass per query, independent of SwiftUI redraws and OCR progress.
+        func plan(_ files:[Entry]) async throws -> (names:IndexSet, candidates:[Int]) {
+            var names = IndexSet()
+            var candidates = [Int]()
+            for (index,file) in files.enumerated() {
+                if index.isMultiple(of:128) { try Task.checkCancellation() }
+                guard includes(file) else { continue }
+                if words.isEmpty || matches(file.name) { names.insert(index) }
+                else if ocr && file.kind == 1 { candidates.append(index) }
+            }
+            return (names,candidates)
         }
     }
 
@@ -71,6 +131,7 @@ enum Archive {
         var seen = Set<String>()
         var visited = [String:Int]()
         let properties: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .isDirectoryKey, .contentModificationDateKey]
+        let propertyKeys = Set(properties)
         let extensions = Set(["png", "jpg", "jpeg", "gif", "mp4", "mov", "heic", "webp", "tiff", "tif", "bmp", "avif", "webm", "mkv", "avi", "m4v"])
         func visit(_ folder: URL, depth: Int) throws {
             try Task.checkCancellation()
@@ -83,13 +144,17 @@ enum Archive {
                                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants])
             for url in contents {
                 try Task.checkCancellation()
-                guard let info = try? url.resourceValues(forKeys: Set(properties)), info.isSymbolicLink != true else { continue }
+                guard let info = try? url.resourceValues(forKeys: propertyKeys), info.isSymbolicLink != true else { continue }
                 if info.isDirectory == true, depth < 3,
                    url.lastPathComponent.wholeMatch(of: /(?:\d{4}(?:-\d{2}(?:-\d{2})?)?|\d{2})/) != nil {
                     try visit(url, depth: depth + 1)
-                } else if info.isRegularFile == true, extensions.contains(url.pathExtension.lowercased()),
-                          seen.insert(key + "/" + url.lastPathComponent).inserted {
-                    files.append(Entry(url: url, date: info.contentModificationDate ?? .distantPast))
+                } else if info.isRegularFile == true {
+                    let ext = url.pathExtension.lowercased()
+                    guard extensions.contains(ext) else { continue }
+                    let name = url.lastPathComponent
+                    guard seen.insert(key + "/" + name).inserted else { continue }
+                    files.append(Entry(url:url, date:info.contentModificationDate ?? .distantPast,
+                                       name:name, fileExtension:ext))
                 }
             }
         }
@@ -121,7 +186,11 @@ enum Archive {
 
 private struct Thumbnail: View {
     @Environment(\.shareRadius) private var radius
-    let file: URL
+    @Environment(\.displayScale) private var displayScale
+    struct Source: Equatable { let file: URL; let modified: Date }
+    private struct Request: Equatable { let source: Source; let pixels: Int }
+    let source: Source
+    @State private var pixels = 0
     @State private var preview: NSImage?
 
     var body: some View {
@@ -132,10 +201,17 @@ private struct Thumbnail: View {
         }
         .aspectRatio(1.55, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: radius ?? 7))
-        .task(id: file) {
+        // Bucket rendered widths to avoid a new decode for each resize event.
+        .onGeometryChange(for: Int.self) { [displayScale] geometry in
+            let width = geometry.size.width * displayScale
+            return Int(ceil(min(1024, max(0, width)) / 128)) * 128
+        } action: { pixels = $0 }
+        .task(id: Request(source:source,pixels:pixels)) { [pixels] in
             #if !LAUNCH_CHECKS
-            let request = QLThumbnailGenerator.Request(fileAt: file, size: CGSize(width: 300, height: 200),
-                                                       scale: 2, representationTypes: .thumbnail)
+            guard pixels > 0 else { return }
+            let width = CGFloat(pixels)
+            let request = QLThumbnailGenerator.Request(fileAt:source.file, size:CGSize(width:width,height:ceil(width/1.55)),
+                                                       scale:1, representationTypes:.thumbnail)
             let image = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
             if !Task.isCancelled { preview = image }
             #endif
@@ -152,9 +228,10 @@ struct Gallery: View {
     @State private var group = 0
     @State private var applications = [String:String]()
     @State private var searchText = false
+    @State private var textSearch = Archive.TextSearch()
     @State private var days = 0
     @State private var resultKey: SearchKey?
-    @State private var found = Set<String>()
+    @State private var found = [Archive.Entry]()
     @State private var scanning = false
     @FocusState private var typing:Bool
     let stackFilters: Bool
@@ -185,26 +262,22 @@ struct Gallery: View {
     }
 
     private func results(_ key: SearchKey) -> [Archive.Entry] {
-        let includeOCR = key.filter.ocr && key == resultKey
-        return entries.filter {
-            key.filter.includes($0) && (key.filter.matches($0.url.lastPathComponent) ||
-                                        (includeOCR && found.contains($0.id)))
-        }
+        if key.filter.unrestricted { return entries }
+        return key == resultKey ? found : []
     }
 
     private var visible: [Archive.Entry] { results(searchKey) }
 
-    private var selected: [Archive.Entry] { visible.filter { selection.contains($0.id) } }
-
     var body: some View {
         let key = searchKey
         let filtered = results(key)
+        let selected = selection.isEmpty ? [] : filtered.filter { selection.contains($0.id) }
         let filters = stackFilters ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:8))
         return VStack(spacing: 14) {
             filters {
                 HStack(spacing:8) {
                     TextField(searchText ? "Имя или текст" : "Поиск по имени файла", text: $search).focused($typing)
-                    searchOptions
+                    searchOptions(filtered)
                     Picker("Подборка", selection: $album) {
                         Text("Все снимки").tag("")
                         Text("Избранное").tag("*")
@@ -223,7 +296,9 @@ struct Gallery: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-            if loading { ProgressView().frame(maxHeight: .infinity) }
+            if loading || (!key.filter.unrestricted && resultKey != key) || (scanning && filtered.isEmpty) {
+                ProgressView().frame(maxHeight: .infinity)
+            }
             else if filtered.isEmpty {
                 ContentUnavailableView("Нет подходящих файлов", systemImage: "photo.on.rectangle")
             } else {
@@ -243,14 +318,16 @@ struct Gallery: View {
                 }
             }
             Divider()
-            toolbar(filtered)
+            toolbar(filtered, files: selected)
         }
         .padding(16).frame(minHeight: 400)
         .task(id: refresh) {
+            textSearch = Archive.TextSearch()
             #if LAUNCH_CHECKS
             entries = (1...20).map {
                 Archive.Entry(url:URL(fileURLWithPath:"/Example/ShareY-\($0).png"),date:Date(timeIntervalSince1970:0))
             }
+            archiveRevision = UUID()
             #else
             guard Preferences()[HISTORY_ON] == 1 else { entries = []; archiveRevision = UUID(); loading = false; return }
             loading = true
@@ -271,17 +348,18 @@ struct Gallery: View {
         }
         .quickLookPreview($previewURL)
         .sheet(item: $ocrPreview) { OcrPreview(file: $0.url) }
-        .background(shortcuts)
+        .background(shortcuts(filtered, selected: selected))
         .task(id: key) { await searchImages(key) }
         .onChange(of: key.filter) { clearSelection() }
         .onChange(of: album) { clearSelection() }
         .onChange(of: group) { selectionAnchor = nil }
-        .onDisappear { entries = []; found = []; scanning = false; clearSelection() }
+        .onChange(of: searchText) { if !searchText { textSearch = Archive.TextSearch() } }
+        .onDisappear { entries = []; found = []; resultKey = nil; scanning = false; textSearch = Archive.TextSearch(); clearSelection() }
         .alert("Название подборки", isPresented: $creating) {
             TextField("Название", text: $newName)
             Button("Создать") {
                 let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty && name != "*" { addToAlbum(name) }
+                if !name.isEmpty && name != "*" { addToAlbum(name, files: selected) }
                 newName = ""
             }
             Button("Отмена", role: .cancel) {}
@@ -291,22 +369,36 @@ struct Gallery: View {
     private func searchImages(_ key: SearchKey) async {
         guard !Task.isCancelled else { return }
         found = []
-        resultKey = key
+        resultKey = nil
         scanning = false
         let filter = key.filter
-        guard filter.ocr, !filter.words.isEmpty, filter.kind == 0 || filter.kind == 1 else { return }
-        do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+        guard !filter.unrestricted else { return }
+        let files = entries
+        guard let plan = try? await filter.plan(files), !Task.isCancelled, key == searchKey else { return }
+        var indices = plan.names
+        found = indices.map { files[$0] }
+        resultKey = key
+        guard !plan.candidates.isEmpty else { return }
         scanning = true
-        for file in entries {
+        do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+        let search = textSearch
+        var nextRefresh = ContinuousClock.now
+        var changed = false
+        for index in plan.candidates {
             if Task.isCancelled { return }
-            guard filter.needsOCR(file) else { continue }
-            let match = await Task.detached(priority: .utility) {
-                guard let text = try? CaptureFiles.recognizeText(in: file.url) else { return false }
-                return filter.matches(text)
-            }.value
+            let match = await search.matches(files[index], filter:filter)
             guard !Task.isCancelled, resultKey == key else { return }
-            if match { found.insert(file.id) }
+            if match {
+                indices.insert(index)
+                changed = true
+                if ContinuousClock.now >= nextRefresh {
+                    found = indices.map { files[$0] }
+                    changed = false
+                    nextRefresh = .now + .milliseconds(150)
+                }
+            }
         }
+        if changed { found = indices.map { files[$0] } }
         scanning = false
     }
 
@@ -317,9 +409,9 @@ struct Gallery: View {
 
     private func tile(_ entry: Archive.Entry) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Thumbnail(file: entry.url)
+            Thumbnail(source: .init(file:entry.url, modified:entry.date))
             HStack {
-                Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(entry.name).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button {
                     if !favorites.insert(entry.id).inserted { favorites.remove(entry.id) }
@@ -353,7 +445,7 @@ struct Gallery: View {
             if ["mp4", "mov", "m4v"].contains(entry.url.pathExtension.lowercased()) { Button("Обрезать видео…") { trim(entry.url) } }
             Button("Быстрый просмотр") { previewURL = entry.url }
             Button("Переименовать…") { rename(entry) }
-            Button("Переместить…") { if let folder = chooseFolder() { move(entry,to:folder.appending(path:entry.url.lastPathComponent)) } }
+            Button("Переместить…") { if let folder = chooseFolder() { move(entry,to:folder.appending(path:entry.name)) } }
             if entry.kind == 1 {
                 Button("Скопировать изображение") { copyImage(entry.url) }
                 Button("Закрепить поверх окон") { pin(entry.url) }
@@ -372,8 +464,7 @@ struct Gallery: View {
         }
     }
 
-    private func toolbar(_ filtered: [Archive.Entry]) -> some View {
-        let files = selection.isEmpty ? [] : filtered.filter { selection.contains($0.id) }
+    private func toolbar(_ filtered: [Archive.Entry], files: [Archive.Entry]) -> some View {
         let actions = stackActions ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:8))
         return actions {
             HStack {
@@ -386,7 +477,7 @@ struct Gallery: View {
             }
             HStack {
                 Menu("В подборку") {
-                    ForEach(albums.keys.sorted(), id: \.self) { name in Button(name) { addToAlbum(name) } }
+                    ForEach(albums.keys.sorted(), id: \.self) { name in Button(name) { addToAlbum(name, files: files) } }
                     Button("Новая подборка…") { creating = true }.disabled(albums.count >= 30)
                     if albums[album] != nil {
                         Button("Убрать из подборки") {
@@ -417,8 +508,8 @@ struct Gallery: View {
         }
     }
 
-    private func addToAlbum(_ name: String) {
-        albums[name] = Archive.members(albums[name] ?? [], adding: selected)
+    private func addToAlbum(_ name: String, files: [Archive.Entry]) {
+        albums[name] = Archive.members(albums[name] ?? [], adding: files)
         UserDefaults.standard.set(albums, forKey: "Albums")
     }
 
@@ -480,7 +571,7 @@ extension Gallery {
         }
     }
 
-    private var searchOptions:some View {
+    private func searchOptions(_ visible: [Archive.Entry]) -> some View {
         Menu {
             Button("Выбрать все") {
                 selection = Set(visible.map(\.id))
@@ -509,7 +600,7 @@ extension Gallery {
             .menuStyle(.borderlessButton).fixedSize().help("Группировка и поиск по тексту")
     }
 
-    @ViewBuilder private var shortcuts:some View {
+    @ViewBuilder private func shortcuts(_ visible: [Archive.Entry], selected: [Archive.Entry]) -> some View {
         if !typing, !creating, !visible.isEmpty {
             Button("Выбрать все") {
                 selection = Set(visible.map(\.id))

@@ -1,5 +1,8 @@
 Pixelarticons for ShareY
 
+ShareY revision — redrawn navigation, capture and editor glyphs. The
+original source map is retained below for attribution.
+
 Pixelarticons 2.4.2 by Gerrit Halfmann, MIT. See LICENSE.txt.
 https://github.com/halfmage/pixelarticons
 

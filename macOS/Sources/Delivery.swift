@@ -109,15 +109,21 @@ actor Delivery {
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { return }
         do {
             while Destination.current == target {
-                let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
-                                                                          options: [.skipsHiddenFiles])
-                guard let file = files.first(where: { ["jpg", "png"].contains($0.pathExtension)
-                    && UUID(uuidString: $0.deletingPathExtension().lastPathComponent) != nil }) else { break }
-                let properties = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-                guard properties.isRegularFile == true, properties.isSymbolicLink != true else { throw CocoaError(.fileReadInvalidFileName) }
-                try await deliver(file, to: target)
-                try FileManager.default.removeItem(at: file)
-                UserDefaults.standard.set("Последний файл отправлен", forKey: "DeliveryStatus")
+                let files = try FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:[],
+                    options:[.skipsHiddenFiles]).filter {
+                    ["jpg","png"].contains($0.pathExtension) && UUID(uuidString:$0.deletingPathExtension().lastPathComponent) != nil
+                }
+                guard !files.isEmpty else { break }
+                for entry in files {
+                    guard Destination.current == target, !Task.isCancelled else { return }
+                    // Recheck the file after previous awaits, without cached directory metadata.
+                    let file = folder.appending(path:entry.lastPathComponent)
+                    let properties = try file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
+                    guard properties.isRegularFile == true, properties.isSymbolicLink != true else { throw CocoaError(.fileReadInvalidFileName) }
+                    try await deliver(file, to:target)
+                    try FileManager.default.removeItem(at:file)
+                    UserDefaults.standard.set("Последний файл отправлен",forKey:"DeliveryStatus")
+                }
             }
         } catch {
             UserDefaults.standard.set("\(uiString("Ошибка отправки. Файл в очереди.")) \(error.localizedDescription)", forKey: "DeliveryStatus")
@@ -161,8 +167,16 @@ actor Delivery {
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
             if !secret.isEmpty { request.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization") }
             var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(file.lastPathComponent)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8)
-            body.append(try Data(contentsOf: file))
-            body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+            let tail = Data("\r\n--\(boundary)--\r\n".utf8)
+            let input = try FileHandle(forReadingFrom:file)
+            defer { try? input.close() }
+            if let size = try file.resourceValues(forKeys:[.fileSizeKey]).fileSize, size <= 256 * 1024 * 1024 {
+                body.reserveCapacity(body.count + size + tail.count)
+            }
+            while let chunk = try autoreleasepool(invoking:{ try input.read(upToCount:256 * 1024) }), !chunk.isEmpty {
+                body.append(chunk)
+            }
+            body.append(tail)
             request.httpBody = body
         } else {
             let token = Data("\(target.user):\(secret)".utf8).base64EncodedString()

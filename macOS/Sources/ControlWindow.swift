@@ -31,13 +31,13 @@ enum SectionID: String, CaseIterable {
     var keywords: String {
         switch self {
         case .capture: "снимок монитор окно PDF текст OCR прокрутка несколько проект повтор"
-        case .region: "выделение быстрое сохранение мышь лупа пропорции задержка таймер уведомления HDR направляющие привязка"
+        case .region: "выделение быстрое сохранение мышь лупа сетка пикселей увеличение пропорции задержка таймер уведомления HDR направляющие привязка галочка крестик панель"
         case .toolbar: "скругление контраст инструменты разметка " + Tool.ordered.map(\.title).joined(separator: " ")
         case .general: "профиль запуск меню история расширение браузер импорт экспорт INI"
-        case .after: "миниатюра быстрые действия закрепить копировать буфер обмена таймер очистка очищать удалять снимок сохранять облако сервер NAS WebDAV отправка"
-        case .keys: "сочетания клавиатура"
+        case .after: "миниатюра превью предпросмотр угол быстрые действия закрепить копировать буфер обмена таймер очистка очищать удалять снимок сохранять облако сервер NAS WebDAV отправка"
+        case .keys: "сочетания клавиатура конфликт системные клавиши macOS"
         case .files: "имена дата время разделитель очистка корзина"
-        case .format: "PNG JPEG порог масштаб интерполяция цвет пипетка"
+        case .format: "PNG JPEG порог масштаб Retina HiDPI цвет пипетка"
         case .video: "MP4 частота размер звук микрофон битрейт кодек HEVC FPS ширина"
         case .appearance: "шрифт компактное плотность акцент импорт экспорт тема единый фон окна шапка шапки заголовок разделитель macOS радиус углы скругление палитра тема значки иконки набор SVG PNG Apple Classic Optics Retro 16 Pixelarticons HackerNoon светлый тёмный"
         default: rawValue
@@ -61,6 +61,7 @@ final class WorkspaceState: ObservableObject {
     @Published var recording: Hotkey?
     @Published var stopping = false
     @Published var canReadText = false
+    @Published var retinaAvailable = false
     @Published var hasAccess = true
     @Published var requested = false
     @Published var conflicts: [Hotkey] = []
@@ -115,8 +116,12 @@ final class ControlWindow: NSWindow, NSWindowDelegate {
     var captureDisplay: ((NSScreen,Bool)->Void)?
     var collect: ((Bool)->Void)?
     var pin: ((URL)->Void)?
+    var showPreviewExample: (() -> Void)?
     var openProject: (()->Void)?
     var performCommand: ((Hotkey) -> Void)?
+    var captureText: (() -> Void)?
+    var captureWindowRegion: (() -> Void)?
+    var captureRetinaRegion: (() -> Void)?
     var retryKeys: (() -> Void)?
     var requestAccess: (() -> Void)?
     var showFolder: (() -> Void)?
@@ -212,7 +217,7 @@ final class ControlWindow: NSWindow, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         // A closing window can outlive its animation. Drop the SwiftUI tree immediately.
         contentView = nil
-        ShareIcons.clearCache()
+        if UserDefaults.standard.integer(forKey:"IconStyle") == IconPack.custom.id { ShareIcons.clearCache() }
         onClose?()
     }
 

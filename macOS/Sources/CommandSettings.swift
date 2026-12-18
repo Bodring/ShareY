@@ -2,8 +2,10 @@ import SwiftUI
 
 struct ShortcutSettings: View {
     let changed: () -> Void
+    let enabled: Bool
     @State private var assignments = Dictionary(uniqueKeysWithValues: Hotkey.allCases.map { ($0, $0.binding) })
     @State private var error = ""
+    @State private var systemBindings = Set<Int>()
 
     private func assign(_ index: Int, to key: Hotkey) {
         if index >= 0, let duplicate = assignments.first(where: { $0.key != key && $0.value == index }) {
@@ -22,6 +24,10 @@ struct ShortcutSettings: View {
             let count = Hotkey.codes.count
             HStack {
                 Text(key.title)
+                if enabled && systemBindings.contains(index) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange).help(uiString("Сочетание используется в macOS"))
+                }
                 Spacer()
                 Picker("Модификаторы", selection: Binding(get: { index < 0 ? -1 : index / count }, set: { modifier in
                     assign(modifier < 0 ? -1 : modifier * count + max(0, index) % count, to: key)
@@ -35,6 +41,17 @@ struct ShortcutSettings: View {
                     ForEach(Hotkey.letters.indices, id: \.self) { Text(Hotkey.letters[$0]).tag($0) }
                 }.labelsHidden().frame(width: 60)
             }
+        }
+        .onAppear { systemBindings = Hotkey.activeSystemBindings() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            systemBindings = Hotkey.activeSystemBindings()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didActivateApplicationNotification)) { _ in
+            systemBindings = Hotkey.activeSystemBindings()
+        }
+        if enabled && assignments.values.contains(where: systemBindings.contains) {
+            Text("Сочетания с предупреждением уже используются в macOS. Выберите другие клавиши или измените сочетания в настройках клавиатуры Mac.")
+                .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
         }
         if !error.isEmpty { Text(error).foregroundStyle(.orange) }
         Button("Восстановить сочетания") {

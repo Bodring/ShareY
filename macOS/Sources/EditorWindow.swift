@@ -1,6 +1,7 @@
 import AppKit
 
 private final class EditorButton: NSButton {
+    var pixelGrid = false
     override func becomeFirstResponder() -> Bool {
         focusRingType = .none
         let accepted = super.becomeFirstResponder()
@@ -15,6 +16,10 @@ private final class EditorButton: NSButton {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        let context = NSGraphicsContext.current
+        let interpolation = context?.imageInterpolation
+        if pixelGrid { context?.imageInterpolation = NSImageInterpolation.none }
+        defer { if pixelGrid, let interpolation { context?.imageInterpolation = interpolation } }
         super.draw(dirtyRect)
         if window?.firstResponder === self {
             NSColor.controlAccentColor.withAlphaComponent(0.22).setFill()
@@ -31,8 +36,13 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
     private let instruction = NSTextField(labelWithString: "")
     private var completion: ((CGImage?) -> Void)?
 
-    init(image: CGImage, marks:[Mark] = []) {
+    private let exportFilter: Int
+    private(set) var remainingScale = 100
+
+    init(image: CGImage, marks:[Mark] = [], percent:Int = 100, filter:Int = 0) {
+        exportFilter = filter
         canvas = MarkCanvas(image)
+        canvas.exportScale = percent
         let frame = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1100, height: 800)
         super.init(contentRect: CGRect(x: 0, y: 0, width: min(1080, frame.width * 0.90),
                                        height: min(730, frame.height * 0.86)),
@@ -56,8 +66,11 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
             button.tag = index
             button.toolTip = tool.title
             button.setAccessibilityLabel(tool.title)
-            if let icon = ShareIcons.image(tool.asset, style: iconStyle)?.copy() as? NSImage {
-                icon.size = NSSize(width: 18, height: 18)
+            if let (artwork,pack) = ShareIcons.glyph(tool.asset,style:iconStyle),
+               let icon = artwork.copy() as? NSImage {
+                button.pixelGrid = pack.usesPixelGrid
+                let side: CGFloat = button.pixelGrid ? 16 : 18
+                icon.size = ShareIcons.fittedSize(icon,inside:side)
                 button.image = icon
                 button.imagePosition = .imageOnly
             } else {
@@ -138,8 +151,9 @@ final class EditorWindow: NSWindow, NSWindowDelegate {
 
     @objc private func accept() {
         do {
-            let result = try canvas.result()
-            completion?(result)
+            let output = try canvas.renderExport(percent:canvas.exportScale,filter:exportFilter)
+            remainingScale = output.remainingScale
+            completion?(output.image)
             completion = nil
             close()
         } catch { presentError(error) }

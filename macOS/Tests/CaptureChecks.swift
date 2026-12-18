@@ -41,6 +41,22 @@ enum CaptureChecks {
         try preferences.readINI("[Lite]\r\nFormat=2\r\nThreshold=1\r\nQuality=90\r\nExportScale=200\r\n")
         let jpeg = try CaptureFiles.save(image, png: nil, preferences: preferences, in: temporary)
         precondition(jpeg.pathExtension == "jpg")
+        let encoded = try CaptureFiles.encodePNG(image)
+        for format in [0,1,2] {
+            var settings = preferences
+            settings[FMT] = format
+            for bytes in [nil,encoded] {
+                let file = try CaptureFiles.save(image,png:bytes,preferences:settings,in:temporary)
+                let source = CGImageSourceCreateWithURL(file as CFURL,nil)!
+                let decoded = CGImageSourceCreateImageAtIndex(source,0,nil)!
+                precondition(decoded.width == image.width && decoded.height == image.height)
+                precondition(file.pathExtension == (format == 0 ? "png" : "jpg"))
+                if format == 0, let bytes {
+                    let saved = try Data(contentsOf:file)
+                    precondition(saved == bytes)
+                }
+            }
+        }
         let enlarged = try CaptureFiles.scaled(image, preferences: preferences, region: true)
         precondition(enlarged.width == image.width * 2)
         try preferences.readINI("[Lite]\nRadius=0\nToolbarRadius=20\nToolbarIconsContrast=0")
@@ -135,6 +151,13 @@ enum CaptureChecks {
         } catch CaptureFailure.ocrLanguage {}
         print("Selection geometry, Retina scaling, PNG round trip, and Vision OCR passed.")
         let preview = try JSONEncoder().encode("preview " + Data(contentsOf: url).base64EncodedString())
+        for message in [#""preview /w==""#, #""preview \/w==""#] {
+            let bytes = try BrowserHost.pngMessage(Data(message.utf8),prefix:"preview ")
+            precondition(bytes == Data([255]))
+        }
+        for message in [#""preview !""#, #""render /w==""#, #""preview /w=="false"#] {
+            precondition((try? BrowserHost.pngMessage(Data(message.utf8),prefix:"preview ")) == nil)
+        }
         let wire = withUnsafeBytes(of: UInt32(preview.count).littleEndian) { Data($0) } + preview
         let fixture = temporary.appending(path: "message")
         try wire.write(to: fixture)
@@ -161,6 +184,10 @@ enum CaptureChecks {
 
     @MainActor
     static func checkPDF() throws {
+        let pageArea = CGRect(x:0,y:0,width:4000,height:3000)
+        precondition(RenderRequest.available(in:pageArea).map(\.percent) == [100])
+        precondition(RenderRequest.available(in:CGRect(x:5,y:0,width:2000,height:1000)).last?.percent == 300)
+        precondition(RenderRequest.available(in:CGRect(x:0,y:0,width:500,height:200)).last?.percent == 800)
         let data = NSMutableData()
         var box = CGRect(x:0,y:0,width:160,height:100)
         let writer = CGContext(consumer:CGDataConsumer(data:data as CFMutableData)!,mediaBox:&box,nil)!

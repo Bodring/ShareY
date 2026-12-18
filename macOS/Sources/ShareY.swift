@@ -4,6 +4,7 @@ import OSLog
 import Vision
 import UniformTypeIdentifiers
 import SwiftUI
+import ScreenCaptureKit
 
 #if !LAUNCH_CHECKS
 @main
@@ -21,7 +22,7 @@ enum ShareY {
 
 @MainActor
 final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private enum CaptureMode { case region, window, display, repeatRegion, multi, scroll }
+    private enum CaptureMode { case region, window, windowRegion, retinaRegion, display, repeatRegion, multi, scroll, text }
 
     private lazy var statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -38,6 +39,11 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var unavailableHotkeys: [Hotkey] = []
     private var lastExternalPID: pid_t?
     private var countingDown = false
+    private var exporting = false
+    private var afterExport: (() -> Void)?
+    private var saveTail: Task<URL?,Never>?
+    private var pendingSaves = 0
+    private var saveErrors: [Error] = []
     private var busy = false {
         didSet { refreshControls() }
     }
@@ -147,9 +153,10 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func displaysChanged() {
         picker.cancel()
-        (editor as? RegionEditor)?.close()
+        (editor as? RegionEditor)?.displaysChanged()
         if let controls, controls.isVisible, controls.screen == nil { controls.center() }
         controls?.updateSizeLimits()
+        if !busy { refreshControls() }
     }
 
     @objc private func retryHotkeys() {
@@ -180,6 +187,10 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.capture(region ? .region : .display,on:screen)
             }
             window.collect = { [weak self] scroll in self?.capture(scroll ? .scroll : .multi) }
+            window.showPreviewExample = { [weak self] in
+                guard let self, let image = ShotPreview.example() else { return }
+                self.showPreview(image, file:nil, screen:self.controls?.screen)
+            }
             window.pin = { [weak self] url in
                 guard let src = CGImageSourceCreateWithURL(url as CFURL,nil),
                       let image = CGImageSourceCreateImageAtIndex(src,0,nil) else { return }
@@ -187,6 +198,9 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             window.openProject = { [weak self] in self?.openProject() }
             window.performCommand = { [weak self] key in self?.perform(key) }
+            window.captureText = { [weak self] in self?.captureText() }
+            window.captureWindowRegion = { [weak self] in self?.captureWindowRegion() }
+            window.captureRetinaRegion = { [weak self] in self?.captureRetinaRegion() }
             window.retryKeys = { [weak self] in self?.retryHotkeys() }
             window.requestAccess = { [weak self] in
                 _ = self?.requestScreenPermission()
@@ -229,6 +243,11 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controls?.state.go(.general)
     }
 
+    @objc private func openShortcuts() {
+        showControls()
+        controls?.state.go(.keys)
+    }
+
     @objc private func openGallery() {
         guard Preferences()[HISTORY_ON] == 1 else { return }
         showControls()
@@ -247,9 +266,13 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refreshControls() {
         guard let controls, controls.isVisible else { return }
+        if !busy {
+            let available = RetinaCapture.offered(for:lastExternalPID)
+            if controls.state.retinaAvailable != available { controls.state.retinaAvailable = available }
+        }
         let access = screenAccess()
         controls.update(busy: busy, recording: recording != nil, stopping: recording?.isStopping == true,
-                        canReadText: ocrSource != nil, unavailable: unavailableHotkeys,
+                        canReadText: ocrSource != nil, unavailable: unavailableHotkeys + systemConflicts.filter { !unavailableHotkeys.contains($0) },
                         hasAccess: access, requested: hasRequestedPermission,
                         message: message ?? (interruptedFiles.isEmpty ? nil : "В меню ShareY есть прерванные записи"), files: recentFiles,
                         gif: recording?.options.gif == true)
@@ -311,6 +334,10 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let editor { editor.makeKeyAndOrderFront(nil) }
                 return .terminateCancel
             }
+            if pendingSaves > 0 {
+                waitingToQuit = true
+                return .terminateLater
+            }
             return .terminateNow
         }
         if recording?.isStopping == true { return .terminateCancel }
@@ -322,19 +349,44 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateCancel
     }
 
+    private var systemConflicts: [Hotkey] {
+        guard Preferences()[KEYS] == 1 else { return [] }
+        let system = Hotkey.activeSystemBindings()
+        return Hotkey.allCases.filter { system.contains($0.binding) }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         add("Открыть ShareY…", #selector(showControls))
         if Preferences()[HISTORY_ON] == 1 { add("Галерея…", #selector(openGallery)) }
+        let recent = recentFiles
+        if !recent.isEmpty {
+            let parent = NSMenuItem(title:uiString("Недавние файлы"), action:nil, keyEquivalent:"")
+            let submenu = NSMenu()
+            for file in recent {
+                let item = submenu.addItem(withTitle:file.lastPathComponent,action:#selector(openRecent(_:)),keyEquivalent:"")
+                item.target = self
+                item.representedObject = file
+                item.toolTip = file.path
+            }
+            parent.submenu = submenu
+            parent.isEnabled = true
+            menu.addItem(parent)
+        }
         add("Настройки…", #selector(openSettings))
         menu.addItem(.separator())
         let canCapture = !busy && recording == nil
         if countingDown { add("Отменить отложенный снимок",#selector(cancelTimer)) }
         add("Снимок области", #selector(captureRegion), key: .region, enabled: canCapture)
+        add("Скопировать текст области", #selector(captureText), enabled:canCapture)
         add("Повторить область",#selector(repeatRegion),key:.repeatRegion,enabled:canCapture)
         add("Область с разметкой…", #selector(captureForEditing), enabled: canCapture)
         add("Рендеринг PDF…", #selector(renderPDF), enabled: canCapture)
         add("Снимок активного окна", #selector(captureWindow), key: .window, enabled: canCapture)
+        add("Область активного окна 1:1…", #selector(captureWindowRegion), enabled: canCapture)
+        if canCapture && RetinaCapture.offered(for:lastExternalPID) {
+            add("Область окна · HiDPI…", #selector(captureRetinaRegion), enabled: canCapture)
+        }
         add("Снимок монитора под указателем", #selector(captureDisplay), key: .display, enabled: canCapture)
         menu.addItem(.separator())
         if let recording {
@@ -361,6 +413,14 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Открыть проект…", #selector(openProject), enabled: canCapture)
         add("Открыть последнюю запись", #selector(openRecording), enabled: lastRecording != nil)
         add("Папка ShareY", #selector(openFolder))
+        if Preferences()[KEYS] == 1 {
+            let conflicts = systemConflicts
+            if !conflicts.isEmpty {
+                menu.addItem(.separator())
+                let labels = conflicts.map(\.label).joined(separator: ", ")
+                add("\(uiString("Сочетание используется в macOS")) · \(labels)…", #selector(openShortcuts), enabled: !busy)
+            }
+        }
         if !unavailableHotkeys.isEmpty {
             menu.addItem(.separator())
             let keys = unavailableHotkeys.map(\.label).joined(separator: ", ")
@@ -398,6 +458,12 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func appChanged(_ notification: Notification) {
         rememberFrontmost(notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+        if controls?.isVisible == true { refreshControls() }
+    }
+
+    @objc private func openRecent(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL, recentFiles.contains(url) else { return }
+        NSWorkspace.shared.open(url)
     }
 
     private func rememberFrontmost(_ app: NSRunningApplication?) {
@@ -408,6 +474,7 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func repeatRegion() { capture(.repeatRegion) }
     @objc private func cancelTimer() { countingDown = false }
     @objc private func captureRegion() { capture(.region) }
+    @objc private func captureText() { capture(.text) }
     @objc private func captureForEditing() { capture(.region, edit: true) }
 
     @objc private func renderPDF() {
@@ -483,7 +550,9 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let output = await editor.edit()
         self.editor = nil
         guard let output else { return }
-        try await export(output, region: true, preferences: preferences)
+        var settings = preferences
+        settings[EXPORT_SCALE] = editor.remainingScale
+        try await export(output, region: true, preferences: settings)
     }
 
     @objc private func pickColor() {
@@ -515,15 +584,24 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc private func captureWindow() { capture(.window) }
+    @objc private func captureWindowRegion() { capture(.windowRegion) }
+    @objc private func captureRetinaRegion() { capture(.retinaRegion) }
     @objc private func captureDisplay() { capture(.display) }
 
     private func capture(_ mode: CaptureMode, edit: Bool = false, on chosen:NSScreen? = nil) {
+        if exporting && busy && recording == nil {
+            if afterExport == nil { afterExport = { [weak self] in self?.capture(mode,edit:edit,on:chosen) } }
+            return
+        }
         guard !busy, recording == nil else { return }
         rememberFrontmost(NSWorkspace.shared.frontmostApplication)
         let windowPID = lastExternalPID
-        let preferences = Preferences()
-        let screen = chosen ?? ScreenCapture.display(under:NSEvent.mouseLocation)
+        var preferences = Preferences()
+        // Keep legacy INI/profile values intact, but never enlarge captured pixels.
+        preferences[EXPORT_SCALE] = 100
+        let initialScreen = chosen ?? ScreenCapture.display(under:NSEvent.mouseLocation)
         run {
+            var screen = initialScreen
             guard self.requestScreenPermission() else { return }
             let restoreOnCancel = self.controls?.isVisible == true
             self.controls?.orderOut(nil)
@@ -541,9 +619,30 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
             let image: CGImage
-            if mode == .window {
-                let filter = try await ScreenCapture.windowFilter(for: windowPID)
-                image = try await ScreenCapture.screenshot(filter: filter, preferences: preferences)
+            let frameStart = ContinuousClock.now
+            let isolated = mode == .windowRegion || mode == .retinaRegion
+            var retina: RetinaCapture.Source?
+            if mode == .window || isolated {
+                let window = try await ScreenCapture.activeWindow(for: windowPID)
+                let filter = SCContentFilter(desktopIndependentWindow: window)
+                var options = preferences
+                if isolated { options[SHADOW] = 0 }
+                if mode == .retinaRegion, filter.pointPixelScale == 1,
+                   let host = RetinaCapture.eligibleScreen(for:window.frame) {
+                    screen = host
+                    options[CURSOR] = 0
+                    if !AXIsProcessTrusted() {
+                        // Ask only for this explicit command, before covering the desktop.
+                        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
+                        return
+                    }
+                    if let windowPID {
+                        retina = RetinaCapture.Source(pid:windowPID,id:window.windowID,frame:window.frame,
+                                                       scale:filter.pointPixelScale,preferences:options)
+                    }
+                }
+                image = try await ScreenCapture.screenshot(filter:filter,preferences:options,nativeOnly:isolated)
+                CaptureTimings.shared.frame = frameStart.duration(to:.now)
             } else {
                 guard let screen, let id = ScreenCapture.displayID(for: screen) else {
                     throw CaptureFailure.displayUnavailable
@@ -566,92 +665,175 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 let filter = try await ScreenCapture.displayFilter(for:id)
                 let frame = try await ScreenCapture.screenshot(filter: filter, preferences: preferences)
+                CaptureTimings.shared.frame = frameStart.duration(to:.now)
                 if mode == .repeatRegion {
                     guard let rect = RegionEditor.repeatBox(on:id,image:frame), let clipped = frame.cropping(to:rect) else {
                         if restoreOnCancel { self.showControls() }
                         throw NSError(domain:"ShareY",code:3,userInfo:[NSLocalizedDescriptionKey:"Сначала сделайте прямоугольный снимок области на этом мониторе с текущим разрешением."])
                     }
                     if restoreOnCancel { self.controls?.close() }
-                    try await self.export(clipped,region:true,preferences:preferences)
-                    return
-                }
-                if mode == .region {
-                    let targets = preferences[DETECT] == 1 ? RegionPicker.targets(on: screen, image: frame) : []
-                    let overlay = RegionEditor(image: frame, screen: screen, preferences: preferences,
-                                               forceEdit: edit, targets: targets)
-                    self.editor = overlay
-                    let output = await overlay.edit()
-                    self.editor = nil
-                    guard let output else {
-                        if restoreOnCancel { self.showControls() }
-                        return
-                    }
-                    var settings = preferences
-                    settings[EXPORT_SCALE] = overlay.bar.exportScale
-                    if restoreOnCancel { self.controls?.close() }
-                    try await self.export(output, region: true, preferences: settings)
+                    try await self.export(clipped,region:true,preferences:preferences,screen:screen)
                     return
                 }
                 image = frame
             }
+            if mode == .region || mode == .text || isolated {
+                guard let screen else { throw CaptureFailure.displayUnavailable }
+                var settings = preferences
+                if mode == .text {
+                    settings[QUICK] = 1
+                    settings[FRAME_RATIO] = 0
+                }
+                if mode != .region {
+                    settings[EXPORT_SCALE] = 100
+                    settings[DETECT] = 0
+                }
+                let targets = settings[DETECT] == 1 ? RegionPicker.targets(on: screen, image: image) : []
+                let overlay = RegionEditor(image: image, screen: screen, preferences: settings,
+                                           forceEdit: edit, targets: targets, isolatedWindow: isolated, retina:retina)
+                if mode != .region { overlay.bar.select(.regionRectangle) }
+                self.editor = overlay
+                var transfer: ScreenshotClipboard.Transfer?
+                let output = await overlay.edit(textOnly:mode == .text) { image, scale in
+                    settings[EXPORT_SCALE] = scale
+                    transfer = self.beginCopy(image, region: true, preferences: settings)
+                }
+                self.editor = nil
+                if overlay.restoreFailed {
+                    throw NSError(domain:"ShareY",code:4,userInfo:[NSLocalizedDescriptionKey:
+                        uiString("Не удалось подтвердить возврат окна. Проверьте его положение и размер.")])
+                }
+                guard let output else {
+                    if restoreOnCancel { self.showControls() }
+                    return
+                }
+                if overlay.textOnly {
+                    try await self.recognizeSelection(output)
+                } else {
+                    if restoreOnCancel { self.controls?.close() }
+                    try await self.export(output, region: true, preferences: settings, screen: screen, transfer: transfer)
+                }
+                return
+            }
             if restoreOnCancel { self.controls?.close() }
-            try await self.export(image, region: false, preferences: preferences)
+            try await self.export(image, region: false, preferences: preferences, screen: screen)
         }
     }
 
-    private func export(_ image: CGImage, region: Bool, preferences: Preferences) async throws {
-        let target = preferences[SAVE] == 1 ? Destination.current : nil
-        let (output, png) = try await Task.detached(priority: .userInitiated) {
-            let output = try CaptureFiles.scaled(image, preferences: preferences, region: region)
-            return (output, try preferences[COPY] == 1 ? CaptureFiles.encodePNG(output) : nil)
-        }.value
-        var savedFile:URL?
-        var copied = false
-        if let png {
-            copied = screenshotClipboard.copy(png, to: .general, timeout: Preferences().clipboardTimeout)
+    private func beginCopy(_ image: CGImage, region: Bool, preferences: Preferences) -> ScreenshotClipboard.Transfer? {
+        // Reject an impossible export size before replacing any clipboard item.
+        guard preferences[COPY] == 1,
+              CaptureFiles.exportSize(image, preferences: preferences, region: region) != nil else { return nil }
+        return screenshotClipboard.begin(to: .general) {
+            try CaptureFiles.scaled(image, preferences: preferences, region: region)
         }
-        if preferences[SAVE] == 1 {
-            let application = lastExternalPID.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
-            let url = try await Task.detached(priority: .userInitiated) {
-                if let target, target.onlyRemote {
-                    return try CaptureFiles.save(output, png: png, preferences: preferences,
-                                                 in: Delivery.pending(target), pending: true)
-                }
-                return try CaptureFiles.save(output, png: png, preferences: preferences, application: application)
+    }
+
+    private func export(_ image: CGImage, region: Bool, preferences: Preferences, screen: NSScreen? = nil,
+                        transfer: ScreenshotClipboard.Transfer? = nil) async throws {
+        exporting = true
+        defer { exporting = false }
+        let pending = transfer ?? beginCopy(image, region: region, preferences: preferences)
+        let save = preferences[SAVE] == 1
+        let target = save ? Destination.current : nil
+        let directory = CaptureFiles.directory
+        let application = lastExternalPID.flatMap { NSRunningApplication(processIdentifier:$0)?.localizedName }
+        let preview = !BrowserHost.invoked && UserDefaults.standard.bool(forKey:"ShowPreview")
+        let attachment = PreviewAttachment()
+        let originalSize = CaptureFiles.exportSize(image,preferences:preferences,region:region) == CGSize(width:image.width,height:image.height)
+        if preview && originalSize { showPreview(image,file:nil,screen:screen,attachment:attachment) }
+        let output: CGImage
+        let png: Data?
+        let copied: Bool
+        if let pending {
+            (output, png, copied) = try await screenshotClipboard.finish(pending, timeout:Preferences().clipboardTimeout)
+            CaptureTimings.shared.publish = pending.announced
+            CaptureTimings.shared.ready = pending.started.duration(to:.now)
+            if preview { attachment.remember(png) }
+        } else {
+            png = nil
+            copied = false
+            output = try await Task.detached(priority:.userInitiated) {
+                try CaptureFiles.scaled(image, preferences:preferences, region:region)
             }.value
+        }
+        if preview && !originalSize { showPreview(output,file:nil,screen:screen,attachment:attachment) }
+        let copyFailed = png != nil && !copied && pending?.superseded != true
+        if !save {
+            if copyFailed { throw CaptureFailure.clipboardUnavailable }
+            if copied && !BrowserHost.invoked { confirm("Снимок скопирован",shot:true) }
+            log.notice("Screenshot exported. File: false, clipboard: \(copied)")
+            return
+        }
+
+        // Serialize publication and history. The next selection may already be
+        // open while the previous save is running. Bound retained image data.
+        let payload = CaptureFiles.Payload(output,png:png,preferences:preferences)
+        let write: @MainActor () async throws -> Void = { [self] in
+            let start = ContinuousClock.now
+            let url = try await Task.detached(priority:.userInitiated) {
+                if let target, target.onlyRemote {
+                    return try CaptureFiles.save(payload, preferences:preferences,
+                                                 in:Delivery.pending(target), pending:true)
+                }
+                return try CaptureFiles.save(payload,preferences:preferences,in:directory,application:application)
+            }.value
+            CaptureTimings.shared.save = start.duration(to:.now)
             if target?.onlyRemote != true {
-                savedFile = url
+                attachment.file = url
                 sessionScreenshot = url
-                rememberFile(url, forKey:screenshotKey)
+                rememberFile(url,forKey:screenshotKey)
                 await CaptureLedger.shared.note(url,application:application)
             }
             if let target {
-                if !target.onlyRemote {
-                    try await Task.detached { try Delivery.stage(url, for: target) }.value
-                }
+                if !target.onlyRemote { try await Task.detached { try Delivery.stage(url,for:target) }.value }
                 if BrowserHost.invoked { await Delivery.shared.retry() }
                 else { Task { await Delivery.shared.retry() } }
             }
+            if copyFailed { throw CaptureFailure.clipboardUnavailable }
+            log.notice("Screenshot exported. File: true, clipboard: \(copied)")
+            guard !BrowserHost.invoked else { return }
+            if target != nil { confirm("Снимок добавлен в очередь",shot:true) }
+            else { confirm(copied ? "Снимок сохранён и скопирован" : "Снимок сохранён",shot:true) }
         }
-        if png != nil && !copied { throw CaptureFailure.clipboardUnavailable }
-        if BrowserHost.invoked { return }
-        if UserDefaults.standard.bool(forKey:"ShowPreview") { showPreview(output,file:savedFile) }
-        log.notice("Screenshot exported. File: \(preferences[SAVE] == 1), clipboard: \(copied)")
-        if target != nil { confirm("Снимок добавлен в очередь", shot: true) }
-        else if preferences[SAVE] == 0 { confirm("Снимок скопирован", shot: true) }
-        else { confirm(copied ? "Снимок сохранён и скопирован" : "Снимок сохранён", shot: true) }
+        if BrowserHost.invoked { try await write(); return }
+        if pendingSaves >= 2 { _ = await saveTail?.value }
+        let previous = saveTail
+        pendingSaves += 1
+        saveTail = Task { [self] in
+            _ = await previous?.value
+            do { try await write() } catch { saveErrors.append(error) }
+            pendingSaves -= 1
+            if pendingSaves == 0 {
+                saveTail = nil
+                presentSaveErrors()
+                if waitingToQuit && recording == nil {
+                    waitingToQuit = false
+                    NSApp.reply(toApplicationShouldTerminate:true)
+                }
+            }
+            return attachment.file
+        }
     }
 
-    private func showPreview(_ image:CGImage,file:URL?,pinned:Bool = false) {
+    private func presentSaveErrors() {
+        guard !busy else { return }
+        while !saveErrors.isEmpty { showError(saveErrors.removeFirst()) }
+    }
+
+    private func showPreview(_ image:CGImage,file:URL?,pinned:Bool = false,screen:NSScreen? = nil,
+                             attachment:PreviewAttachment = PreviewAttachment()) {
         for panel in previews { panel.dismissTransient() }
         guard previews.count < 6 else { return }
-        let preview = ShotPreview(image:image,file:file,pinned:pinned) { [weak self] command in
-            guard let self, !self.busy, self.recording == nil,command != .close else { return }
-            self.run {
+        let preview = ShotPreview(image:image,file:file,pinned:pinned,screen:screen,
+                                  avoiding:previews.map(\.frame),attachment:attachment) { [weak self] command in
+            guard let self, self.recording == nil,command != .close else { return }
+            let action: @MainActor () async throws -> Void = {
+                let cached = attachment.png
                 switch command {
                 case .copy:
-                    let png = try await Task.detached { try CaptureFiles.encodePNG(image) }.value
-                    guard self.screenshotClipboard.copy(png,to:.general,timeout:Preferences().clipboardTimeout)
+                    let transfer = self.screenshotClipboard.begin(to: .general,cached:cached) { image }
+                    guard try await self.screenshotClipboard.finish(transfer, timeout: Preferences().clipboardTimeout).copied
                     else { throw CaptureFailure.clipboardUnavailable }
                     self.confirm("Снимок скопирован")
                 case .save:
@@ -659,15 +841,12 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     panel.allowedContentTypes = [.png]
                     panel.nameFieldStringValue = "ShareY.png"
                     guard panel.runModal() == .OK,let url = panel.url else { return }
-                    try await Task.detached { try CaptureFiles.encodePNG(image).write(to:url,options:.atomic) }.value
+                    try await Task.detached { try (cached ?? CaptureFiles.encodePNG(image)).write(to:url,options:.atomic) }.value
                 case .edit: try await self.annotate(image,preferences:Preferences())
                 case .text:
-                    let sequence = NSPasteboard.general.changeCount
-                    let text = try await Task.detached { try CaptureFiles.recognize(VNImageRequestHandler(cgImage:image)) }.value
-                    try OcrClipboard.write(text, expected: sequence)
-                    self.confirm("Текст скопирован")
+                    try await self.recognizeSelection(image)
                 case .trash:
-                    guard let file else { return }
+                    guard let file = attachment.file else { return }
                     let alert = NSAlert()
                     alert.messageText = "Переместить «\(file.lastPathComponent)» в Корзину?"
                     alert.addButton(withTitle:"Отмена")
@@ -678,10 +857,16 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 default: break
                 }
             }
+            if self.exporting && self.busy { self.afterExport = { self.run(action) } }
+            else if !self.busy { self.run(action) }
+        }
+        preview.canPerform = { [weak self] in
+            guard let self else { return false }
+            return self.recording == nil && (!self.busy || (self.exporting && self.afterExport == nil))
         }
         preview.onDismiss = { [weak self,weak preview] in self?.previews.removeAll { $0 === preview } }
         previews.append(preview)
-        preview.orderFrontRegardless()
+        preview.present()
     }
 
     @objc private func showInterrupted() {
@@ -778,27 +963,46 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             refreshControls()
             if error is CancellationError { confirm("Запись отменена") } else { showError(error) }
         }
-        if waitingToQuit {
+        if waitingToQuit && pendingSaves == 0 {
             waitingToQuit = false
             NSApp.reply(toApplicationShouldTerminate: true)
         }
     }
 
     @objc private func copyText() {
+        if let saveTail {
+            guard !busy, recording == nil else { return }
+            run {
+                let sequence = NSPasteboard.general.changeCount
+                guard let url = await saveTail.value else { return }
+                try await self.recognizeFile(url,sequence:sequence)
+            }
+            return
+        }
         guard let url = ocrSource else { return }
         recognize(url)
     }
 
     private func recognize(_ url: URL) {
         guard !busy, recording == nil else { return }
-        run {
-            let sequence = NSPasteboard.general.changeCount
-            let text = try await Task.detached(priority: .userInitiated) {
-                try CaptureFiles.recognizeText(in: url)
-            }.value
-            try OcrClipboard.write(text, expected: sequence)
-            self.confirm("Текст скопирован")
-        }
+        run { try await self.recognizeFile(url,sequence:NSPasteboard.general.changeCount) }
+    }
+
+    private func recognizeFile(_ url:URL, sequence:Int) async throws {
+        let text = try await Task.detached(priority: .userInitiated) {
+            try CaptureFiles.recognizeText(in:url)
+        }.value
+        try OcrClipboard.write(text,expected:sequence)
+        confirm("Текст скопирован")
+    }
+
+    private func recognizeSelection(_ image: CGImage) async throws {
+        let sequence = NSPasteboard.general.changeCount
+        let text = try await Task.detached(priority:.userInitiated) {
+            try CaptureFiles.recognize(VNImageRequestHandler(cgImage:image))
+        }.value
+        try OcrClipboard.write(text, expected:sequence)
+        confirm("Текст скопирован")
     }
 
     private func existingFile(for key: String) -> URL? {
@@ -839,7 +1043,13 @@ final class ShareYApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if message != nil { resetFeedback() }
         busy = true
         Task {
-            defer { busy = false }
+            defer {
+                busy = false
+                presentSaveErrors()
+                let next = afterExport
+                afterExport = nil
+                if !waitingToQuit { next?() }
+            }
             do { try await operation() } catch { showError(error) }
         }
     }

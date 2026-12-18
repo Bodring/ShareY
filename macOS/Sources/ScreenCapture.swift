@@ -50,7 +50,7 @@ enum ScreenCapture {
         )
     }
 
-    static func windowFilter(for pid: pid_t?) async throws -> SCContentFilter {
+    static func activeWindow(for pid: pid_t?) async throws -> SCWindow {
         guard let pid else { throw CaptureFailure.windowUnavailable }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let orderedWindows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
@@ -63,12 +63,17 @@ enum ScreenCapture {
         guard let windowID, let window = content.windows.first(where: { $0.windowID == windowID }) else {
             throw CaptureFailure.windowUnavailable
         }
-        return SCContentFilter(desktopIndependentWindow: window)
+        return window
     }
 
-    static func screenshot(filter: SCContentFilter, region: CGRect? = nil, preferences: Preferences) async throws -> CGImage {
+    static func screenshot(filter: SCContentFilter, region: CGRect? = nil, preferences: Preferences,
+                           nativeOnly: Bool = false, isolation: isolated (any Actor)? = #isolation) async throws -> CGImage {
         let hdr = UserDefaults.standard.bool(forKey:"CaptureHDR")
         let configuration = configuration(for:filter,region:region,hdr:hdr)
+        // Prefer the best supplied surface. Do not request a fictitious
+        // higher-DPI canvas by multiplying the capture dimensions.
+        configuration.captureResolution = .best
+        if nativeOnly { configuration.scalesToFit = false }
         guard let width = Int32(exactly: configuration.width),
               let height = Int32(exactly: configuration.height),
               syScreenSurfaceBytes(width, height, hdr ? 8 : 4) != 0 else { throw CaptureFailure.frameTooLarge }

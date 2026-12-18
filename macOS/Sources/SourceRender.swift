@@ -22,12 +22,17 @@ struct RenderRequest: Encodable {
     static func valid(_ width: Int, _ height: Int) -> Bool {
         (1...16384).contains(width) && (1...16384).contains(height) && width * height <= 24_000_000
     }
+
+    static func available(in rect:CGRect) -> [RenderRequest] {
+        [100,150,200,300,400,600,800].compactMap { try? RenderRequest(rect:rect,scale:$0) }
+    }
 }
 
 private final class CropPreview: NSView {
     let image: NSImage
     var anchor: CGPoint?
-    var selection: CGRect?
+    var selection: CGRect? { didSet { cropChanged?(crop) } }
+    var cropChanged: ((CGRect) -> Void)?
     override var isFlipped: Bool { true }
 
     init(_ input: CGImage) {
@@ -76,8 +81,26 @@ enum SourceRender {
     static func choose(_ image: CGImage) throws -> RenderRequest? {
         let preview = CropPreview(image)
         let scale = NSPopUpButton()
-        scale.addItems(withTitles: ["100%", "150%", "200%", "300%", "400%", "600%", "800%"])
-        scale.selectItem(at: 2)
+        scale.autoenablesItems = false
+        preview.cropChanged = { [weak scale] crop in
+            guard let scale else { return }
+            let sizes = RenderRequest.available(in:crop)
+            let desired = scale.selectedItem?.tag ?? 200
+            if scale.numberOfItems != sizes.count {
+                scale.removeAllItems()
+                for size in sizes {
+                    scale.addItem(withTitle:"\(size.percent)%")
+                    scale.lastItem?.tag = size.percent
+                }
+                if let value = sizes.last(where:{ $0.percent <= desired }) { scale.selectItem(withTag:value.percent) }
+            }
+            for (item,size) in zip(scale.itemArray,sizes) {
+                item.title = "\(size.percent)% · \(size.width) × \(size.height) px"
+            }
+            scale.isEnabled = sizes.count > 1
+        }
+        preview.cropChanged?(preview.crop)
+        scale.widthAnchor.constraint(greaterThanOrEqualToConstant:240).isActive = true
         let stack = NSStackView(views: [preview, scale])
         stack.orientation = .vertical
         preview.widthAnchor.constraint(equalToConstant: preview.frame.width).isActive = true
@@ -91,7 +114,8 @@ enum SourceRender {
         alert.addButton(withTitle: uiString("Отмена"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        return try RenderRequest(rect: preview.crop, scale: [100, 150, 200, 300, 400, 600, 800][scale.indexOfSelectedItem])
+        guard let percent = scale.selectedItem?.tag else { throw CocoaError(.fileReadTooLarge) }
+        return try RenderRequest(rect:preview.crop,scale:percent)
     }
 
     @MainActor
@@ -191,8 +215,9 @@ enum BrowserHost {
     static func receive(request: RenderRequest? = nil, input: FileHandle = .standardInput) async throws -> CGImage {
         func read(_ count: Int) throws -> Data {
             var data = Data()
+            data.reserveCapacity(count)
             while data.count < count {
-                guard let part = try input.read(upToCount: count - data.count), !part.isEmpty else {
+                guard let part = try input.read(upToCount: min(count - data.count,256 * 1024)), !part.isEmpty else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
                 data.append(part)
@@ -202,15 +227,27 @@ enum BrowserHost {
         let size = try read(4).withUnsafeBytes { Int($0.loadUnaligned(as: UInt32.self).littleEndian) }
         guard (48...48 * 1024 * 1024).contains(size) else { throw CocoaError(.fileReadTooLarge) }
         let prefix = request == nil ? "preview " : "render "
-        let value = try JSONDecoder().decode(String.self, from: read(size))
-        guard value.hasPrefix(prefix), let data = Data(base64Encoded: String(value.dropFirst(prefix.count))),
-              data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]),
+        let data = try pngMessage(read(size),prefix:prefix)
+        guard data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = props[kCGImagePropertyPixelWidth] as? Int, let height = props[kCGImagePropertyPixelHeight] as? Int,
               RenderRequest.valid(width, height), request == nil || (request?.width == width && request?.height == height),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw CocoaError(.fileReadCorruptFile) }
         return image
+    }
+
+    // The browser normally sends one plain JSON string. Decode its ASCII
+    // payload in place; JSON escape sequences still need the regular parser.
+    static func pngMessage(_ message:Data,prefix:String) throws -> Data {
+        let header = ("\"" + prefix).utf8
+        // A JSON escape or nested quote is not valid strict Base64.
+        if message.starts(with:header), message.last == 34,
+           let bytes = Data(base64Encoded:message.dropFirst(header.count).dropLast()) { return bytes }
+        let value = try JSONDecoder().decode(String.self,from:message)
+        guard value.hasPrefix(prefix), let bytes = Data(base64Encoded:String(value.dropFirst(prefix.count)))
+        else { throw CocoaError(.fileReadCorruptFile) }
+        return bytes
     }
 
     static func send(_ response: some Encodable) throws {

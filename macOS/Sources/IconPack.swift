@@ -5,6 +5,7 @@ import ImageIO
 enum IconPack: Int, CaseIterable, Identifiable {
     case classic = 0, mono = 1, apple = 2, pixel = 4, hacker = 5, retro = 6, optics = 7, custom = 3
     var id: Int { rawValue }
+    var usesPixelGrid: Bool { self == .pixel || self == .hacker || self == .retro }
     var folder: String {
         switch self {
         case .classic: "Classic"
@@ -41,7 +42,8 @@ enum IconPack: Int, CaseIterable, Identifiable {
         "refresh","restore","save","settings","shortcuts","submenu","toggle-sidebar","undo","redo","delete",
         "star","star-filled","folder-add"]
     static let actions = ["recent","capture","record","eyedropper","region","after-capture","format",
-        "capture-window","capture-monitor","record-gif","record-stop","window","hdr","logo","tray"]
+        "capture-window","capture-monitor","record-gif","record-stop","window","hdr","logo","tray",
+        "copy-text","pin","pin-filled"]
     static var roles: [String] { Array(common) + actions + Tool.ordered.map(\.asset) }
 
     var root: URL {

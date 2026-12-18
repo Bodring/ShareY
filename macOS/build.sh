@@ -53,9 +53,13 @@ cp -R "$root"/../Browser/{Chromium,Firefox} "$app/Contents/Resources/Browser/"
 plutil -lint "$app/Contents/Info.plist"
 local_keychain=""
 identity="${SHAREY_SIGN_IDENTITY:-}"
-if [[ -z "$identity" && -f "$root/.signing-identity" ]]; then
+config="$root/.signing-identity"
+if [[ ! -f "$config" && -f "$HOME/.sharey-signing/identity" ]]; then
+    config="$HOME/.sharey-signing/identity"
+fi
+if [[ -z "$identity" && -f "$config" ]]; then
     local_keychain="$HOME/.sharey-signing/build.keychain-db"
-    identity="$(cat "$root/.signing-identity")"
+    identity="$(cat "$config")"
     [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo 'Invalid .signing-identity' >&2; exit 1; }
 fi
 if [[ -z "$identity" ]]; then

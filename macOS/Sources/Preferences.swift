@@ -13,13 +13,14 @@ func sharedName(_ pointer: UnsafePointer<wchar_t>?) -> String {
 }
 
 struct Preferences: Sendable {
+    private static let names = (0..<NSET).map { sharedName(sySettingName(Int32($0))) }
     var otherPalette:[Int] {
         get { Self.paletteKeys.map { key in
             let id = Int32(key)
-            let value = values["Other"+sharedName(sySettingName(id))] ?? self[key]
+            let value = values["Other"+Self.names[key]] ?? self[key]
             return Int(syPreference(id,Int32(clamping:value)))
         } }
-        set { for (key,value) in zip(Self.paletteKeys,newValue) { values["Other"+sharedName(sySettingName(Int32(key)))] = value } }
+        set { for (key,value) in zip(Self.paletteKeys,newValue) { values["Other"+Self.names[key]] = value } }
     }
     var paletteSide:Int {
         get { values["PaletteSide"] ?? 0 }
@@ -97,7 +98,7 @@ struct Preferences: Sendable {
     subscript(key: Int) -> Int {
         get {
             let id = Int32(key)
-            guard let value = values[sharedName(sySettingName(id))] else {
+            guard Self.names.indices.contains(key), let value = values[Self.names[key]] else {
                 // Leave the capture open for annotation unless quick capture was explicitly enabled.
                 if key == QUICK { return 0 }
                 return Int(syProfileDefault(-1, id))
@@ -106,7 +107,8 @@ struct Preferences: Sendable {
         }
         set {
             let id = Int32(key)
-            values[sharedName(sySettingName(id))] = Int(syPreference(id, Int32(clamping: newValue)))
+            guard Self.names.indices.contains(key) else { return }
+            values[Self.names[key]] = Int(syPreference(id, Int32(clamping: newValue)))
         }
     }
 
@@ -115,14 +117,14 @@ struct Preferences: Sendable {
         if index == 0 { self[QUICK] = 0 }
         let stored = UserDefaults.standard.dictionary(forKey: "Preset\(index + 1)") as? [String: Int] ?? [:]
         for key in Self.captureKeys {
-            if let value = stored[sharedName(sySettingName(Int32(key)))] { self[key] = value }
+            if let value = stored[Self.names[key]] { self[key] = value }
         }
         if self[SAVE] == 0 && self[COPY] == 0 { self[COPY] = 1 }
     }
 
     func storeProfile(_ index: Int) {
         var fields: [String: Int] = [:]
-        for key in Self.captureKeys { fields[sharedName(sySettingName(Int32(key)))] = self[key] }
+        for key in Self.captureKeys { fields[Self.names[key]] = self[key] }
         UserDefaults.standard.set(fields, forKey: "Preset\(index + 1)")
     }
 

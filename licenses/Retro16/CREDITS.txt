@@ -1,5 +1,9 @@
 Retro 16 for ShareY
 
+ShareY uses 67 glyphs on a shared 16 × 16 grid, including three for the macOS screenshot preview.
+The earlier source map and original license notices are retained below
+for attribution and historical reference.
+
 1. Pixel-Art Icons by tstamborski, CC0 1.0 Universal
 https://github.com/tstamborski/pixelart-icons
 Original dedication in LICENSE-CC0.txt. Icons from the png folder have

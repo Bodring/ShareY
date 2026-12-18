@@ -64,13 +64,13 @@ clang++ -std=c++17 -O1 -Wall -Wextra -Werror '-fsanitize=address,undefined' -fno
 1. Соберите `shared/tests/contracts.c` в режиме C17. Тест проверяет 37 переносимых параметров, сохранение исходного состояния при ошибке и 132 названия инструментов.
 2. Запустите `src/tests/workspace.c` по инструкции ниже в чистой рабочей папке. Он проверяет UTF-8, UTF-16 LE/BE, работу с заблокированным settings.ini, перечитывание профиля и повторную запись. Файл `roundtrip.ini` получен из изолированного тестового профиля.
 3. Сверьте его с [образцом для macOS](../shared/tests/windows-settings.ini) с учётом различий CRLF и LF. На Mac `bash macOS/test.sh` передаёт этот файл в CaptureChecks. Тест импортирует его и сравнивает повторный экспорт.
-4. Выполните `node macOS/Tests/localizations.cjs`. Проверьте на обеих ОС системный язык, язык приложения, подписи инструментов и сочетания из меню. На временном профиле повторите [частичный импорт](settings-ini.md#частичный-импорт).
+4. Выполните `swift -swift-version 6 macOS/Tests/Localizations.swift`. Проверьте на обеих ОС системный язык, язык приложения, подписи инструментов и сочетания из меню. На временном профиле повторите [частичный импорт](settings-ini.md#частичный-импорт).
 
 ## Проверки седьмого этапа
 
 - Соберите [workspace.c](../src/tests/workspace.c) как консольную программу с теми же ресурсами и библиотеками, что и tray.c. Запускайте из пустой рабочей папки. Проверьте также клавиатурой Ctrl + Shift + B, Ctrl + Tab, стрелки, прокрутку и длинные подписи на разных дисплеях.
 - [DeliveryChecks.cs](../src/tests/DeliveryChecks.cs) компилируется с Upload.cs и ссылкой на System.Security.Cryptography.ProtectedData. [PdfChecks.cs](../src/tests/PdfChecks.cs) использует PdfSource.cs, Windows Desktop, SkiaSharp, Windows SDK и WinRT из сборки. Тесты создают локальные файлы, данные последнего прогона сохраняйте до следующего теста.
-- Из корня репозитория выполните `node src/tests/render-contract.cjs` и `node macOS/Tests/localizations.cjs`. Для проверки языков на Mac соберите приложение через `bash macOS/build.sh`, затем переключайте язык приложения в системных настройках. Проверьте также `bash macOS/test.sh` для профилей v1/v2, повторной отправки и геометрии.
+- Из корня репозитория выполните `node src/tests/render-contract.cjs` и `swift -swift-version 6 macOS/Tests/Localizations.swift`. Для проверки языков на Mac соберите приложение через `bash macOS/build.sh`, затем переключайте язык приложения в системных настройках. Проверьте также `bash macOS/test.sh` для профилей v1/v2, повторной отправки и геометрии.
 
 ## Проверка MP4 и GIF в Windows
 

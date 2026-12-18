@@ -9,6 +9,14 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
     private let sessionID = UUID()
     private var journal: RecordingJournal?
     private var gifProgress: Int?
+    private var lowSpace = false
+    private var spaceMonitor: Task<Void,Never>?
+
+    nonisolated private static func availableBytes(_ folder:URL) async -> Int? {
+        var probe = folder
+        probe.removeAllCachedResourceValues()
+        return try? probe.resourceValues(forKeys:[.volumeAvailableCapacityKey]).volumeAvailableCapacity
+    }
     var elapsed:Double { expectedDuration > 0 ? expectedDuration : startedAt.map { max(0,ProcessInfo.processInfo.systemUptime-$0) } ?? 0 }
     var previousTime:Double = 0
     var previousBytes:Int64 = 0
@@ -17,11 +25,10 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
         if isStopping { return discard ? "Отмена…" : "Сохранение…" }
         let seconds = Int(previousTime + elapsed)
         let size = output?.recordedFileSize ?? 0
-        let low = (try? destination.deletingLastPathComponent().resourceValues(forKeys:[.volumeAvailableCapacityKey]).volumeAvailableCapacity).map { $0 < 500_000_000 } ?? false
         let time = seconds >= 3600
             ? String(format:"%d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
             : String(format:"%02d:%02d",seconds/60,seconds%60)
-        return time + " · " + ByteCountFormatter.string(fromByteCount:previousBytes + Int64(size),countStyle:.file) + (low ? " ⚠︎ Мало места" : "")
+        return time + " · " + ByteCountFormatter.string(fromByteCount:previousBytes + Int64(size),countStyle:.file) + (lowSpace ? " ⚠︎ Мало места" : "")
     }
     let options: RecordingOptions
     private var watchdog: Task<Void, Never>?
@@ -68,8 +75,12 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         self.stream = stream
         do {
-            if let free = try? destination.deletingLastPathComponent().resourceValues(forKeys:[.volumeAvailableCapacityKey]).volumeAvailableCapacity,
-               free < 100_000_000 { throw Self.problem("Для записи осталось меньше 100 МБ. Освободите место на диске.") }
+            let folder = destination.deletingLastPathComponent()
+            if let free = await Self.availableBytes(folder) {
+                guard free >= 100_000_000 else { throw Self.problem("Для записи осталось меньше 100 МБ. Освободите место на диске.") }
+                lowSpace = free < 500_000_000
+            }
+            guard !finished, !isStopping else { return }
             #if !LAUNCH_CHECKS
             journal = try RecordingJournal(id:sessionID,destination:destination)
             #endif
@@ -77,7 +88,16 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
             self.output = output
             try stream.addRecordingOutput(output)
             try await stream.startCapture()
+            guard !finished, !isStopping else { return }
             startedAt = ProcessInfo.processInfo.systemUptime
+            spaceMonitor = Task(priority:.utility) { [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for:.seconds(1)) } catch { return }
+                    let free = await Self.availableBytes(folder)
+                    guard let self, !Task.isCancelled else { return }
+                    if let free { self.lowSpace = free < 500_000_000 }
+                }
+            }
         } catch {
             finish(.failure(error))
         }
@@ -88,6 +108,7 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
         self.discard = discard
         if discard { journal?.clear(); journal = nil }
         isStopping = true
+        spaceMonitor?.cancel()
         if let startedAt { expectedDuration = ProcessInfo.processInfo.systemUptime - startedAt }
         watchdog = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
@@ -188,6 +209,7 @@ final class ScreenRecording: NSObject, SCStreamDelegate, SCRecordingOutputDelega
     private func finish(_ result: Result<URL, any Error>) {
         guard !finished else { return }
         finished = true
+        spaceMonitor?.cancel()
         watchdog?.cancel()
         stream = nil
         output = nil

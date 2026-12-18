@@ -13,6 +13,7 @@ enum MarkProject {
         }
         guard marks.count <= MAX_MARKS else { throw CaptureFailure.pngEncoding }
         try charge(image)
+        var pictures = [ObjectIdentifier:Data]()
         let entries = try marks.map { mark in
             guard mark.text.utf16.count < MARK_TEXT, (2...MARK_PATH).contains(mark.points.count) else {
                 throw CaptureFailure.pngEncoding
@@ -24,7 +25,9 @@ enum MarkProject {
             if let picture = mark.picture {
                 guard let cg = picture.cgImage(forProposedRect:nil,context:nil,hints:nil) else { throw CaptureFailure.pngEncoding }
                 try charge(cg)
-                item["picture"] = try CaptureFiles.encodePNG(cg)
+                let id = ObjectIdentifier(picture)
+                if pictures[id] == nil { pictures[id] = try CaptureFiles.encodePNG(cg) }
+                item["picture"] = pictures[id]
             }
             return item
         }
@@ -62,6 +65,7 @@ enum MarkProject {
             return CGPoint(x:pair[0],y:pair[1])
         }
         var marks = [Mark]()
+        marks.reserveCapacity(items.count)
         for item in items {
             guard let tool = Tool(rawValue:item["tool"] as? String ?? ""),tool != .select,
                   let list = item["points"] as? [[Double]],(2...MARK_PATH).contains(list.count),

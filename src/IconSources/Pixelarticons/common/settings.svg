@@ -1,3 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-  <path d="M11 12H15V14H11V15H10V11H11V12ZM9 14H1V12H9V14ZM6 10H5V9H1V7H5V6H6V10ZM15 9H7V7H15V9ZM10 2H15V4H10V5H9V1H10V2ZM7 4H1V2H7V4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path fill="currentColor" d="M3 2h3v1H3ZM1 3h3v1H1ZM5 3h10v1H5ZM3 4h3v1H3ZM9 7h3v1H9ZM1 8h9v1H1ZM11 8h4v1H11ZM9 9h3v1H9ZM5 12h3v1H5ZM1 13h5v1H1ZM7 13h8v1H7ZM5 14h3v1H5Z"/>
 </svg>

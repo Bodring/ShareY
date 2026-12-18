@@ -42,6 +42,26 @@ enum Hotkey: UInt32, CaseIterable {
         return Self.combinations[index / Self.codes.count] + Self.letters[index % Self.codes.count]
     }
 
+    // Carbon can successfully register a shortcut that still triggers a
+    // macOS screenshot. Compare physical key codes, independent of layout.
+    static func systemBindings(in records: [[String: Any]]) -> Set<Int> {
+        Set(records.compactMap { record in
+            guard (record[kHISymbolicHotKeyEnabled as String] as? NSNumber)?.boolValue == true,
+                  let code = record[kHISymbolicHotKeyCode as String] as? UInt32,
+                  let mask = record[kHISymbolicHotKeyModifiers as String] as? Int,
+                  let key = codes.firstIndex(of: code), let modifier = masks.firstIndex(of: mask)
+            else { return nil }
+            return modifier * codes.count + key
+        })
+    }
+
+    @MainActor static func activeSystemBindings() -> Set<Int> {
+        var keys: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&keys) == noErr,
+              let records = keys?.takeRetainedValue() as? [[String: Any]] else { return [] }
+        return systemBindings(in: records)
+    }
+
     var title: String {
         switch self {
         case .region: uiString("Снимок области")

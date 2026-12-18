@@ -65,7 +65,11 @@ struct OcrPreview: View {
             text = ""
             failure = nil
             copied = false
-            if languages.isEmpty { languages = (try? CaptureFiles.recognitionLanguages()) ?? [] }
+            if languages.isEmpty {
+                let supported = await Task.detached { try? CaptureFiles.recognitionLanguages() }.value
+                guard !Task.isCancelled else { return }
+                languages = supported ?? []
+            }
             do {
                 let result = try await Task.detached(priority: .userInitiated) {
                     try CaptureFiles.recognizeText(in: url, language: choice.isEmpty ? nil : choice)

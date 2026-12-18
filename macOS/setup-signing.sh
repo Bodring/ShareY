@@ -58,5 +58,8 @@ if [[ ! "$identity" =~ ^[0-9A-Fa-f]{40}$ ]]; then
     exit 1
 fi
 securityCommand 'set-key-partition-list -S apple-tool:,apple: -s -k'
+# Future checkouts can reuse this user's identity without modifying the
+# keychain again. Keep the certificate fingerprint out of source control.
+printf '%s\n' "$identity" > "$dir/identity"
 printf '%s\n' "$identity" > "$config"
 printf 'Configured local signing for ShareY.\n'

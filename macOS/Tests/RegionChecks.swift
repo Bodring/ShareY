@@ -17,17 +17,98 @@ extension LaunchChecks {
             preconditionFailure("Invalid pack was accepted")
         } catch IconPack.ImportError.empty {}
         try files.copyItem(at:IconPack.classic.root.appending(path:"sharey/capture.png"),to:source.appending(path:"capture.png"))
-        try files.copyItem(at:IconPack.mono.root.appending(path:"sharey/tool-text.svg"),to:source.appending(path:"tool-text.svg"))
+        let vectors = ["tool-text","copy-text","pin","pin-filled"]
+        for name in vectors {
+            try files.copyItem(at:IconPack.mono.root.appending(path:"sharey/\(name).svg"),to:source.appending(path:"\(name).svg"))
+        }
         try invalid.write(to:source.appending(path:"unrelated.svg"))
         let first = try IconPack.install(pack,in:library)
         let second = try IconPack.install(pack,in:library)
         precondition(first != second && Set(IconPack.installed(in:library)) == [first,second])
         let installed = library.appending(path:first)
         let contents = try files.contentsOfDirectory(atPath:installed.appending(path:"sharey").path)
-        precondition(Set(contents) == ["capture.png","tool-text.svg"])
+        precondition(Set(contents) == Set(["capture.png"] + vectors.map { $0 + ".svg" }))
         precondition(IconPack.image("capture",in:installed,custom:true)?.isTemplate == false)
-        precondition(IconPack.image("tool-text",in:installed,custom:true) != nil)
-        precondition(ShareIcons.image("capture",style:IconPack.custom.id,custom:UUID().uuidString,fallback:0)?.isTemplate == false)
+        for name in vectors {
+            precondition(IconPack.image(name,in:installed,custom:true)?.isTemplate == true)
+        }
+        let missing = UUID().uuidString
+        for base in IconPack.builtins {
+            let inherited = ShareIcons.glyph("tool-step",style:IconPack.custom.id,custom:missing,
+                                             fallback:base.id,pixels:22)
+            precondition(inherited?.pack == base)
+            precondition(inherited?.image === ShareIcons.image("tool-step",style:base.id,pixels:22))
+            if base.usesPixelGrid { precondition(inherited?.image.size.width == 22) }
+        }
+        precondition(ShareIcons.glyph("capture",style:IconPack.custom.id,custom:missing,
+                                      fallback:IconPack.custom.id)?.pack == .classic)
+    }
+
+    @MainActor
+    static func checkGrid(_ image:NSImage, pack:IconPack, name:String) {
+        let key = pack.folder + "/" + name
+        precondition(image.isTemplate == (pack != .retro), "Wrong tint mode for " + key)
+        let tile = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:16,pixelsHigh:16,bitsPerSample:8,
+            samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:64,bitsPerPixel:32)!
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let context = NSGraphicsContext(bitmapImageRep:tile)!
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .none
+        let bounds = CGRect(x:0,y:0,width:16,height:16)
+        context.cgContext.clear(bounds)
+        image.draw(in:bounds)
+        let pixels = tile.bitmapData!
+        for i in 0..<256 where pixels[4*i+3] != 0 {
+            precondition(pixels[4*i+3] == 255, "Soft pixel in " + key)
+            guard pack == .retro else { continue }
+            let x = i%16, y = i/16
+            let neighbors = [x > 0 ? i-1 : -1, x < 15 ? i+1 : -1, y > 0 ? i-16 : -1, y < 15 ? i+16 : -1]
+            if neighbors.contains(where:{ $0 < 0 || pixels[$0*4+3] == 0 }) {
+                precondition(pixels[i*4] < 32 && pixels[i*4+1] < 32 && pixels[i*4+2] < 48,
+                             "Broken outline in \(key) at \(x), \(y)")
+            }
+        }
+        if pack == .retro {
+            // Solid sheets and badges must not show the toolbar behind the artwork.
+            let interior: CGRect? = switch name {
+            case "after-capture": CGRect(x:2,y:5,width:10,height:9)
+            case "tool-step": CGRect(x:4,y:4,width:8,height:8)
+            case "tool-pixelate": CGRect(x:2,y:2,width:11,height:11)
+            default: nil
+            }
+            if let interior {
+                for y in Int(interior.minY)..<Int(interior.maxY) {
+                    for x in Int(interior.minX)..<Int(interior.maxX) {
+                        precondition(pixels[(16*y+x)*4+3] == 255,"Hole in \(key) at \(x), \(y)")
+                    }
+                }
+            }
+        }
+
+        // A fractional sidebar or preview size must preserve the total area of
+        // the strokes. Nearest-neighbour scaling can double a one-pixel line.
+        guard ["shortcuts","tool-magnify","tool-freehand"].contains(name) else { return }
+        let cells = (0..<256).filter { pixels[$0*4+3] > 0 }.count
+        for side in [18,22,36,44] {
+            guard let scaled = ShareIcons.image(name,style:pack.id,pixels:side) else {
+                preconditionFailure("Missing scaled icon " + key)
+            }
+            precondition(scaled.isTemplate == image.isTemplate && scaled.size == CGSize(width:side,height:side))
+            let rep = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:side,pixelsHigh:side,bitsPerSample:8,
+                samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:side*4,bitsPerPixel:32)!
+            let ctx = NSGraphicsContext(bitmapImageRep:rep)!
+            NSGraphicsContext.current = ctx
+            let rect = CGRect(x:0,y:0,width:side,height:side)
+            ctx.cgContext.clear(rect)
+            scaled.draw(in:rect)
+            let data = rep.bitmapData!
+            var alpha = 0
+            for i in 0..<(side*side) { alpha += Int(data[4*i+3]) }
+            let average = Double(alpha) / Double(side*side)
+            precondition(abs(average - Double(cells)*255/256) <= 0.5, "Uneven scaling of \(key) at \(side)px")
+        }
+        precondition(ShareIcons.image(name,style:pack.id,pixels:32)?.size == image.size)
     }
 
     @MainActor
@@ -43,6 +124,7 @@ extension LaunchChecks {
         defer { NSGraphicsContext.current = original }
         var failures = [String]()
         for (row,pack) in IconPack.builtins.enumerated() {
+            var rendered = [Data:String]()
             let top = surface.pixelsHigh - row*(rows*30+8)
             NSColor(white:row%2 == 0 ? 0.13 : 0.20,alpha:1).setFill()
             NSRect(x:0,y:top-rows*30-8,width:surface.pixelsWide,height:rows*30+8).fill()
@@ -51,6 +133,8 @@ extension LaunchChecks {
             for (index,key) in keys.enumerated() {
                 let id = "\(pack.folder)/\(key)"
                 guard let icon = ShareIcons.image(key,style:pack.id) else { failures.append(id); continue }
+                let pixel = pack.usesPixelGrid && key != "logo" && key != "tray"
+                if pixel { checkGrid(icon,pack:pack,name:key) }
                 // Render through AppKit. Decoding alone can succeed for an empty SVG.
                 let tile = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:24,pixelsHigh:24,
                     bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,
@@ -60,8 +144,27 @@ extension LaunchChecks {
                 NSGraphicsContext.current = ctx
                 let rect = NSRect(x:0,y:0,width:24,height:24)
                 ctx.cgContext.clear(rect)
-                icon.draw(in:rect)
+                if pixel { ctx.imageInterpolation = .none }
+                let size = ShareIcons.fittedSize(icon,inside:rect.width)
+                icon.draw(in:CGRect(x:rect.midX-size.width/2,y:rect.midY-size.height/2,width:size.width,height:size.height))
                 NSGraphicsContext.restoreGraphicsState()
+                if (pack == .retro || pack == .classic) && ["back","forward","undo","redo","refresh"].contains(key) {
+                    // Allow cool grey outlines, but keep navigation free of action colours.
+                    let rgba = tile.bitmapData!
+                    for i in stride(from:0,to:tile.bytesPerRow*tile.pixelsHigh,by:4) where rgba[i+3] > 200 {
+                        let r = rgba[i], g = rgba[i+1], b = rgba[i+2]
+                        if max(r,g,b) - min(r,g,b) > 40 {
+                            failures.append("coloured navigation arrow " + id)
+                            break
+                        }
+                    }
+                }
+                if key != "logo" && key != "tray" {
+                    let data = Data(bytes:tile.bitmapData!,count:tile.bytesPerRow*tile.pixelsHigh)
+                    if let other = rendered.updateValue(key,forKey:data) {
+                        failures.append("duplicate \(id) and \(other)")
+                    }
+                }
                 if !stride(from:3,to:24*96,by:4).contains(where:{tile.bitmapData![$0] > 50}) {
                     failures.append("empty " + id)
                 }
@@ -73,18 +176,171 @@ extension LaunchChecks {
                     NSColor.white.setFill()
                     target.fill()
                     NSGraphicsContext.restoreGraphicsState()
-                } else { icon.draw(in:target) }
+                } else if pixel { NSGraphicsContext.current!.cgContext.draw(tile.cgImage!,in:target) }
+                else { icon.draw(in:target) }
             }
         }
         if let path = ProcessInfo.processInfo.environment["SHAREY_CHECK_IMAGE"] {
             try surface.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:path+".icons.png"))
         }
-        precondition(failures.isEmpty,"Missing or empty icons: \(failures)")
+        precondition(failures.isEmpty,"Icon validation failed: \(failures)")
         print("Rendered \(keys.count) roles in each of \(IconPack.builtins.count) icon packs.")
     }
 
     @MainActor
+    static func checkQuickSelection(_ frame: CGImage, on screen: NSScreen) async throws {
+        var prefs = Preferences()
+        prefs[QUICK] = 1
+        prefs[MAGNIFIER] = 1
+        prefs[FRAME_RATIO] = 0
+        let overlay = RegionEditor(image: frame, screen: screen, preferences: prefs, forceEdit: false, targets: [])
+        defer { overlay.close() }
+        let canvas = overlay.canvas, bar = overlay.bar
+        let controls = bar.subviews.compactMap { $0 as? NSButton }.suffix(2)
+        func buttonsVisible(_ visible: Bool) {
+            precondition(controls.count == 2 && controls.allSatisfy { $0.isHidden != visible })
+        }
+        func mouse(_ kind: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+            NSEvent.mouseEvent(with: kind, location: CGPoint(x:x,y:y), modifierFlags: [], timestamp: 0,
+                windowNumber: overlay.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        func key(_ code: UInt16, down: Bool = true) -> NSEvent {
+            NSEvent.keyEvent(with: down ? .keyDown : .keyUp, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: overlay.windowNumber, context:nil, characters:"", charactersIgnoringModifiers:"",
+                isARepeat:false, keyCode:code)!
+        }
+        buttonsVisible(false)
+        bar.select(.arrow)
+        buttonsVisible(true)
+        bar.select(.regionRectangle)
+        buttonsVisible(false)
+        let box = bar.frame
+        let bounds = canvas.bounds
+        bar.onAccept = {}
+        canvas.keyDown(with:key(4))
+        precondition(bar.isHidden && canvas.barFrame == nil)
+        let start = CGPoint(x:box.midX.rounded(), y:box.midY.rounded())
+        precondition(overlay.contentView?.hitTest(start) === canvas)
+        canvas.mouseDown(with:mouse(.leftMouseDown,start.x,start.y))
+        canvas.mouseDragged(with:mouse(.leftMouseDragged,10,10))
+        precondition(bar.isHidden)
+        canvas.mouseUp(with:mouse(.leftMouseUp,10,10))
+        precondition(!bar.isHidden && canvas.barFrame == bar.frame && canvas.hasCrop)
+        canvas.undoMark()
+        try await Task.sleep(for:.milliseconds(200))
+        for point in [CGPoint.zero, CGPoint(x: bounds.maxX, y: bounds.maxY), CGPoint(x:box.midX,y:box.minY-1)] {
+            let lens = canvas.loupe.frame(at:point,in:bounds,bar:box,hint:nil)
+            precondition(bounds.contains(lens) && !lens.contains(point) && !lens.intersects(box))
+        }
+        let marker = CGPoint(x: 100, y: 310)
+        let lens = canvas.loupe.frame(at: marker, in: bounds, bar: box, hint: nil)
+        func sampleLens() throws -> Data {
+            let bitmap = canvas.bitmapImageRepForCachingDisplay(in:lens)!
+            canvas.cacheDisplay(in:lens,to:bitmap)
+            return bitmap.representation(using:.png,properties:[:])!
+        }
+        canvas.updateCapturePointer(at:marker)
+        let loupe = try sampleLens()
+        canvas.keyDown(with:key(46))
+        precondition(!canvas.magnifier)
+        let plain = try sampleLens()
+        precondition(loupe != plain, "Loupe must be visible without moving the mouse")
+        canvas.keyDown(with:key(46))
+        precondition(canvas.magnifier)
+        canvas.changeZoom(2)
+        let zoomed = try sampleLens()
+        canvas.magnifier = false
+        let bareZoom = try sampleLens()
+        precondition(zoomed != bareZoom && zoomed != loupe, "The loupe must remain next to the cursor at a new zoom")
+        canvas.magnifier = true
+        canvas.changeZoom(1)
+        let restored = try sampleLens()
+        precondition(restored == loupe)
+        for size in CaptureLoupe.sizes {
+            let adjusted = CaptureLoupe(size:size, gridVisible:false)
+            let corner = CGPoint(x:bounds.maxX,y:bounds.maxY)
+            let position = adjusted.frame(at:corner,in:bounds,bar:box,hint:nil)
+            precondition(bounds.contains(position) && !position.contains(corner))
+            precondition(position.height == CGFloat(size * 13 + 32))
+        }
+        canvas.loupe = CaptureLoupe(gridVisible:false)
+        let noGrid = try sampleLens()
+        precondition(noGrid != loupe && noGrid != plain)
+        canvas.loupe = CaptureLoupe()
+        canvas.adjustLoupe(by:1,precise:false)
+        precondition(canvas.loupe.cell == 10 && canvas.loupe.gridVisible)
+        canvas.adjustLoupe(by:-14,precise:true)
+        precondition(canvas.loupe.cell == 10)
+        canvas.adjustLoupe(by:-14,precise:true)
+        precondition(canvas.loupe.cell == 8)
+        var accepted = 0
+        bar.onAccept = { accepted += 1 }
+        canvas.mouseDown(with:mouse(.leftMouseDown, 10, 0))
+        let x = box.midX.rounded()
+        for (distance, opacity): (CGFloat, CGFloat) in [(160,1),(92,0.5),(40,0),(0,0)] {
+            canvas.mouseDragged(with:mouse(.leftMouseDragged,x,box.minY-distance))
+            precondition(abs(bar.alphaValue - opacity) < 0.01)
+        }
+        precondition(bar.hitTest(CGPoint(x: x, y: box.midY)) == nil)
+        canvas.mouseDragged(with:mouse(.leftMouseDragged,x,bounds.maxY))
+        precondition(bar.alphaValue < 0.01)
+        canvas.mouseUp(with:mouse(.leftMouseUp,x,bounds.maxY))
+        let result = try canvas.result()
+        precondition(accepted == 1 && result.height == frame.height && result.width == Int((x-10)*2))
+        canvas.undoMark()
+        buttonsVisible(false)
+        canvas.keyDown(with:key(49))
+        canvas.mouseDown(with:mouse(.leftMouseDown,100,110))
+        canvas.mouseUp(with:mouse(.leftMouseUp,420,310))
+        canvas.keyUp(with:key(49,down:false))
+        precondition(accepted == 1 && canvas.hasCrop)
+        buttonsVisible(true)
+        let originalBox = canvas.selectedRegion!
+        canvas.keyDown(with:key(124))
+        precondition(canvas.selectedRegion == originalBox.offsetBy(dx:1,dy:0))
+        canvas.keyDown(with:key(123))
+        precondition(canvas.selectedRegion == originalBox)
+        let obstructed = bar.frame.insetBy(dx:16,dy:6)
+        bar.avoidSelection(obstructed)
+        precondition(!bar.frame.intersects(obstructed) && canvas.bounds.contains(bar.frame))
+        bar.avoidSelection(nil)
+        canvas.keyDown(with:key(36))
+        precondition(accepted == 2)
+        canvas.mouseDown(with:mouse(.leftMouseDown,420,310))
+        canvas.mouseDragged(with:mouse(.leftMouseDragged,x,bar.frame.midY))
+        precondition(bar.alphaValue == 0)
+        canvas.mouseUp(with:mouse(.leftMouseUp,x,bar.frame.midY))
+        try await Task.sleep(for:.milliseconds(250))
+        precondition(bar.alphaValue == 1)
+        let forced = RegionEditor(image: frame, screen: screen, preferences: prefs, forceEdit: true, targets: [])
+        precondition(!forced.canvas.quick && forced.bar.subviews.suffix(2).allSatisfy { !$0.isHidden })
+        forced.close()
+        if let id = ScreenCapture.displayID(for:screen) {
+            let before = RegionEditor.repeatBox(on:id,image:frame)
+            let isolated = RegionEditor(image:frame, screen:screen, preferences:prefs, forceEdit:true,
+                                        targets:[], isolatedWindow:true)
+            precondition(isolated.canvas.previousRegion == nil)
+            isolated.canvas.append(Mark(tool:.regionRectangle,points:[.zero,CGPoint(x:40,y:50)],color:.white,width:1))
+            isolated.bar.onAccept?()
+            precondition(RegionEditor.repeatBox(on:id,image:frame) == before)
+        }
+        if let path = ProcessInfo.processInfo.environment["SHAREY_CHECK_IMAGE"] {
+            try loupe.write(to:URL(fileURLWithPath:path+".loupe.png"))
+        }
+        print("Quick capture, Space, forced markup, toolbar fading, edge drag and stationary loupe passed.")
+    }
+
+    @MainActor
     static func checkRegion() async throws {
+        let display = CGRect(x:-1600,y:-80,width:1600,height:1200)
+        let rect = CGRect(x:50,y:70,width:600,height:360)
+        let moved = rect.offsetBy(dx:-1200,dy:0)
+        precondition(RetinaCapture.matches(moved,original:rect,display:display,scale:2))
+        precondition(!RetinaCapture.matches(moved,original:rect,display:display,scale:1))
+        precondition(!RetinaCapture.matches(moved.insetBy(dx:1,dy:0),original:rect,display:display,scale:2))
+        precondition(!RetinaCapture.matches(rect,original:rect,display:display,scale:2))
+        precondition(RetinaCapture.displaySize(for:CGSize(width:1440,height:2560)) != nil)
+        precondition(RetinaCapture.displaySize(for:CGSize(width:5000,height:1400)) == nil)
         try checkIcons()
         let keys = Set(SectionID.allCases.map(\.icon) + Tool.ordered.map(\.asset) +
                        ["capture-window","capture-monitor","eyedropper","record-stop","back","forward",
@@ -110,6 +366,17 @@ extension LaunchChecks {
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 200, y: 220, width: 640, height: 400))
         let frame = context.makeImage()!
+        try await checkQuickSelection(frame, on: screen)
+        let small = MarkCanvas(frame.cropping(to:CGRect(x:0,y:0,width:360,height:220))!)
+        small.append(Mark(tool:.regionRectangle,points:[CGPoint(x:9,y:7),CGPoint(x:310,y:210)],color:.white,width:1))
+        let selection = small.selectedRegion
+        precondition(!small.adoptRetina(frame.cropping(to:CGRect(x:0,y:0,width:720,height:441))!))
+        precondition(small.adoptRetina(frame.cropping(to:CGRect(x:0,y:0,width:720,height:440))!))
+        for (factor,w,h): (CGFloat,Int,Int) in [(2,602,406),(4/3,401,271),(1,301,203),(2,602,406)] {
+            small.selectOutput(factor)
+            let crop = try small.result()
+            precondition(crop.width == w && crop.height == h && small.selectedRegion == selection)
+        }
         var prefs = Preferences()
         prefs[QUICK] = 0
         prefs[FRAME_RATIO] = 0
@@ -135,6 +402,8 @@ extension LaunchChecks {
         drag(100, 110, 420, 310)
         let original = try canvas.result()
         precondition(original.width == 640 && original.height == 400 && canvas.hasCrop)
+        let plain = try canvas.renderExport(percent:200,filter:0)
+        precondition(plain.remainingScale == 200 && plain.image.width == 640 && plain.image.height == 400)
         drag(420, 310, 440, 320)
         let resized = try canvas.result()
         precondition(resized.width == 680 && resized.height == 420)
@@ -160,6 +429,10 @@ extension LaunchChecks {
         precondition(pixelCounts(original).white == 640 * 400)
         let result = pixelCounts(marked)
         precondition(result.red > 100 && result.white > 245000)
+        let detailed = try canvas.renderExport(percent:200,filter:3)
+        precondition(detailed.remainingScale == 100 && detailed.image.width == 1280 && detailed.image.height == 800)
+        let doubled = pixelCounts(detailed.image)
+        precondition(doubled.red > 300 && doubled.white > 980000)
         bar.select(.text)
         let panel = canvas.subviews.compactMap { $0 as? MarkInspector }.first!
         func choose(_ hint: String) {

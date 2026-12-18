@@ -2,8 +2,10 @@ import AppKit
 
 extension LaunchChecks {
     @MainActor static func checkTools(in overlay: RegionEditor) throws {
+        // Plain export returns the original image. Use the same sRGB space as
+        // annotated export so exact NSColor comparisons test the pixels.
         let context = CGContext(data: nil,width: 640,height: 400,bitsPerComponent: 8,bytesPerRow: 0,
-                                space: CGColorSpaceCreateDeviceRGB(),bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         for x in stride(from: 0,to: 640,by: 10) {
             context.setFillColor(CGColor(red: CGFloat(x%230)/255,green: 0.4,blue: 0.8,alpha: 1))
             context.fill(CGRect(x:x,y:0,width:10,height:400))
@@ -677,7 +679,7 @@ extension LaunchChecks {
         canvas.undoMark()
         precondition(canvas.marks.last!.rotation == angle)
         overlay.canvas.keyDown(with:key(28,.option))
-        precondition(overlay.bar.exportScale == 800)
+        precondition(overlay.bar.densityLabel == "1:1" && overlay.canvas.exportScale == 100)
         overlay.canvas.keyDown(with:key(48))
         overlay.canvas.keyDown(with:key(48, .shift))
         overlay.canvas.keyDown(with:key(48))

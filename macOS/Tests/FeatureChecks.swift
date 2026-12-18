@@ -79,6 +79,9 @@ extension LaunchChecks {
         let first = pattern.cropping(to:CGRect(x:0,y:0,width:128,height:160))!
         let last = pattern.cropping(to:CGRect(x:0,y:80,width:128,height:160))!
         precondition(CaptureSeries.overlap(first,last) == 80 && CaptureSeries.overlap(first,first) == nil)
+        let rows = CaptureSeries.Rows(first)!
+        precondition(rows.overlap(with:rows) == nil)
+        precondition(rows.overlap(with:CaptureSeries.Rows(last)!) == 80)
         let stack = try CaptureSeries.stack([first,last])
         precondition(stack.height == 320 && stack.width == 128)
         let png = root.appending(path:"source.png")
@@ -95,11 +98,31 @@ extension LaunchChecks {
         precondition(entries.count == 2*count && entries.allSatisfy { GalleryExport.describe($0.url).contains("120 × 80") })
         try Data([1,2]).write(to:png,options:.atomic)
         precondition(!item.matches(png))
+        let desktop = CGRect(x: -1280, y: 44, width: 1280, height: 720)
+        for corner in 0...3 {
+            let thumb = ShotPreview.placement(in:desktop,ratio:0.5,width:300,corner:corner,compact:true)
+            let full = ShotPreview.placement(in:desktop,ratio:0.5,width:300,corner:corner,compact:false)
+            precondition(desktop.contains(thumb) && desktop.contains(full) && full.height > thumb.height)
+            precondition(corner % 2 == 0 ? thumb.maxX == desktop.maxX-16 : thumb.minX == desktop.minX+16)
+            precondition(corner < 2 ? thumb.minY == desktop.minY+16 : thumb.maxY == desktop.maxY-16)
+            var occupied = [thumb]
+            for _ in 1...5 {
+                let next = ShotPreview.placement(in:desktop,ratio:0.5,width:300,corner:corner,compact:true,avoiding:occupied)
+                precondition(desktop.contains(next) && !occupied.contains(where: next.intersects))
+                occupied.append(next)
+            }
+            let other = desktop.offsetBy(dx: desktop.width, dy: 0)
+            precondition(thumb == ShotPreview.placement(in:desktop,ratio:0.5,width:300,corner:corner,compact:true,avoiding:[other]))
+        }
         for _ in 0..<(stress ? 20 : 2) {
             let preview = ShotPreview(image:image,file:nil) { _ in }
             preview.close()
             precondition(preview.contentView == nil)
         }
+        guard let example = ShotPreview.example(), example.width == 960 && example.height == 540 else {
+            preconditionFailure("No thumbnail sample")
+        }
+        try await checkPreviewTimer(example)
         let small = CaptureGeometry.pixelSize(for:CGSize(width:640,height:360),scale:1)
         let retina = CaptureGeometry.pixelSize(for:CGSize(width:640,height:360),scale:2)
         precondition(retina.width == small.width*2 && retina.height == small.height*2)
@@ -123,6 +146,8 @@ extension LaunchChecks {
         label.style.outline = .red
         let project = try MarkProject.encode(image,[sticker,label])
         let (_,restored) = try MarkProject.decode(project)
+        let (_,duplicates) = try MarkProject.decode(MarkProject.encode(image,[sticker,sticker]))
+        precondition(duplicates.count == 2 && duplicates.allSatisfy { $0.picture != nil })
         precondition(restored[0].picture != nil && restored[0].locked && restored[0].rotation == 0.4)
         precondition(restored[1].text == label.text && restored[1].style.outline.markHex == label.style.outline.markHex)
         // Both fixtures were written by the Windows editor, one from a Mac original.
@@ -147,5 +172,52 @@ extension LaunchChecks {
         }
         do { _ = try MarkProject.decode(encoded.prefix(100)); preconditionFailure("Truncated project accepted") } catch {}
         print("36 palette round trips, invalid INI, 48 audio/codec/FPS combinations, seams, \(count*2) batch files, file identity, previews and projects passed.")
+    }
+
+    @MainActor private static func checkPreviewTimer(_ image: CGImage) async throws {
+        let attachment = PreviewAttachment()
+        let png = try CaptureFiles.encodePNG(image)
+        attachment.remember(png)
+        precondition(attachment.png == png && attachment.file == nil)
+        let large = PreviewAttachment()
+        large.remember(Data(count:4 * 1024 * 1024 + 1))
+        precondition(large.png == nil)
+        let suite = "ShareY.Preview.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let compact = !UserDefaults.standard.bool(forKey: "CheckClipboardTimer")
+        defaults.set(compact, forKey:"CompactPreview")
+        defaults.set(2, forKey:"PreviewSeconds")
+        let screen = NSScreen.main!
+        // Keep the real pointer away from the synthetic panel during the timer test.
+        defaults.set(NSEvent.mouseLocation.x < screen.visibleFrame.midX ? 0 : 1, forKey:"PreviewCorner")
+        let panel = ShotPreview(image:image, file:nil, screen:screen, defaults:defaults) { _ in }
+        // Only the synthetic events below may modify the hover state.
+        panel.ignoresMouseEvents = true
+        var dismissed = 0
+        panel.onDismiss = { dismissed += 1 }
+        panel.present()
+        try await Task.sleep(for:.milliseconds(650))
+        panel.setHover(true)
+        if let path = ProcessInfo.processInfo.environment["SHAREY_CHECK_IMAGE"], let view = panel.contentView,
+           let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds) {
+            view.cacheDisplay(in:view.bounds, to:bitmap)
+            try bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:path+".thumbnail.png"))
+        }
+        try await Task.sleep(for:.milliseconds(2300))
+        precondition(panel.isVisible && panel.alphaValue == 1 && dismissed == 0,
+                     "Hover visible=\(panel.isVisible), alpha=\(panel.alphaValue), dismissed=\(dismissed)")
+        precondition(screen.visibleFrame.contains(panel.frame) && panel.frame.width == 300)
+        panel.setHover(false)
+        let deadline = ContinuousClock.now + .seconds(4)
+        while dismissed == 0 && ContinuousClock.now < deadline {
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        precondition(dismissed == 1 && panel.contentView == nil && !panel.isVisible)
+        let pinned = ShotPreview(image:image,file:nil,pinned:true,defaults:defaults) { _ in }
+        pinned.dismissTransient()
+        precondition(pinned.contentView != nil)
+        pinned.close()
+        print("Preview compact=\(compact), four corners, hover, timer, pin and close passed.")
     }
 }

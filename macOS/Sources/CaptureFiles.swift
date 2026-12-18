@@ -4,8 +4,13 @@ import ImageIO
 import CoreImage
 import UniformTypeIdentifiers
 import Vision
+import Synchronization
 
 enum CaptureFiles {
+    // CIContext is thread safe. Reuse its pipeline without retaining HDR frames.
+    private static let hdrContext = CIContext(options:[.cacheIntermediates:false])
+    private static let formatters = Mutex<[String:DateFormatter]>([:])
+    private static let supportedLanguages = Mutex<[String]?>(nil)
     static var directory: URL {
         UserDefaults.standard.url(forKey: "Folder") ??
             URL.picturesDirectory.appending(path: "ShareY", directoryHint: .isDirectory)
@@ -14,10 +19,16 @@ enum CaptureFiles {
     static func makeURL(extension pathExtension: String, in directory: URL = directory,
                         preferences: Preferences = Preferences(), application: String? = nil) throws -> URL {
         let now = Date()
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
         func format(_ pattern: String) -> String {
-            formatter.dateFormat = pattern
+            let formatter = formatters.withLock { cache in
+                if let formatter = cache[pattern] { return formatter }
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier:"en_US_POSIX")
+                formatter.timeZone = .autoupdatingCurrent
+                formatter.dateFormat = pattern
+                cache[pattern] = formatter
+                return formatter
+            }
             return formatter.string(from: now)
         }
         let folders = ["yyyy-MM", "yyyy-MM-dd", "yyyy/MM", "yyyy/MM/dd", "yyyy", ""]
@@ -74,9 +85,13 @@ enum CaptureFiles {
     }
 
     static func availableURL(_ requested: URL) -> URL {
-        var number = 1
-        while FileManager.default.fileExists(atPath: numbered(requested,number).path) { number += 1 }
-        return numbered(requested,number)
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: requested.path) else { return requested }
+        let prefix = requested.deletingPathExtension().path
+        let suffix = requested.pathExtension
+        var number = 2
+        while manager.fileExists(atPath: "\(prefix) (\(number)).\(suffix)") { number += 1 }
+        return numbered(requested, number)
     }
 
     // The name chosen at capture start may be taken by the time encoding
@@ -101,17 +116,24 @@ enum CaptureFiles {
         }
     }
 
-    static func encodePNG(_ image: CGImage) throws -> Data {
+    private static func pngSource(_ image:CGImage) throws -> CGImage {
         if image.bitmapInfo.contains(.floatComponents), image.bitsPerComponent >= 16,
            let pq = CGColorSpace(name:CGColorSpace.itur_2100_PQ) {
             let source = CIImage(cgImage:image)
-            let context = CIContext(options:[.cacheIntermediates:false])
-            guard let encoded = context.createCGImage(source,from:source.extent,format:.RGBA16,colorSpace:pq) else {
+            guard let encoded = hdrContext.createCGImage(source,from:source.extent,format:.RGBA16,colorSpace:pq) else {
                 throw CaptureFailure.pngEncoding
             }
-            return try encode(encoded,as:.png,options:nil)
+            return encoded
         }
-        return try encode(image, as: .png, options: nil)
+        return image
+    }
+
+    static func encodePNG(_ image: CGImage, simpleFilter: Bool = false) throws -> Data {
+        if simpleFilter, image.bitsPerComponent == 8, image.width * image.height >= 2_000_000 {
+            let options = [kCGImagePropertyPNGDictionary:[kCGImagePropertyPNGCompressionFilter:IMAGEIO_PNG_FILTER_SUB]]
+            return try encode(image, as:.png, options:options as CFDictionary)
+        }
+        return try encode(pngSource(image), as: .png, options: nil)
     }
 
     private static func encode(_ image: CGImage, as type: UTType, options: CFDictionary?) throws -> Data {
@@ -132,38 +154,67 @@ enum CaptureFiles {
         return CGSize(width: Int(output.width), height: Int(output.height))
     }
 
+    static func exportSize(_ image: CGImage, preferences: Preferences, region: Bool) -> CGSize? {
+        let original = CGSize(width:image.width, height:image.height)
+        let percent = preferences[EXPORT_SCALE]
+        guard percent > 100, region || preferences[SCALE_ALL] == 1 else { return original }
+        return outputSize(original, percent:percent)
+    }
+
+    static func interpolation(_ filter:Int) -> CGInterpolationQuality {
+        switch filter {
+        case 1: .medium
+        case 2: .low
+        case 3: .none
+        default: .high
+        }
+    }
+
     static func scaled(_ image: CGImage, preferences: Preferences, region: Bool) throws -> CGImage {
-        let factor = Double(preferences[EXPORT_SCALE]) / 100
-        guard factor > 1, region || preferences[SCALE_ALL] == 1 else { return image }
-        guard let size = outputSize(CGSize(width: image.width,height: image.height), percent: preferences[EXPORT_SCALE])
+        guard let size = exportSize(image, preferences:preferences, region:region)
         else { throw CocoaError(.fileReadTooLarge) }
         let width = Int(size.width), height = Int(size.height)
+        if width == image.width && height == image.height { return image }
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: 0, space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
             throw CocoaError(.fileReadTooLarge)
         }
-        let interpolation: [CGInterpolationQuality] = [.high, .medium, .low, .none]
-        context.interpolationQuality = interpolation[preferences[EXPORT_FILTER]]
+        context.interpolationQuality = interpolation(preferences[EXPORT_FILTER])
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let output = context.makeImage() else { throw CaptureFailure.pngEncoding }
         return output
     }
 
-    static func save(_ image: CGImage, png: Data?, preferences: Preferences, in directory: URL = directory,
-                     application: String? = nil, pending: Bool = false) throws -> URL {
-        let format = preferences[FMT]
-        let bytes: Data
-        let ext: String
-        let source = try png ?? (format == 1 ? Data() : encodePNG(image))
-        if syUseJpeg(Int32(format), Int64(source.count), Int32(preferences[THRESHOLD])) != 0 {
-            let options = [kCGImageDestinationLossyCompressionQuality: Double(preferences[QUALITY]) / 100]
-            bytes = try encode(image, as: .jpeg, options: options as CFDictionary)
-            ext = "jpg"
-        } else {
-            bytes = source
-            ext = "png"
+    // Keep either the existing PNG or the pixels for the encoder, never both
+    // in a queued file job. Defer an unknown automatic format to the worker.
+    enum Payload: Sendable {
+        case encoded(Data), png(CGImage), jpeg(CGImage), automatic(CGImage)
+
+        init(_ image:CGImage, png:Data?, preferences:Preferences) {
+            let format = preferences[FMT]
+            if let png {
+                self = syUseJpeg(Int32(format),Int64(png.count),Int32(preferences[THRESHOLD])) != 0
+                    ? .jpeg(image) : .encoded(png)
+            } else { self = format == 1 ? .jpeg(image) : format == 0 ? .png(image) : .automatic(image) }
         }
+    }
+
+    static func save(_ image:CGImage, png:Data?, preferences:Preferences, in directory:URL = directory,
+                     application:String? = nil, pending:Bool = false) throws -> URL {
+        try save(Payload(image,png:png,preferences:preferences),preferences:preferences,
+                 in:directory,application:application,pending:pending)
+    }
+
+    static func save(_ payload:Payload, preferences:Preferences, in directory:URL,
+                     application:String? = nil, pending:Bool = false) throws -> URL {
+        if case .automatic(let image) = payload {
+            let resolved = try autoreleasepool {
+                Payload(image,png:try encodePNG(image),preferences:preferences)
+            }
+            return try save(resolved,preferences:preferences,in:directory,application:application,pending:pending)
+        }
+        let ext = if case .jpeg = payload { "jpg" } else { "png" }
         let url: URL
         if pending {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -173,14 +224,32 @@ enum CaptureFiles {
         }
         let temporary = url.deletingLastPathComponent().appending(path: ".\(UUID()).tmp")
         defer { try? FileManager.default.removeItem(at: temporary) }
-        try bytes.write(to: temporary, options: .withoutOverwriting)
+        func write(_ image:CGImage, type:UTType, options:CFDictionary?) throws {
+            guard let destination = CGImageDestinationCreateWithURL(temporary as CFURL,type.identifier as CFString,1,nil)
+            else { throw CocoaError(.fileWriteUnknown) }
+            CGImageDestinationAddImage(destination,image,options)
+            guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+        }
+        switch payload {
+        case .encoded(let bytes): try bytes.write(to:temporary, options:.withoutOverwriting)
+        case .jpeg(let image):
+            let options = [kCGImageDestinationLossyCompressionQuality: Double(preferences[QUALITY])/100]
+            try write(image,type:.jpeg,options:options as CFDictionary)
+        case .png(let image): try write(pngSource(image),type:.png,options:nil)
+        case .automatic: throw CocoaError(.fileWriteUnknown)
+        }
         return try publish(temporary, to:url)
     }
 
     static func recognitionLanguages() throws -> [String] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        return try request.supportedRecognitionLanguages()
+        try supportedLanguages.withLock { cached in
+            if let cached { return cached }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            let languages = try request.supportedRecognitionLanguages()
+            if !languages.isEmpty { cached = languages }
+            return languages
+        }
     }
 
     static func recognizeText(in url: URL, language: String? = nil) throws -> String {
@@ -191,7 +260,7 @@ enum CaptureFiles {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.automaticallyDetectsLanguage = language == nil
-        let available = try request.supportedRecognitionLanguages()
+        let available = try recognitionLanguages()
         if let language {
             guard available.contains(language) else { throw CaptureFailure.ocrLanguage }
             request.recognitionLanguages = [language]
