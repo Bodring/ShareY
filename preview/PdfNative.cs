@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using SkiaSharp;
 
 internal sealed partial class PdfSource {
-    const string Library="PreviewPdf.dll";
+    const string Library="ShareY.Pdf.dll";
     sealed class PdfHandle:SafeHandle {
         public PdfHandle():base(IntPtr.Zero,true){}
         public override bool IsInvalid=>handle==IntPtr.Zero;

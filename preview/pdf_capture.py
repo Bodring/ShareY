@@ -5,7 +5,7 @@ import shutil
 # The native DLL is built in the variant. Never pick up an existing binary
 # from the source edition. SkiaSharp still references WinRT.Runtime.dll.
 def skip_pdf_component(name):
-    return name.casefold() in ('microsoft.windows.sdk.net.dll','previewpdf.dll')
+    return name.casefold() in ('microsoft.windows.sdk.net.dll','previewpdf.dll','sharey.pdf.dll')
 
 def prepare_pdf_capture(src,patch,trim):
     here=Path(__file__).resolve().parent
@@ -13,7 +13,7 @@ def prepare_pdf_capture(src,patch,trim):
         shutil.copy2(here/name,src/name)
     shutil.copy2(here/'TestPdf.cs',src/'tests/TestPdf.cs')
     patch('tests/PdfChecks.cs',('    static void Main(){','    [STAThread] static void Main(){\n        PdfSource.CheckNative();'))
-    patch('build.ps1',(' & "$PSScriptRoot/build-gallery.ps1"',r''' clang++ -std=c++17 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections '-Wl,--gc-sections' -shared -static -s PreviewPdf.cpp -lruntimeobject -lshcore -lole32 -luuid -o ..\engine\PreviewPdf.dll
+    patch('build.ps1',(' & "$PSScriptRoot/build-gallery.ps1"',r''' clang++ -std=c++17 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections '-Wl,--gc-sections' -shared -static -s @pdfVersion PreviewPdf.cpp -lruntimeobject -lshcore -lole32 -luuid -o ..\engine\ShareY.Pdf.dll
  if($LASTEXITCODE){throw 'Native PDF renderer failed to compile'}
  & "$PSScriptRoot/build-gallery.ps1"'''))
     patch('compile-engine.ps1',

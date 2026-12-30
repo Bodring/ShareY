@@ -2,12 +2,12 @@
 param([string]$Folder="$PSScriptRoot\..\..\work\sharey-four\test\run")
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Folder).Path
-$native=@('ShareY.Core.dll','engine/ScreenCapture.dll','engine/ImageExport.dll','engine/PreviewPdf.dll',
+$native=@('ShareY.Core.dll','engine/ScreenCapture.dll','engine/ImageExport.dll','engine/ShareY.Pdf.dll',
     'engine/GalleryWorker.exe','engine/MarkPaint.dll','engine/MarkProject.dll','engine/LiteCapture.exe')
-$managed=@('ShareY Preview.exe','engine/LiteCapture.dll')
+$managed=@('ShareY.exe','engine/LiteCapture.dll')
 if(Test-Path -LiteralPath "$root/engine/LiteCapture.exe.config"){
     $native=@($native|Where-Object {$_ -ne 'engine/LiteCapture.exe'})
-    $managed=@('ShareY Preview.exe','engine/LiteCapture.exe')
+    $managed=@('ShareY.exe','engine/LiteCapture.exe')
 }
 $engine=Get-ChildItem -LiteralPath "$root/engine" -File -Recurse |
     Where-Object {$_.Extension -in '.dll','.exe'} |

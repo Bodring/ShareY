@@ -172,36 +172,27 @@ API UINT64 imageClipboard(HWND owner,const BYTE *png,DWORD size,const Pixels *sr
 // Return a single immutable buffer to the caller. The caller releases it
 // with CoTaskMemFree for the original exports. imagePngBuffer owns
 // a page reservation instead, released with VirtualFree(MEM_RELEASE).
-static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,bool simple,bool pages=false){
+static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,bool simple,bool pages=false,
+                         const DisplayPng *display=nullptr){
     if(!src||!opt||!data||!bytes)return Invalid;
     *data=nullptr;*bytes=0;
     if(pages&&opt->format!=0)return Invalid;
     return guarded([&]{
         if(opt->format==0){
             validate(*src,*opt);
-            size_t capacity=0,length=0,limit=INT_MAX,page=0;
-            BYTE *buffer=nullptr;
             if(pages){
                 auto size=sizeFor(*src,opt->percent,opt->filter,true);
-                auto raw=size_t(1+size.width*(src->opaque?3:4))*size.height;
-                // Incompressible DEFLATE blocks are stored verbatim. Allow
-                // 64 extra bytes per block for alignment and IDAT framing.
-                limit=std::min(limit,raw+64*(raw/Deflate::block+1)+1024);
-                SYSTEM_INFO info;GetSystemInfo(&info);page=info.dwPageSize;
-                // Even a full buffer ends at an uncommitted page. Reserving
-                // this address range does not commit the potentially large PNG.
-                buffer=static_cast<BYTE*>(VirtualAlloc(nullptr,limit+page,MEM_RESERVE,PAGE_NOACCESS));
-                if(!buffer)throw TooLarge;
+                PngPages dest(size_t(1+size.width*(src->opaque?3:4))*size.height);
+                png(*src,opt->percent,opt->filter,opt->compression,dest,simple,display);
+                *data=dest.releaseReadOnly();*bytes=int(dest.size());
+                return;
             }
+            size_t capacity=0,length=0;
+            BYTE *buffer=nullptr;
             try{
                 png(*src,opt->percent,opt->filter,opt->compression,[&](const BYTE *chunk,size_t n){
-                    if(n>limit-length)throw TooLarge;
-                    if(pages&&length+n>capacity){
-                        size_t step=length+n<=page?page:65536;
-                        auto next=std::min(limit,(length+n+step-1)&~(step-1));
-                        if(!VirtualAlloc(buffer+capacity,next-capacity,MEM_COMMIT,PAGE_READWRITE))throw TooLarge;
-                        capacity=next;
-                    }else if(length+n>capacity){
+                    if(n>INT_MAX-length)throw TooLarge;
+                    if(length+n>capacity){
                         capacity=std::min<size_t>(INT_MAX,std::max({length+n,capacity+capacity/2,size_t(4096)}));
                         auto next=static_cast<BYTE*>(CoTaskMemRealloc(buffer,capacity));
                         if(!next)throw TooLarge;
@@ -209,18 +200,9 @@ static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *
                     }
                     std::memcpy(buffer+length,chunk,n);
                     length+=n;
-                },simple);
-                if(pages){
-                    if(!length)throw CodecError;
-                    // Return unused capacity, then make the shared PNG immutable.
-                    // SKData, the file writer and the clipboard all read this copy.
-                    size_t used=(length+page-1)&~(page-1);
-                    if(used<capacity&&!VirtualFree(buffer+used,capacity-used,MEM_DECOMMIT))throw CodecError;
-                    DWORD old;
-                    if(!VirtualProtect(buffer,length,PAGE_READONLY,&old))throw CodecError;
-                }
+                },simple,display);
             }catch(...){
-                if(pages)VirtualFree(buffer,0,MEM_RELEASE);else CoTaskMemFree(buffer);
+                CoTaskMemFree(buffer);
                 throw;
             }
             *data=buffer;*bytes=int(length);
@@ -242,6 +224,28 @@ static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *
 }
 API int imagePngBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,int quick){
     return encodedBuffer(src,opt,data,bytes,quick!=0,true);
+}
+// Borrow a locked 32bpp PArgb image only for this call. As with
+// imagePngBuffer the caller owns the reservation (VirtualFree/MEM_RELEASE).
+API int imageDisplayPng(void *pixels,int width,int height,int stride,int capacity,int level,
+                        int ppmX,int ppmY,BYTE **data,int *length){
+    if(!data||!length)return Invalid;
+    *data=nullptr;*length=0;
+    if(capacity<=0||level<0||level>9||ppmX<1||ppmY<1)return Invalid;
+    Pixels src{static_cast<uint32_t*>(pixels),uint64_t(capacity),width,height,stride,0};
+    if(!src.valid()||uint64_t(width)*height>100000000)return Invalid;
+    // NativeImage decodes both photos and transparent crops as PArgb.
+    // Use the regular RGB encoder only if every pixel is truly opaque.
+    src.opaque=1;
+    for(int y=0;y<height;y++){
+        const uint32_t *row=src.row(y);
+        uint32_t common=~0u;
+        for(int x=0;x<width;x++)common&=row[x];
+        if((common>>24)!=255){src.opaque=0;break;}
+    }
+    Settings options{0,100,level,2048,100,0};
+    DisplayPng display{uint32_t(ppmX),uint32_t(ppmY)};
+    return encodedBuffer(&src,&options,data,length,false,true,&display);
 }
 API int imageBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes){
     return encodedBuffer(src,opt,data,bytes,false);

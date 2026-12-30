@@ -92,7 +92,7 @@ PNG с переходом на JPEG по размеру файла|Switch from P
 В истории пока нет других снимков|No other captures yet|Noch keine weiteren Bilder|No hay más capturas|Pas d’autre capture pour le moment|暂无其他截图
 Вся галерея|All captures|Zur Galerie|Toda la galería|Toute la galerie|全部图库
 пробел|Space|Leertaste|Espacio|Espace|空格键
-Эта команда доступна в классическом окне Preview.|This command is available in the classic Preview window.|Dieser Befehl ist im klassischen Preview-Fenster verfügbar.|Este comando está en la ventana clásica de Preview.|Cette commande est disponible dans la fenêtre classique de Preview.|此命令可在预览版经典窗口中使用。
+Эта команда доступна в классическом окне ShareY.|This command is available in the classic ShareY window.|Dieser Befehl ist im klassischen ShareY-Fenster verfügbar.|Este comando está en la ventana clásica de ShareY.|Cette commande est disponible dans la fenêtre classique de ShareY.|此命令可在 ShareY 经典窗口中使用。
 Не показывать курсор на снимке|Hide cursor in screenshot|Mauszeiger ausblenden|Ocultar cursor en la captura|Masquer le pointeur sur la capture|截图时隐藏光标
 Показать курсор на снимке|Show cursor in screenshot|Mauszeiger einblenden|Mostrar cursor en la captura|Afficher le pointeur sur la capture|截图时显示光标
 Считать QR|Scan QR|QR lesen|Leer QR|Lire un QR|扫二维码

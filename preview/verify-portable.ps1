@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string]$Path,[string]$Work="$PSScriptRoot\..\..\work\sharey-four\release",[switch]$HashesOnly,[switch]$ColdTray)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Path).Path
-$zip=Join-Path $root 'ShareY-Preview-1.0.0-4-win-x64.zip'
+$zip=Join-Path $root 'ShareY-1.0.0-win-x64.zip'
 $hashes=Get-Content -LiteralPath "$root\SHA256.txt" -Encoding utf8
 if((Get-FileHash -LiteralPath $zip).Hash -ne $hashes[0].Substring(0,64)){throw 'ZIP hash mismatch'}
 # Windows must read all paths verbatim, including Cyrillic names, with
@@ -12,7 +12,7 @@ foreach($entry in $hashes[1..($hashes.Length-1)]){
  if($entry -notmatch '^[A-Fa-f0-9]{64}  portable/([^:]+)$'){throw 'Invalid relative hash entry'}
  $rel=$Matches[1]
  if([IO.Path]::IsPathRooted($rel) -or ($rel -split '[\\/]') -contains '..'){throw 'Invalid relative path'}
- if(!$members.Add("ShareY Preview 1.0.0-4/$rel")){throw "Duplicate name $rel"}
+ if(!$members.Add("ShareY 1.0.0/$rel")){throw "Duplicate name $rel"}
 }
 $reader=[IO.Compression.ZipFile]::OpenRead($zip)
 try{
@@ -24,7 +24,7 @@ try{
 $test=Join-Path ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Work)) ("unpacked-"+[Guid]::NewGuid().ToString('N').Substring(0,7))
 New-Item -Path $test -ItemType Directory|Out-Null
 Expand-Archive -LiteralPath $zip -DestinationPath $test
-$folder=Join-Path $test 'ShareY Preview 1.0.0-4'
+$folder=Join-Path $test 'ShareY 1.0.0'
 $loose=Join-Path $root 'portable'
 $checkLoose=Test-Path -LiteralPath $loose -PathType Container
 foreach($entry in $hashes[1..($hashes.Length-1)]){
@@ -38,23 +38,24 @@ if($checkLoose){
     (Test-Path -LiteralPath "$loose/Data") -or (Test-Path -LiteralPath "$loose/Modules")){throw 'Portable folder is not clean'}
  Write-Output 'Portable folder and extracted archive have identical file hashes'
 }
-$exe=Join-Path $folder 'ShareY Preview.exe'
+$exe=Join-Path $folder 'ShareY.exe'
 if(Test-Path -LiteralPath "$folder\Data"){throw 'Profile already exists'}
 $codec=(Get-FileHash -LiteralPath "$folder/engine/ffmpeg.exe").Hash
 $approved=@(Get-Content -LiteralPath "$PSScriptRoot/encoder/approved.txt" | ForEach-Object {($_ -split ' ')[0]})
 if($codec -notin $approved){throw 'Unknown FFmpeg binary'}
-if($codec -eq $approved[0] -and !(Test-Path -LiteralPath "$folder/licenses/encoder/FFmpeg-Preview.txt" -PathType Leaf)){
+if($codec -eq $approved[0] -and !(Test-Path -LiteralPath "$folder/licenses/encoder/FFmpeg.txt" -PathType Leaf)){
  throw 'Missing media notices'
 }
 Write-Output "FFmpeg $codec"
-if([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion -ne '1.0.0-preview.4'){throw 'Wrong version'}
+if([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion -ne '1.0.0'){throw 'Wrong version'}
 $compact=Test-Path -LiteralPath "$folder/engine/LiteCapture.exe.config" -PathType Leaf
 $worker=if($compact){"$folder/engine/LiteCapture.exe"}else{"$folder/engine/LiteCapture.dll"}
-foreach($binary in $exe,$worker){
- if([Diagnostics.FileVersionInfo]::GetVersionInfo($binary).ProductVersion -cne '1.0.0-preview.4+update.7'){throw "Wrong ProductVersion in $binary"}
+$modules=@($exe,$worker,"$folder/ShareY.Core.dll") + @('ScreenCapture.dll','GalleryWorker.exe','MarkPaint.dll','MarkProject.dll','ShareY.Pdf.dll','ImageExport.dll' | ForEach-Object {Join-Path "$folder/engine" $_})
+foreach($binary in $modules){
+ if([Diagnostics.FileVersionInfo]::GetVersionInfo($binary).ProductVersion -cne '1.0.0'){throw "Wrong ProductVersion in $binary"}
 }
 $all=Get-ChildItem -LiteralPath $folder -Recurse -File
-if(!(Test-Path -LiteralPath "$folder/engine/PreviewPdf.dll" -PathType Leaf) -or
+if(!(Test-Path -LiteralPath "$folder/engine/ShareY.Pdf.dll" -PathType Leaf) -or
    (!$compact -and !(Test-Path -LiteralPath "$folder/engine/WinRT.Runtime.dll" -PathType Leaf)) -or
    ($all|Where-Object {$_.Name -eq 'Microsoft.Windows.SDK.NET.dll'})){
  throw 'Unexpected PDF renderer or missing SkiaSharp dependency'
@@ -84,7 +85,7 @@ if($HashesOnly){Write-Output "Checked version and fresh archive. Launch skipped.
 [System.Threading.Mutex]$existing=$null
 if([System.Threading.Mutex]::TryOpenExisting('Local\ShareY_Preview_104_SideBySide',[ref]$existing)){
     $existing.Dispose()
-    Write-Output 'Verified extracted files and version. Another Preview 4 instance is running. Launch skipped.'
+    Write-Output 'Verified extracted files and version. Another ShareY or Preview 4 instance is running. Launch skipped.'
     return
 }
 Add-Type -TypeDefinition @"
@@ -99,7 +100,7 @@ public static class PreviewVerify {
     [DllImport("user32.dll")]
     private static extern bool PostMessageW(IntPtr window,uint msg,IntPtr wp,IntPtr lp);
     public static IntPtr Tray(int started){
-        var h=FindWindow("ShareY_Preview_4_Tray","ShareY Preview");
+        var h=FindWindow("ShareY_Preview_4_Tray","ShareY");
         uint pid;
         if(h==IntPtr.Zero||GetWindowThreadProcessId(h,out pid)==0||pid!=started)return IntPtr.Zero;
         return h;
@@ -129,7 +130,7 @@ public static class PreviewVerify {
             if(cls.ToString()=="SXL_Main_2")old=true;
             if(cls.ToString().StartsWith("WindowsForms10.")&&IsWindowVisible(h)){
                 var title=new System.Text.StringBuilder(160);GetWindowTextW(h,title,160);
-                if(title.ToString()=="ShareY Preview")found=h;
+                if(title.ToString()=="ShareY")found=h;
             }
             return true;
         },IntPtr.Zero);
@@ -176,13 +177,14 @@ try{
  $timer=[Diagnostics.Stopwatch]::StartNew()
  do{
   Start-Sleep -Milliseconds 100
-  if($probe.HasExited){throw "The test copy exited ($($probe.ExitCode)). Is Preview already running?"}
+  if($probe.HasExited){throw "The test copy exited ($($probe.ExitCode)). Is ShareY already running?"}
   $tray=[PreviewVerify]::Tray($probe.Id)
  }while($tray -eq [IntPtr]::Zero -and $timer.ElapsedMilliseconds -lt 10000)
  if($tray -eq [IntPtr]::Zero){throw "Did not find the test tray for PID $($probe.Id)"}
  Start-Sleep -Milliseconds 650
  $ini=Get-Content -LiteralPath "$folder\Data\settings.ini" -Encoding Unicode
  $target=Join-Path ([Environment]::GetFolderPath('MyPictures')) 'ShareY Preview 4'
+ if(!(Test-Path -LiteralPath $target -PathType Container)){$target=Join-Path ([Environment]::GetFolderPath('MyPictures')) 'ShareY'}
  if($ini -notcontains "Folder=$target"){throw 'Unexpected output folder'}
  $windowsLanguage=[PreviewVerify]::GetUserDefaultUILanguage() -band 1023
  $expectedLanguage=switch($windowsLanguage){25{0} 7{2} 10{3} 12{4} 4{5} default{1}}
@@ -220,7 +222,7 @@ try{
 }finally{
  if(!$probe.HasExited){
   if(![PreviewVerify]::CloseTray($probe.Id)){throw "Cannot close the exact test tray for PID $($probe.Id)"}
-  if(!$probe.WaitForExit(10000)){throw "The preview test tray did not stop, PID $($probe.Id)"}
+  if(!$probe.WaitForExit(10000)){throw "The test tray did not stop, PID $($probe.Id)"}
  }
 }
 if($probe.ExitCode -ne 0){throw "Exit $($probe.ExitCode)"}

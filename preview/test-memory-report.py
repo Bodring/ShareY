@@ -53,6 +53,20 @@ class Comparison(unittest.TestCase):
         self.assertEqual(entries[1][4:11],['12,00','12,00','0,00','10,00','15,00','10,00','15,00'])
         self.assertEqual(entries[5][11],'2')
 
+    def test_release_and_preview(self):
+        for row in self.rows:
+            row[0] = '1.0.0'
+            row[9] = row[9].replace(HOST, 'ShareY.exe')
+        self.assertEqual(self.run_cli('--max-growth','0'), 0)
+        release = self.save('release.csv', self.rows)
+        self.assertEqual(compare['compare'](release, release)[1], 0)
+        self.rows[0][9] = HOST
+        with self.assertRaises(ValueError):
+            compare['series'](self.save('wrong-host.csv', self.rows))
+        self.rows[0][0] = '4'
+        with self.assertRaises(ValueError):
+            compare['series'](self.save('mixed.csv', self.rows))
+
     def test_optional_threshold_is_strict(self):
         self.rows[9][4]='12.31'
         self.assertEqual(self.run_cli('--max-growth','0.30'),3)

@@ -1,6 +1,22 @@
 param([switch]$TrayOnly,[switch]$RefreshLibraries,[string]$GnfDirectory)
 if($GnfDirectory){$GnfDirectory=(Resolve-Path -LiteralPath $GnfDirectory).Path}
 $ErrorActionPreference='Stop'
+# The staged desktop build supplies the product identity in tray.rc.
+# Copy only VERSIONINFO, without the executable's icons or other resources.
+function New-ShareYVersionObject([string]$Name,[string]$Description) {
+ if(!(Test-Path -LiteralPath "$PSScriptRoot/preview.rc")){return}
+ $source=Get-Content -LiteralPath "$PSScriptRoot/tray.rc" -Raw -Encoding utf8
+ $rc=$source.Substring($source.IndexOf('1 VERSIONINFO'))
+ $module=[IO.Path]::GetFileNameWithoutExtension($Name)
+ $rc=$rc.Replace('"FileDescription", "ShareY\0"',('"FileDescription", "ShareY '+$Description+'\0"'))
+ $rc=$rc.Replace('"InternalName", "ShareY\0"',('"InternalName", "'+$module+'\0"'))
+ $rc=$rc.Replace('"OriginalFilename", "ShareY.exe\0"',('"OriginalFilename", "'+$Name+'\0"'))
+ if($Name.EndsWith('.dll')){$rc=$rc.Replace('FILETYPE 0x1L','FILETYPE 0x2L')}
+ $rc | Set-Content -LiteralPath "$module.version.rc" -Encoding ascii
+ windres "$module.version.rc" -O coff -o "$module.version.o" | Out-Host
+ if($LASTEXITCODE){throw "Version resource failed for $Name"}
+ return "$module.version.o"
+}
 Push-Location $PSScriptRoot
 try {
  if(!$TrayOnly){
@@ -16,14 +32,20 @@ try {
      if($process.ExitCode -ne 0){throw "Icon compiler failed for $pack (exit $($process.ExitCode))"}
    }
  }
- clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -fno-exceptions -fno-rtti -shared -static -s ScreenCapture.cpp -luser32 -lgdi32 -o ..\engine\ScreenCapture.dll
+ $screenVersion=@(New-ShareYVersionObject 'ScreenCapture.dll' 'Screen Capture')
+ $imageVersion=@(New-ShareYVersionObject 'ImageExport.dll' 'Image Export')
+ $pdfVersion=@(New-ShareYVersionObject 'ShareY.Pdf.dll' 'PDF Renderer')
+ $galleryVersion=@(New-ShareYVersionObject 'GalleryWorker.exe' 'Gallery Worker')
+ $paintVersion=@(New-ShareYVersionObject 'MarkPaint.dll' 'Annotation Renderer')
+ $projectVersion=@(New-ShareYVersionObject 'MarkProject.dll' 'Project Codec')
+ clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -fno-exceptions -fno-rtti -shared -static -s @screenVersion ScreenCapture.cpp -luser32 -lgdi32 -o ..\engine\ScreenCapture.dll
  if($LASTEXITCODE){throw 'native screen capture failed'}
- clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -shared -static -s ImageExport.cpp -luser32 -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\ImageExport.dll
+ clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -shared -static -s @imageVersion ImageExport.cpp -luser32 -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\ImageExport.dll
  if($LASTEXITCODE){throw 'native export module failed'}
- & "$PSScriptRoot/build-gallery.ps1"
- clang++ -std=c++17 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -shared -static -s '-Wl,--export-all-symbols' MarkPaint.cpp -lgdiplus -lgdi32 -luser32 -o ..\engine\MarkPaint.dll
+ & "$PSScriptRoot/build-gallery.ps1" -VersionResource $galleryVersion
+ clang++ -std=c++17 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -shared -static -s '-Wl,--export-all-symbols' @paintVersion MarkPaint.cpp -lgdiplus -lgdi32 -luser32 -o ..\engine\MarkPaint.dll
  if($LASTEXITCODE){throw 'native annotation module failed'}
- clang++ -std=c++17 -O2 -Wall -Wextra -shared -static -s '-Wl,--export-all-symbols' MarkProject.cpp -lgdiplus -lole32 -o ..\engine\MarkProject.dll
+ clang++ -std=c++17 -O2 -Wall -Wextra -shared -static -s '-Wl,--export-all-symbols' @projectVersion MarkProject.cpp -lgdiplus -lole32 -lwindowscodecs -luuid -o ..\engine\MarkProject.dll
  if($LASTEXITCODE){throw 'project module failed'}
  # GNF is embedded only. Never put the standalone font in the distribution.
  if($GnfDirectory){

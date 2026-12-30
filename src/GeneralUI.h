@@ -79,9 +79,15 @@ static int generalParse(GeneralEntry *v){
     if(!lstrcmpiW(v->exe,generalPath))return START_CURRENT;
     // Another installation is only replaceable after the user sees both paths.
     // Never open the executable obtained from the registry.
-    if(PathGetDriveNumberW(v->exe)<0||v->exe[2]!=L'\\'||wcspbrk(v->exe+3,L":/*?<>|\r\n")||
-        lstrcmpiW(PathFindFileNameW(v->exe),L"ShareY.exe"))return START_FOREIGN;
-    return START_OTHER;
+    if(PathGetDriveNumberW(v->exe)<0||v->exe[2]!=L'\\'||wcspbrk(v->exe+3,L":/*?<>|\r\n"))return START_FOREIGN;
+    LPCWSTR file=PathFindFileNameW(v->exe);
+    if(!lstrcmpiW(file,L"ShareY.exe"))return START_OTHER;
+#ifdef PV_DISPATCH
+    // The portable release shares the Preview 4 Run value. Even in the
+    // same folder, replacing the old filename requires explicit consent.
+    if(!lstrcmpiW(file,L"ShareY Preview.exe"))return START_OTHER;
+#endif
+    return START_FOREIGN;
 }
 static GeneralEntry generalRead(HKEY key){
     GeneralEntry v={0};DWORD size=sizeof(v.command),type=0;

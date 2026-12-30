@@ -1,4 +1,4 @@
-ShareY Preview | FFmpeg 9.1 for Windows x64
+ShareY | FFmpeg 9.1 for Windows x64
 
 This compact build uses static libraries and disables FFmpeg network protocols.
 It was configured with --enable-gpl and --enable-version3. FFmpeg reports

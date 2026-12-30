@@ -52,8 +52,9 @@ namespace ShareYPreview {
         if(launchState==0)MenuAt("startup",("Запустить в трее",()=>ChangeLaunch(true,false)),("Открыть «Захват»",()=>ChangeLaunch(true,true)));
         else if(launchState==2){
             string from=otherPreview;
-            if(Confirm(this,T("Сменить копию?"),from+"\n\n→  "+Application.ExecutablePath+"\n\n"+T("Запустить в трее"),T("Сменить копию")))
-                ChangeLaunch(true,false,from);
+            bool window=startupWindow;
+            if(Confirm(this,T("Сменить копию?"),from+"\n\n→  "+Application.ExecutablePath+"\n\n"+T(window?"Открыть «Захват»":"Запустить в трее"),T("Сменить копию")))
+                ChangeLaunch(true,window,from);
         }else QuerySystem();
     }
     private void AboutAction(string item){

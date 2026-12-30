@@ -61,7 +61,12 @@ b=s.index('   }\n   if(FAILED(StringCchPrintfW(ini',a)
 s=s[:a]+r'''       if(FAILED(StringCchCopyW(dataDir,MAX_PATH,engine))||
           !PathRemoveFileSpecW(dataDir)||!PathRemoveFileSpecW(dataDir)||!PathAppendW(dataDir,L"Data"))return FALSE;
 '''+s[b:]
-s=s.replace('L"\\\\Screenshots"','L"\\\\ShareY Preview 4"')
+# An explicit Folder always wins. Keep existing libraries discoverable when
+# upgrading a portable copy that still relies on the old default directory.
+s=s.replace(r'StringCchCatW(folder,MAX_PATH,L"\\Screenshots");',r'''WCHAR legacy[MAX_PATH];
+      if(SUCCEEDED(StringCchPrintfW(legacy,MAX_PATH,L"%s\\ShareY Preview 4",folder))&&PathIsDirectoryW(legacy))
+          StringCchCopyW(folder,MAX_PATH,legacy);
+      else StringCchCatW(folder,MAX_PATH,L"\\ShareY");''')
 s=s.replace('i==LANG_OPT?systemLanguage():','i==KEYS&&!testing?0:i==LANG_OPT?systemLanguage():')
 s=s.replace('   readPrefs();currentLanguage=cfg.v[LANG_OPT];','''   if(testing)readPrefs();
    else if(!pvLoadPrefs())return FALSE;
@@ -78,15 +83,18 @@ s=s.replace('   readPrefs();currentLanguage=cfg.v[LANG_OPT];','''   if(testing)r
    if(pvIsTest)cfg.v[KEYS]=0;\n   currentLanguage=cfg.v[LANG_OPT];''').replace('static BOOL paths(void){','static BOOL storePrefs(const Settings*);\nstatic BOOL paths(void){')
 s=s.replace('static BOOL storePrefs(const Settings*);',
             'static BOOL pvLoadPrefs(void),pvProfileExists(void);\nstatic BOOL storePrefs(const Settings*);')
-assert 'seedShareY' not in s and 'ShareY Preview' in s and 'else if(!pvLoadPrefs())' in s
+assert 'seedShareY' not in s and 'PathIsDirectoryW(legacy)' in s and 'else if(!pvLoadPrefs())' in s
 p.write_text(s,'utf-8-sig')
 for f in ['LiteCapture.cs','BrowserSetup.cs','Upload.cs']:
     patch(f,('Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ShareY")',
              'Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Data"))'))
-patch('LiteCapture.cs',('SpecialFolder.MyPictures),"Screenshots"','SpecialFolder.MyPictures),"ShareY Preview 4"'))
-for f in ['RenderSource.cs','ViewerPixels.h']:
-    patch(f,('"ShareY.exe"','"ShareY Preview.exe"'))
-patch('GeneralUI.h',('L"ShareY.exe"','L"ShareY Preview.exe"'),
+patch('LiteCapture.cs',('folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Screenshots");','''{
+            var pictures=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            var legacy=Path.Combine(pictures,"ShareY Preview 4");
+            folder=Directory.Exists(legacy)?legacy:Path.Combine(pictures,"ShareY");
+        }'''))
+# Preserve the existing startup and single-instance keys across upgrades.
+patch('GeneralUI.h',
       ('--page=0','--capture'),('key,NAME','key,L"ShareY Preview 4"'),
       ('generalRunKey,NAME','generalRunKey,L"ShareY Preview 4"'))
 patch('tray.c',
@@ -98,7 +106,7 @@ patch('tray.c',
  ('    if(cmd==115||cmd==116){if(!openSource(cmd==116))report(w,T(68));return;}',
   '    if(cmd==115){if(!openSource(FALSE))report(w,T(68));return;}'),
  ('#define WINCLASS L"SXL_Tray_7_Native"','#define WINCLASS L"ShareY_Preview_4_TrayQA"' if args.test else '#define WINCLASS L"ShareY_Preview_4_Tray"'),
- ('#define NAME L"ShareY"','#define NAME L"ShareY Preview"\n#include "PreviewDecl.h"'),
+ ('#define NAME L"ShareY"','#define NAME L"ShareY"\n#include "PreviewDecl.h"'),
  ('ShareXLite_Menu_Windows_07','ShareY_Preview_104_SideBySide'+('_QA' if args.test else '')),
  ('static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){',
   '#include "PreviewCore.h"\nstatic LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){\n    if(m==PV_DISPATCH){pvDispatch();return 0;}\n    if(m==WM_TIMER&&a==PV_TIMER){pvTick();return 0;}'),
@@ -156,9 +164,8 @@ patch('ShotDrag.h',
 }
 static ShotData *mapShotData(Session *s,HANDLE source){'''),
  ('if(!w||!h||w>960||h>560||n<33||','if(((!w||!h)&&(!pvBarePng(s)||n>64u*1024*1024))||w>960||h>560||n<33||'))
-patch('AfterShot.h',('static void prepareCard(Session *s){','static void prepareCard(Session *s){if(!cfg.after.show)return;'))
+patch('AfterShot.h',('static void prepareCard(Session *s){','static void prepareCard(Session *s){if(!cfg.after.show||(s->afterOptions&AF_CLIP_PNG))return;'))
 patch('quick.h',
- ('AF_COMPOSITED=1024 };','AF_COMPOSITED=1024, AF_CLIP_PNG=2048 };'),
  ('BOOL forceEdit=entry->id==ANNOTATE_REGION','if(pvNotify&&!testing)pvPrevious=shotRevision(trayWnd);\n    BOOL forceEdit=entry->id==ANNOTATE_REGION'),
  ('(cfg.after.show?AF_PREVIEW:0)','(cfg.after.show?AF_PREVIEW:pvNotify&&!testing&&!cfg.v[SAVE]&&cfg.v[COPY]?(AF_PREVIEW|AF_CLIP_PNG):0)'),
  ('return (s->afterOptions&AF_PREVIEW)&&receivePreview(s);','return pvBarePng(s)||((s->afterOptions&AF_PREVIEW)&&receivePreview(s));'),
@@ -284,14 +291,14 @@ static int runProject(LPCWSTR file){"""),
  ('InvalidateRect(w,NULL,FALSE);UpdateWindow(w);\n            MSG msg;',
   'InvalidateRect(w,NULL,FALSE);UpdateWindow(w);\n            if(cardBase)startCardTool(w);\n            MSG msg;'))
 # RCDATA 104 supplies the opt-in after-shot sample without reading the desktop.
-patch('tray.rc',('0,9,0,2','1,0,0,4'),('0.9.0','1.0.0-preview.4'),('ShareY.exe','ShareY Preview.exe'),('"ShareY\\0"','"ShareY Preview\\0"'))
-# Keep the stable sources and single-instance identity intact, but give both
-# application binaries an unambiguous product version in reports and About.
-product='1.0.0-preview.4+update.7'
-patch('tray.rc',('"ProductVersion", "1.0.0-preview.4','"ProductVersion", "'+product))
-patch('WindowsVersion.cs',('Build = "0.9.0.2"','Build = "1.0.0.4"'),
+product='1.0.0'
+patch('tray.rc',('0,9,0,2','1,0,0,0'),('0.9.0',product))
+patch('WindowsVersion.cs',('Build = "0.9.0.2"','Build = "1.0.0.0"'),
+      ('[assembly: AssemblyFileVersion(WindowsVersion.Build)]','''[assembly: AssemblyFileVersion(WindowsVersion.Product)]
+[assembly: AssemblyProduct("ShareY")]
+[assembly: AssemblyTitle("ShareY Capture")]'''),
       ('Product = "0.9.0"','Product = "'+product+'"'))
-patch("VersionCheck.h",('if(high==9&&low==2)', 'if(high==65536&&HIWORD(low)==0){StringCchPrintfW(text,32,L"1.0.0 Preview %u",(unsigned)LOWORD(low));return;}if(high==9&&low==2)'))
+patch("VersionCheck.h",('if(high==9&&low==2)', 'if(high==65536&&low>0&&low<=4){StringCchPrintfW(text,32,L"1.0.0 Preview %u",(unsigned)LOWORD(low));return;}if(high==9&&low==2)'))
 exec(compile((here/'variant.py').read_bytes(),'variant.py','exec'))
 # Keep the shared serializer and the classic test profile, replace only the
 # way Preview saves the generated data. Include all extras from variant.py.
@@ -380,6 +387,11 @@ for f in ['PreviewDecl.h','PreviewCore.h','PreviewPicker.h','PreviewPan.h','Nati
     if (here/f).is_file():shutil.copy2(here/f,src/f)
 # Include the shell's manifest only in the executable, never in the DLL.
 (src/'preview.rc').write_text((src/'tray.rc').read_text('utf-8-sig')+'\n1 24 "Preview.manifest"\n','utf8')
+version=(src/'tray.rc').read_text('utf-8-sig').split('1 VERSIONINFO',1)[1]
+(src/'core.rc').write_text('1 VERSIONINFO'+version.replace('FILETYPE 0x1L','FILETYPE 0x2L')
+    .replace('"InternalName", "ShareY','"InternalName", "ShareY.Core')
+    .replace('"FileDescription", "ShareY','"FileDescription", "ShareY Core')
+    .replace('ShareY.exe','ShareY.Core.dll'),'utf8')
 print('Staged',out)
 
 builder=src/'build.ps1'

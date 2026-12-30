@@ -87,6 +87,12 @@ internal static partial class LiteCapture {
         }
         FinishReady(image,process,save,copy,format);
     }
+    // The clipboard and after-capture card always carry lossless PNG, even
+    // when the file is JPEG. Honour the saved level independently of Save.
+    static SKData ResultPng(SKBitmap image,bool fast=false){
+        int level=Number("Compression",1,0,9);
+        return NativeExport.Encode(image,new NativeExport.Settings(0,100,level,2048),fast&&level==1);
+    }
     static void FinishReady(SKBitmap image,string process,bool save,bool copy,int format,Action<SKBitmap,SKData,bool> writer=null){
         Exception issue=null;
         int flags=AfterFlags;
@@ -95,8 +101,7 @@ internal static partial class LiteCapture {
         try{
             if(copy)try{
                 bool simple=(flags&AF_FAST_PNG)!=0&&(long)image.Width*image.Height>=2000000;
-                int compression=save&&format!=1?Number("Compression",1,0,9):1;
-                png=NativeExport.Encode(image,new NativeExport.Settings(0,100,compression,2048),simple);
+                png=ResultPng(image,simple);
                 if(shared!=IntPtr.Zero&&ReadInt(12)==0){
                     var gate=Marshal.ReadIntPtr(shared,688);
                     if(gate!=IntPtr.Zero){
@@ -122,13 +127,13 @@ internal static partial class LiteCapture {
                 // Share a single PNG with the file, clipboard and preview. If the
                 // in-memory path fails, still try the streaming file writer.
                 if(png==null&&format!=1&&preview)try{
-                    png=NativeExport.Encode(image,new NativeExport.Settings(0,100,Number("Compression",1,0,9),2048));
+                    png=ResultPng(image);
                 }catch(IOException){}catch(InvalidOperationException){}catch(OutOfMemoryException){}
                 try{Save(image,Folder(),process,format,Number("Threshold",2048,1,100000),format==1?null:png);}catch(Exception e){issue=e;}
             }
             if(issue!=null)throw issue;
             if(preview&&(save||copy)){
-                png??=NativeExport.Png(image);
+                png??=ResultPng(image);
                 PublishPreview(image,png);
             }
         }finally{png?.Dispose();}

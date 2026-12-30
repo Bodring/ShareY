@@ -15,7 +15,7 @@ int main(int argc,char** argv){
     DWORD pid=0;
     wchar_t title[64];
     if(!GetWindowThreadProcessId(hwnd,&pid)||pid!=strtoul(argv[2],nullptr,10)||
-       !GetWindowTextW(hwnd,title,64)||wcscmp(title,L"ShareY Preview"))return 1;
+       !GetWindowTextW(hwnd,title,64)||wcscmp(title,L"ShareY"))return 1;
     CHECK(CoInitializeEx(nullptr,COINIT_MULTITHREADED));
     IUIAutomation *client=nullptr;
     CHECK(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&client));

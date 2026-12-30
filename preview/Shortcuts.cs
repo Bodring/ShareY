@@ -195,7 +195,7 @@ namespace ShareYPreview {
             return start+height*list.Length+24;
         }
         if(keyTab==0){
-            y+=SettingToggle("Keys","Глобальные сочетания Preview","Keys",x,y,w,Value("Keys")==0?
+            y+=SettingToggle("Keys","Глобальные сочетания ShareY","Keys",x,y,w,Value("Keys")==0?
                 "Выключены, чтобы не мешать установленной ShareY.":"Действуют и при закрытом окне ShareY.");
             y+=14;
             Label(T("Назначения"),R(x,y,w-260,36),16,c.ink,true);

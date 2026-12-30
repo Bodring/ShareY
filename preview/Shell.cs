@@ -353,7 +353,7 @@ namespace ShareYPreview {
                 case Event.Record:RecordStatus(a,b,text);break;
                 case Event.Error:EndPaletteSample();Restore();Warn(T(text));break;
             }
-        }catch(Exception e){Program.Log(e);Warn(T("Не удалось обновить состояние Preview."));}
+        }catch(Exception e){Program.Log(e);Warn(T("Не удалось обновить состояние ShareY."));}
     }
  }
 }

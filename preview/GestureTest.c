@@ -506,7 +506,7 @@ int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
     releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();selectionPlates();captureStyles();
-    captionAlignment();paletteSurfaces();
+    captionAlignment();paletteSurfaces();immutableEffects();
     studioEnd();dropScratch(&result);dropScratch(&other);
     return 0;
 }

@@ -19,9 +19,9 @@ work=Path(sys.argv[1]).resolve()
 out=Path(sys.argv[2]).resolve()
 run=work/'run'
 portable=out/'portable'
-archive=out/'ShareY-Preview-1.0.0-4-win-x64.zip'
-bundle='ShareY Preview 1.0.0-4'
-product='1.0.0-preview.4+update.7'
+archive=out/'ShareY-1.0.0-win-x64.zip'
+bundle='ShareY 1.0.0'
+product='1.0.0'
 
 def check(ok, message):
     if not ok:
@@ -117,10 +117,11 @@ if compact:
     framework_worker.verify(run)
 assembly = 'engine/LiteCapture.exe' if compact else 'engine/LiteCapture.dll'
 check((work/'engine.sha256').read_text().strip()==digest(run/assembly),'Rebuild the Preview engine (-Engine).')
-for binary in ('ShareY Preview.exe',assembly):
+for binary in ('ShareY.exe','ShareY.Core.dll',assembly,'engine/GalleryWorker.exe','engine/MarkProject.dll',
+               'engine/MarkPaint.dll','engine/ImageExport.dll','engine/ScreenCapture.dll','engine/ShareY.Pdf.dll'):
     check_version(run/binary)
 worker=(run/assembly).read_bytes()
-renderer=run/'engine/PreviewPdf.dll'
+renderer=run/'engine/ShareY.Pdf.dll'
 check(renderer.is_file() and not renderer.is_symlink() and renderer.resolve().is_relative_to(run),'Missing native PDF renderer')
 pdf=renderer.read_bytes()
 check(b'Microsoft.Windows.SDK.NET' not in worker and (compact or (run/'engine/WinRT.Runtime.dll').is_file()) and
@@ -129,7 +130,7 @@ check(b'Microsoft.Windows.SDK.NET' not in worker and (compact or (run/'engine/Wi
 check(b'screenWindowSource' in worker and b'screenWindowSource\0' in (run/'engine/ScreenCapture.dll').read_bytes() and
       all(name not in worker for name in (b'ShareX.HelpersLib',b'ShareX.ScreenCaptureLib',b'Avalonia.Base')),
       'Rebuild the native window capture worker (-Engine).')
-check('ShareY Preview'.encode('utf-16-le') in worker,'Not a portable engine')
+check('ShareY Preview 4'.encode('utf-16-le') in worker,'Not a portable engine')
 check('ShareY_Preview_104_SideBySide'.encode('utf-16-le') in (run/'ShareY.Core.dll').read_bytes(),'Not an isolated core')
 def exclude_probes(binary, label, commands):
     for command in commands.split():
@@ -138,7 +139,7 @@ exclude_probes(worker, 'Capture worker',
                '--preview-queue-fixture --session-test --export-test --png-benchmark '
                '--web-test --pdf-test --self-test --surface-test --sdr-test --hdr-test')
 exclude_probes((run/'engine/GalleryWorker.exe').read_bytes(), 'Gallery worker', '--ocr-test')
-exclude_probes((run/'ShareY Preview.exe').read_bytes(), 'Shell', '--smoke --media-fixture --render-fixture')
+exclude_probes((run/'ShareY.exe').read_bytes(), 'Shell', '--smoke --media-fixture --render-fixture')
 exclude_probes((run/'ShareY.Core.dll').read_bytes(), 'Core', '--render-fixture --render-cancel --render-mark')
 check(all(command.encode('utf-16-le') in worker for command in
           ('session','window','monitor','--make-icons','--pdf','--preview-browser',
@@ -151,18 +152,21 @@ check(all(command.encode('utf-16-le') in gallery for command in
       'Gallery worker is missing a live command')
 check(b'imagePreviewPixels' in (run/'engine/ImageExport.dll').read_bytes() and b'imagePreviewPixels' in (run/'engine/GalleryWorker.exe').read_bytes(),'Missing native sample encoder')
 check(b'imagePngBuffer' in (run/'engine/ImageExport.dll').read_bytes() and b'imagePngBuffer' in worker,'Mismatch between PNG worker and allocator')
+check(b'imageDisplayPng\0' in (run/'engine/ImageExport.dll').read_bytes() and
+      'imageDisplayPng'.encode('utf-16-le') in (run/'ShareY.exe').read_bytes(),
+      'Rebuild the shell and image encoder together for manual PNG copies')
 core=(run/'ShareY.Core.dll').read_bytes()
 check(b'PV_QrLuma\0' in core,'Rebuild the QR luminance converter (-Core).')
 check(b'projectWritePng\0' in (run/'engine/MarkProject.dll').read_bytes() and b'projectWritePng\0' in core,'Missing PNG project support')
 check(all(entry+b'\0' in core for entry in (b'PV_DecodeRegion',b'PV_DecodePng',b'PV_EditPng',b'PV_EditFile',b'PV_StartPlayer',b'PV_Symbol',b'PV_BlurBackdrop',b'PV_CatalogStill',b'PV_CatalogNext',b'PV_WatchClip')),'Missing image, backdrop or playback code')
-check(b'\x0cShareYLayout\x012\x00\x00' in (run/'ShareY Preview.exe').read_bytes(),'Missing layout API 2')
-check(not (run/'ShareY Preview.exe').is_symlink(),'Unexpected executable')
+check(b'\x0cShareYLayout\x012\x00\x00' in (run/'ShareY.exe').read_bytes(),'Missing layout API 2')
+check(not (run/'ShareY.exe').is_symlink(),'Unexpected executable')
 check((work/'preview4.variant').read_text().strip()=='desktop','Test tree')
-for path in ['ShareY Preview.exe','ShareY.Core.dll',assembly]:
+for path in ['ShareY.exe','ShareY.Core.dll',assembly]:
     content=(run/path).read_bytes().lower()
     for term in ['layoutstudio','sharey-dev.py','studio-test','text-stats.zip','webview2','sharey.html','sxl_main_2','--classic','--page=','sharey_preview_3_tray']:
         check(not any(term.encode(e) in content for e in ('ascii','utf-16-le')),'Forbidden dependency or route '+term+' in '+path)
-entries=['ShareY Preview.exe','ShareY Preview.exe.config','ShareY.Core.dll','LICENSE','engine/PreviewPdf.dll']
+entries=['ShareY.exe','ShareY.exe.config','ShareY.Core.dll','LICENSE','engine/ShareY.Pdf.dll']
 entries.extend(package_encoder(work))
 entries.append('Browser/README.txt')
 locales=('en','ru','de','es','fr','zh_CN')
@@ -172,7 +176,7 @@ for family in ('Chromium','Firefox'):
     entries.extend(folder+'_locales/'+locale+'/messages.json' for locale in locales)
 for folder in ['Fonts','IconPacks','licenses','engine']:
     if compact and folder=='engine':
-        entries.extend('engine/'+name for name in sorted(framework_worker.ENGINE) if name!='PreviewPdf.dll')
+        entries.extend('engine/'+name for name in sorted(framework_worker.ENGINE) if name!='ShareY.Pdf.dll')
         entries.append('licenses/worker-MIT.txt')
         continue
     entries += [p.relative_to(repo).as_posix() for p in sorted((repo/folder).rglob('*'))

@@ -352,12 +352,12 @@ namespace ShareYPreview {
                             return true;
                         },IntPtr.Zero);
                         Check(field!=IntPtr.Zero,"found text entry in owned module");
-                        foreach(char ch in "ShareY Preview 4\rТекст и числа 2026")
+                        foreach(char ch in "ShareY Release 1\rТекст и числа 2026")
                             TypeChar(field,0x102,(IntPtr)ch,IntPtr.Zero);
                         await Task.Delay(450);
                         var content=new StringBuilder(80);
                         ReadLabel(field,13,(IntPtr)content.Capacity,content);
-                        Check(content.ToString()=="ShareY Preview 4\r\nТекст и числа 2026","Cyrillic and CRLF preserved");
+                        Check(content.ToString()=="ShareY Release 1\r\nТекст и числа 2026","Cyrillic and CRLF preserved");
                         var counts=new HashSet<string>();
                         EnumChildWindows(form,(h,l)=>{
                             if(GetWindowThreadProcessId(h,out int p)!=0&&p==child){

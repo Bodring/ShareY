@@ -74,6 +74,33 @@ namespace ShareYPreview {
         data.SetFileDropList(files);
         return data;
     }
+    // Copy the published animation, never the player's scaled bitmap. Keep
+    // the validated handle open through OLE publication. Both byte formats
+    // share one managed buffer, but Windows can allocate two native copies.
+    private static async Task<bool> CopyGif(MediaFile file,Func<bool> current,Action<DataObject> inspect=null,uint? expected=null){
+        if(file.Type!="gif"||!current())return false;
+        uint sequence=expected??(Program.Quiet?0:GetClipboardSequenceNumber());
+        using(var stream=file.Open(FileShare.Read)){
+            var data=FileDropData(new[]{file});
+            if(file.Length>=26&&file.Length<=16*1024*1024){
+                var bytes=await Task.Run(()=>{
+                    using(var reader=new BinaryReader(stream,System.Text.Encoding.ASCII,true))
+                        return reader.ReadBytes((int)file.Length);
+                });
+                if(bytes.Length!=file.Length)throw new EndOfStreamException();
+                if(bytes[0]=='G'&&bytes[1]=='I'&&bytes[2]=='F'&&bytes[3]=='8'&&
+                   (bytes[4]=='7'||bytes[4]=='9')&&bytes[5]=='a'&&bytes[bytes.Length-1]==0x3b){
+                    data.SetData("GIF",false,new MemoryStream(bytes,false));
+                    data.SetData("image/gif",false,new MemoryStream(bytes,false));
+                }
+            }
+            if(!current())return false;
+            if(!file.SameFile())throw new FileNotFoundException();
+            if(!Program.Quiet)return await PublishCopy(data,current,sequence);
+            inspect?.Invoke(data);
+            return true;
+        }
+    }
     private async Task DragFiles(FileGesture pending,MediaFile[] items){
         try{
             var data=await TransferData(items,false,pending);

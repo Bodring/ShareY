@@ -12,6 +12,12 @@ static void forgetEarlyClip(void){
 static BOOL armShotClear(DWORD revision);
 static void refreshShotRevision(DWORD before,DWORD after);
 typedef struct {const DWORD *pixels;int width,height,stride;BOOL mapped;} FinalPixels;
+typedef struct {FinalPixels image;HBITMAP dib;HANDLE section;} StagedCrop;
+static inline void releaseStaged(StagedCrop *p){
+    if(p->dib)DeleteObject(p->dib);
+    if(p->section)CloseHandle(p->section);
+    *p=(StagedCrop){0};
+}
 // A missing flattened mapping must never fall back to the original desktop.
 // That could leak pixels behind a mask, blur or cover.
 static BOOL finalPixels(Session *s,FinalPixels *result){
@@ -31,21 +37,33 @@ static BOOL finalPixels(Session *s,FinalPixels *result){
     return TRUE;
 }
 static void releaseFinal(FinalPixels *p){if(p->mapped)UnmapViewOfFile(p->pixels);}
-static void announceCrop(Session *s){
-    if(testing||!trayWnd||!cfg.v[COPY]||s->cmd!=SY_REGION||renderSource||inProject()||
+static void announcePrepared(Session *s,const FinalPixels *prepared){
+    if(s->phase==CANCELLED||testing||!trayWnd||!cfg.v[COPY]||s->cmd!=SY_REGION||renderSource||inProject()||
        (s->afterOptions&AF_TEXT_ONLY))return;
     UINT format=RegisterClipboardFormatW(L"PNG");
     FinalPixels image;
-    if(!format||!finalPixels(s,&image))return;
+    if(!format)return;
+    if(prepared){
+        // Borrow the completed DIB until the last reader joins. Never
+        // consult the desktop if its geometry or publication changed.
+        if(!s->output||!(s->afterOptions&AF_COMPOSITED)||s->percent!=100||
+           !prepared->pixels||prepared->mapped||prepared->width!=s->w||
+           prepared->height!=s->h||prepared->stride!=s->w)return;
+        image=*prepared;
+    }else if(!finalPixels(s,&image))return;
     HGLOBAL dib=shotDib(image.width,image.height);
     BITMAPINFOHEADER *dest=dib?GlobalLock(dib):NULL;
     if(!dest){releaseFinal(&image);if(dib)GlobalFree(dib);return;}
     if(shot.pngEvent&&ResetEvent(shot.pngEvent))s->pngEvent=(INT64)(INT_PTR)shot.pngEvent;
     // Both processes can read the immutable frame. Let the encoder start
     // while copying the DIB, but keep clipboard ownership on the tray.
-    // Do not race a mapped edit, nested capture or preview preparation.
+    // A completed 1:1 edit has its own local view even if NativeResult
+    // closes the worker handle. Keep visual cards and nested crops serial.
+    BOOL ready=!s->output||(s->percent==100&&(s->afterOptions&AF_COMPOSITED)&&
+        !(s->afterOptions&(AF_LOGICAL|AF_DENSE_READY|AF_DENSE_REQUEST)));
+    BOOL card=(s->afterOptions&AF_DRAFT)||((s->afterOptions&AF_PREVIEW)&&!(s->afterOptions&AF_CLIP_PNG));
     if(s->canOverlap==1&&s->pngEvent&&shot.decision&&shot.dibReady&&
-       !image.mapped&&!s->reserved&&!(s->afterOptions&AF_PREVIEW)&&
+       ready&&!s->reserved&&!card&&
        (UINT64)image.width*image.height>=1000000&&ResetEvent(shot.dibReady)){
         s->dibSignal=(INT64)(INT_PTR)shot.dibReady;
         InterlockedExchange(&s->phase,CROPPED);
@@ -72,6 +90,7 @@ static void announceCrop(Session *s){
     if(dib)GlobalFree(dib);
     if(s->dibSignal)SetEvent(shot.dibReady);
 }
+static inline void announceCrop(Session *s){announcePrepared(s,NULL);}
 static void takeEarlyPng(BOOL wait){
     Session *s=shot.ctl;
     if(!earlyClip.waiting||!s||!worker||!(s->afterOptions&AF_EARLY_DIB))return;

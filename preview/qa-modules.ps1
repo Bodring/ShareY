@@ -12,7 +12,7 @@ Copy-Item -LiteralPath "$Work\flavor.txt" -Destination $lab
 # This test covers the command host, layout and a standalone tool only.
 # No capture / media job is issued. Avoid a second full copy of the
 # recording engine and its runtimes for every edit to a module.
-foreach($item in @('ShareY Preview.exe','ShareY Preview.exe.config','ShareY.Core.dll','Fonts','IconPacks')){
+foreach($item in @('ShareY.exe','ShareY.exe.config','ShareY.Core.dll','Fonts','IconPacks')){
  Copy-Item -LiteralPath "$Work\run\$item" -Destination $target -Recurse
 }
 # Icon packs are read from engine even when the media workers stay unloaded.

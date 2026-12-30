@@ -130,14 +130,18 @@ namespace ShareYPreview {
 #endif
     private void CopyGallery(MediaFile[] selected,bool paths)=>Guard(async ()=>{
         if(selected.Length==0)return;
-        var data=await TransferData(selected,paths);
-        if(data==null)return;
+        if(!paths&&selected.Length==1&&selected[0].Type=="gif"){await CopyFile(selected[0]);return;}
+        await QueueCopy(null,async (current,sequence)=>{
+            var data=await TransferData(selected,paths);
+            if(data==null||!current())return false;
 #if PREVIEW_TEST
-        if(Program.Quiet)lastCopyTest=paths?data.GetText():ReadDropFiles(data);
-        else
+            if(Program.Quiet)lastCopyTest=paths?data.GetText():ReadDropFiles(data);
+            else
 #endif
-        Clipboard.SetDataObject(data,true,6,45);
-        Notice(T(paths?"Скопировано путей":"Скопировано файлов")+"  ·  "+GalleryCount(selected.Length));
+            if(!await PublishCopy(data,current,sequence,()=>TransferData(selected,paths)))return false;
+            Notice(T(paths?"Скопировано путей":"Скопировано файлов")+"  ·  "+GalleryCount(selected.Length));
+            return true;
+        });
     });
     [DllImport("ShareY.Core.dll",CallingConvention=CallingConvention.Winapi,CharSet=CharSet.Unicode,ExactSpelling=true)]
     private static extern int PV_Recycle(SafeFileHandle handle,string path,string root);

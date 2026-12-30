@@ -1,5 +1,5 @@
 # Same flags and sources for the scanner fixture and production worker.
-param([switch]$Test,[switch]$ViewTest)
+param([switch]$Test,[switch]$ViewTest,[string[]]$VersionResource=@())
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
@@ -10,6 +10,6 @@ try {
     }
     $entry=if($Test){'tests/scan.cpp'}elseif($ViewTest){'tests/viewer.cpp'}else{'GalleryWorker.cpp'}
     $output=if($Test){'scan-check.exe'}elseif($ViewTest){'viewer-check.exe'}else{'..\engine\GalleryWorker.exe'}
-    clang++ -DSHAREY_SCAN -DSHAREY_VIEW -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -municode -static -s $entry @objects -luser32 -lgdi32 -lruntimeobject -lshcore -lshlwapi -lwindowscodecs -lole32 -luuid -lgdiplus -lcrypt32 -lmsimg32 -lshell32 -ldwmapi -lcomctl32 -o $output
+    clang++ -DSHAREY_SCAN -DSHAREY_VIEW -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -municode -static -s $entry @objects @VersionResource -luser32 -lgdi32 -lruntimeobject -lshcore -lshlwapi -lwindowscodecs -lole32 -luuid -lgdiplus -lcrypt32 -lmsimg32 -lshell32 -ldwmapi -lcomctl32 -o $output
     if($LASTEXITCODE){throw 'Gallery worker failed to compile'}
 } finally {Pop-Location}

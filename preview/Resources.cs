@@ -63,8 +63,11 @@ namespace ShareYPreview {
             }
         }
         data["IconPack"]=GetPrivateProfileInt("UI","Mode",0,Path.Combine(Program.Profile,"icons.ini")).ToString(CultureInfo.InvariantCulture);
-        if(!data.ContainsKey("Folder")||string.IsNullOrWhiteSpace(data["Folder"]))
-            data["Folder"]=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"ShareY Preview 4");
+        if(!data.ContainsKey("Folder")||string.IsNullOrWhiteSpace(data["Folder"])){
+            string pictures=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            string previous=Path.Combine(pictures,"ShareY Preview 4");
+            data["Folder"]=Directory.Exists(previous)?previous:Path.Combine(pictures,"ShareY");
+        }
         return data;
     }
     private bool LoadOptions(bool force=false){

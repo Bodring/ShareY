@@ -27,7 +27,7 @@ FRAMEWORK = ("mscorlib System System.Core System.Windows.Forms System.Drawing Ac
              "System.IO.Compression System.IO.Compression.FileSystem System.Xml System.Xml.Linq "
              "System.Security System.Net.Http System.Numerics System.Runtime.Serialization Microsoft.CSharp").split()
 ENGINE = {"LiteCapture.exe", "LiteCapture.exe.config", "ffmpeg.exe", "GalleryWorker.exe",
-          "ScreenCapture.dll", "PreviewPdf.dll", "MarkProject.dll", "MarkPaint.dll",
+          "ScreenCapture.dll", "ShareY.Pdf.dll", "MarkProject.dll", "MarkPaint.dll",
           "ImageExport.dll", "libSkiaSharp.dll", "Sunrise.jpg", "icon-roles.txt",
           "Classic.syi", "HackerNoon.syi", "Mono.syi", "Optics.syi", "Pixelarticons.syi", "Retro16.syi",
           "sounds/CaptureSound.wav", "sounds/ActionCompletedSound.wav"}

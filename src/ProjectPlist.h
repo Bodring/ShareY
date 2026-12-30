@@ -91,19 +91,31 @@ struct Reader {
 };
 struct Writer {
     Bytes buf;
+    size_t external=0;
+    size_t size()const{return buf.size()+external;}
+    struct NoRoom : Invalid {};
+    void require(size_t n)const{if(n>limit-size())throw NoRoom{};}
+    // Reserve one logical gap for the base PNG. All later offsets and
+    // size checks include its bytes even though they are written separately.
+    Id externalData(size_t n){
+        check(!external&&n&&n<=limit);
+        Id id=start(0x40,n);
+        require(n);external=n;
+        return id;
+    }
     std::vector<Id> offsets;
     std::map<std::wstring,Id> keys;
     Writer(){append("bplist00",8);}
     void append(const void *p,size_t n){
-        check(n<=limit-buf.size());const auto *s=(const unsigned char*)p;
+        require(n);const auto *s=(const unsigned char*)p;
         buf.insert(buf.end(),s,s+n);
     }
     void put(uint64_t n,int width){
-        check(buf.size()+width<=limit);
+        require(width);
         for(int i=width-1;i>=0;i--)buf.push_back((unsigned char)(n>>(8*i)));
     }
     Id start(int tag){
-        Id id=Id(offsets.size());offsets.push_back(Id(buf.size()));put(tag,1);return id;
+        Id id=Id(offsets.size());offsets.push_back(Id(size()));put(tag,1);return id;
     }
     Id start(int type,size_t n){
         Id id=start(type+int(std::min<size_t>(15,n)));
@@ -129,7 +141,7 @@ struct Writer {
         return id;
     }
     void finish(Id root){
-        size_t table=buf.size();
+        size_t table=size();
         for(auto off:offsets)put(off,4);
         put(0x0404,8);put(offsets.size(),8);put(root,8);put(table,8);
     }

@@ -4,8 +4,11 @@
 #include <windows.h>
 #include <gdiplus.h>
 #include <memory>
+#include <wincodec.h>
+#include <wrl/client.h>
 #include "ProjectApi.h"
 #include "ProjectPlist.h"
+#include "ExportPng.h"
 
 namespace {
 using namespace plist;
@@ -51,15 +54,19 @@ struct SaveTarget {
     }
 };
 
-static void replaceFile(const SaveTarget &target,const Bytes &bytes){
+static void replaceFile(const SaveTarget &target,const Bytes &bytes,Span image={},size_t split=0){
     LPCWSTR path=target.path;
-    check(!bytes.empty()&&bytes.size()<=limit);
+    check(!bytes.empty()&&bytes.size()<=limit&&image.size<=limit-bytes.size()&&split<=bytes.size());
     wstring tmp=wstring(path)+L"."+std::to_wstring(GetCurrentProcessId())+L".tmp";
     DWORD done=0;bool ok;
     {
         File f{CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr)};
         check(f.h!=INVALID_HANDLE_VALUE);
-        ok=WriteFile(f.h,bytes.data(),DWORD(bytes.size()),&done,nullptr)&&done==bytes.size()&&FlushFileBuffers(f.h);
+        auto write=[&](const BYTE *data,size_t size){
+            return !size||(WriteFile(f.h,data,DWORD(size),&done,nullptr)&&done==size);
+        };
+        ok=write(bytes.data(),split)&&write(image.data,image.size)&&
+           write(bytes.data()+split,bytes.size()-split)&&FlushFileBuffers(f.h);
     }
     if(!ok||!target.publish(tmp.c_str())){
         DeleteFileW(tmp.c_str());throw Invalid{};
@@ -117,6 +124,35 @@ struct Document {
     vector<Mark> marks;
     vector<DWORD> pixels;
 };
+// The base PNG produced by this editor is 8-bit RGBA. Use the system
+// PNG decoder only when its native output is already straight BGRA.
+// The stream borrows the validated document span until CopyPixels returns.
+static bool decodeBgra(Document &doc){
+    const auto &base=doc.base;
+    if(base.raw.data[24]!=8||base.raw.data[25]!=6)return false;
+    using Microsoft::WRL::ComPtr;
+    struct Apartment {
+        HRESULT hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+        ~Apartment(){if(SUCCEEDED(hr))CoUninitialize();}
+    } apartment;
+    if(FAILED(apartment.hr)&&apartment.hr!=RPC_E_CHANGED_MODE)return false;
+    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICStream> stream;
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)))||
+       FAILED(factory->CreateStream(&stream))||
+       FAILED(stream->InitializeFromMemory(const_cast<BYTE*>(base.raw.data),DWORD(base.raw.size)))||
+       FAILED(CoCreateInstance(CLSID_WICPngDecoder,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&decoder))))return false;
+    UINT w=0,h=0;
+    WICPixelFormatGUID format{};
+    check(SUCCEEDED(decoder->Initialize(stream.Get(),WICDecodeMetadataCacheOnDemand))&&
+          SUCCEEDED(decoder->GetFrame(0,&frame))&&SUCCEEDED(frame->GetSize(&w,&h))&&w==base.w&&h==base.h);
+    if(FAILED(frame->GetPixelFormat(&format))||format!=GUID_WICPixelFormat32bppBGRA)return false;
+    doc.pixels.resize(size_t(w)*h);
+    check(SUCCEEDED(frame->CopyPixels(nullptr,w*4,w*h*4,(BYTE*)doc.pixels.data())));
+    return true;
+}
 static const wchar_t *const cursors[]={L"custom",L"arrow",L"pointing",L"text",L"cross",L"open",
     L"columns",L"rows",L"closed",L"copy",L"prohibited",L"zoom"};
 static wstring hex(COLORREF c,int alpha){
@@ -215,12 +251,14 @@ static void readProject(Document &doc,LPCWSTR path){
         if(m.tool==14&&!layer.hasSource)m.src={-262144,-262144};
     }
     // No decoding until all metadata, PNG dimensions and the aggregate budget pass.
-    auto &base=doc.base;base.decode();
-    doc.pixels.resize(size_t(base.w)*base.h);
-    Rect rect(0,0,base.w,base.h);BitmapData data{};
-    check(base.image->LockBits(&rect,ImageLockModeRead,PixelFormat32bppARGB,&data)==Ok);
-    for(UINT y=0;y<base.h;y++)memcpy(doc.pixels.data()+y*base.w,(BYTE*)data.Scan0+ptrdiff_t(y)*data.Stride,base.w*4);
-    base.image->UnlockBits(&data);base.image.reset();
+    if(!decodeBgra(doc)){
+        auto &base=doc.base;base.decode();
+        doc.pixels.resize(size_t(base.w)*base.h);
+        Rect rect(0,0,base.w,base.h);BitmapData data{};
+        check(base.image->LockBits(&rect,ImageLockModeRead,PixelFormat32bppARGB,&data)==Ok);
+        for(UINT y=0;y<base.h;y++)memcpy(doc.pixels.data()+y*base.w,(BYTE*)data.Scan0+ptrdiff_t(y)*data.Stride,base.w*4);
+        base.image->UnlockBits(&data);base.image.reset();
+    }
     for(size_t i=0;i<ids.size();i++){
         auto &p=doc.layers[i].picture;
         if(p.raw.size){p.decode();doc.marks[i].image=p.image.get();}
@@ -231,7 +269,9 @@ static Bytes encodePixels(const DWORD *pixels,int w,int h,bool opaque,int percen
     int tw=MulDiv(w,percent,100),th=MulDiv(h,percent,100);
     uint64_t cap=PROJECT_PIXELS;budget(tw,th,cap);
     vector<DWORD> normalized;
-    if(opaque){
+    // ScreenCapture already makes most frames opaque. Borrow these pixels
+    // exactly as for PNG export. Never modify or trust undefined alpha.
+    if(opaque&&!std::all_of(pixels,pixels+size_t(w)*h,[](DWORD p){return (p>>24)==255;})){
         normalized.assign(pixels,pixels+size_t(w)*h);
         for(auto &p:normalized)p|=0xff000000;
         pixels=normalized.data();
@@ -245,6 +285,30 @@ static Bytes encodePixels(const DWORD *pixels,int w,int h,bool opaque,int percen
     }
     return png(out);
 }
+// Only newly created projects pass straight ARGB. Keep hidden RGB even
+// at zero opacity, and retain the alpha channel for desktop captures.
+static std::unique_ptr<output::PngPages> projectImage(const ProjectFrame &f,bool opaque){
+    Bitmap source(f.width,f.height,f.width*4,PixelFormat32bppARGB,(BYTE*)f.pixels);
+    check(source.GetLastStatus()==Ok);
+    output::DisplayPng dpi{uint32_t(source.GetHorizontalResolution()*100./2.54),
+                           uint32_t(source.GetVerticalResolution()*100./2.54)};
+    check(dpi.ppmX&&dpi.ppmY);
+    auto encoded=std::make_unique<output::PngPages>(size_t(1+f.width*4)*f.height,limit);
+    auto row=[&](int y,Bytes &raw){
+        const DWORD *line=f.pixels+size_t(y)*f.width;
+        const DWORD mask=opaque?0xff000000u:0;
+        for(int x=0;x<f.width;x++){
+            DWORD pixel=line[x]|mask;
+            raw[4*x+1]=uint8_t(pixel>>16);
+            raw[4*x+2]=uint8_t(pixel>>8);
+            raw[4*x+3]=uint8_t(pixel);
+            raw[4*x+4]=uint8_t(pixel>>24);
+        }
+    };
+    output::pngRows({f.width,f.height},false,1,*encoded,true,&dpi,row);
+    return encoded;
+}
+
 static bool same(POINT a,POINT b){return a.x==b.x&&a.y==b.y;}
 static Id writeLayer(Writer &w,const Mark &m,const Mark *old,const Layer *layer,int h,uint64_t &remaining){
     const auto &s=m.style;const auto &o=old?old->style:s;
@@ -310,22 +374,49 @@ static void writeProject(LPCWSTR path,const ProjectFrame &frame,bool opaque){
     check(frame.count>=0&&frame.count<=MAX_MARKS&&frame.pixels);
     uint64_t remaining=PROJECT_PIXELS;budget(frame.width,frame.height,remaining);
     auto *doc=(Document*)frame.owner;
-    Writer w;Id image;
-    if(doc)image=w.data(doc->base.raw);
+    // Keep the PNG separate until publication. The document owns loaded
+    // images and the local buffer owns newly encoded ones.
+    Bytes encoded;
+    Span raw;
+    std::unique_ptr<output::PngPages> pages;
+    auto legacy=[&]{
+        pages.reset();
+        encoded=encodePixels(frame.pixels,frame.width,frame.height,opaque,100);
+        raw={encoded.data(),encoded.size()};
+    };
+    if(doc)raw=doc->base.raw;
     else{
-        Bytes raw=encodePixels(frame.pixels,frame.width,frame.height,opaque,100);
-        image=w.data({raw.data(),raw.size()});
+        try{
+            pages=projectImage(frame,opaque);
+            raw={pages->data(),pages->size()};
+        }catch(...){legacy();}
     }
-    vector<Id> layers;bool crop=false;
-    for(int i=0;i<frame.count;i++){
-        auto &m=frame.marks[i];int index=m.origin-1;
-        if(m.tool<=3){check(!crop);crop=true;}
-        bool original=doc&&index>=0&&size_t(index)<doc->layers.size()&&doc->marks[index].tool==m.tool;
-        layers.push_back(writeLayer(w,m,original?&doc->marks[index]:nullptr,
-            original?&doc->layers[index]:nullptr,frame.height,remaining));
+    size_t split=0;
+    auto pack=[&](uint64_t remaining){
+        Writer w;
+        Id image=w.externalData(raw.size);
+        split=w.buf.size();
+        vector<Id> layers;bool crop=false;
+        for(int i=0;i<frame.count;i++){
+            auto &m=frame.marks[i];int index=m.origin-1;
+            if(m.tool<=3){check(!crop);crop=true;}
+            bool original=doc&&index>=0&&size_t(index)<doc->layers.size()&&doc->marks[index].tool==m.tool;
+            layers.push_back(writeLayer(w,m,original?&doc->marks[index]:nullptr,
+                original?&doc->layers[index]:nullptr,frame.height,remaining));
+        }
+        w.finish(w.dict({{L"version",w.integer(1)},{L"image",image},{L"layers",w.array(layers)}}));
+        return std::move(w.buf);
+    };
+    Bytes metadata;
+    try{metadata=pack(remaining);}
+    catch(const Writer::NoRoom&){
+        // Different compression can leave too little space for the layers.
+        // Retry with the original PNG before a file is created.
+        if(!pages)throw;
+        legacy();
+        metadata=pack(remaining);
     }
-    w.finish(w.dict({{L"version",w.integer(1)},{L"image",image},{L"layers",w.array(layers)}}));
-    replaceFile(target,w.buf);
+    replaceFile(target,metadata,raw,split);
 }
 } // namespace
 

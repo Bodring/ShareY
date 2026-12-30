@@ -157,20 +157,38 @@ static void fillBlock(const MarkCanvas &s,RECT b,DWORD shade){
         for(int x=b.left;x<b.right;++x)*p++=shade;
     }
 }
-// Closed-form average of each square kernel. Rolling column sums bound working
-// memory to a few bytes per visible column independent of the blur radius.
-struct Column {
-    int r,g,b;
-    void gain(DWORD c){r+=(c>>16)&255;g+=(c>>8)&255;b+=c&255;}
-    void lose(DWORD c){r-=(c>>16)&255;g-=(c>>8)&255;b-=c&255;}
-    void gain(Column c){r+=c.r;g+=c.g;b+=c.b;}
-    void lose(Column c){r-=c.r;g-=c.g;b-=c.b;}
+// One 64-bit column holds B, G and R in 18-bit lanes (801*255 each at most).
+// The horizontal sum needs 28 bits per channel (801*801*255). Separating
+// green leaves enough space for both blue and red in the other word.
+// A row or column is removed only while present, so no lane borrows.
+struct BlurSum {
+    static constexpr int shift=18;
+    static constexpr uint64_t greenMask=((uint64_t(1)<<shift)-1)<<shift;
+    static uint64_t lanes(DWORD c){
+        return (c&255u)|(uint64_t(c&0xff00u)<<(shift-8))|(uint64_t(c&0xff0000u)<<(2*shift-16));
+    }
+    uint64_t rb,g;
+    void gain(uint64_t col){
+        rb+=col&~greenMask;g+=col&greenMask;
+    }
+    void lose(uint64_t col){
+        rb-=col&~greenMask;g-=col&greenMask;
+    }
+    unsigned red() const{return unsigned(rb>>(2*shift));}
+    unsigned green() const{return unsigned(g>>shift);}
+    unsigned blue() const{return unsigned(rb);}
+    // Rounded-up reciprocal as in the original inner loop. 256*n*n < 2^48
+    // for n<=801^2, so the excess is smaller than 1/n for all channels.
+    static uint64_t reciprocal(unsigned n){return ((uint64_t(1)<<48)-1)/n+1;}
+    DWORD average(unsigned n,uint64_t scale) const{
+        auto channel=[&](unsigned v){return unsigned(((v+n/2)*scale)>>48);};
+        return rgb(channel(red()),channel(green()),channel(blue()));
+    }
 };
 static void blur(const MarkCanvas &s,RECT box,RECT dst,int radius,bool inPlace){
-    // For a single unrotated rendered blur the original pixels are only
-    // needed until their row leaves the running sum. Retain just those rows.
+    // An in-place blur only needs original rows until they leave the sum.
     const int left=hi(box.left,dst.left-radius),right=lo(box.right,dst.right+radius);
-    Column *col=(Column*)calloc(size_t(right-left),sizeof(Column));
+    auto *col=(uint64_t*)calloc(size_t(right-left),sizeof(uint64_t));
     // If resources run out, redact with a solid colour instead of leaking content.
     if(!col){fillBlock(s,dst,mean(s,box));return;}
     const int rows=radius+1;
@@ -182,18 +200,24 @@ static void blur(const MarkCanvas &s,RECT box,RECT dst,int radius,bool inPlace){
     }
     int start=hi(box.top,dst.top-radius),end=start;
     for(int y=dst.top;y<dst.bottom;++y){
-        while(start<y-radius){
-            const DWORD *p=history?history+(start%rows)*stride:sample(s,left,start);
+        const DWORD *old=nullptr;
+        if(start<y-radius){
+            old=history&&start>=dst.top?history+(start%rows)*stride:sample(s,left,start);
             ++start;
-            for(int i=0;i<right-left;++i)col[i].lose(p[i]);
         }
-        while(end<=y+radius&&end<box.bottom){
+        if(old&&end<=y+radius&&end<box.bottom){
             const DWORD *p=sample(s,left,end++);
-            for(int i=0;i<right-left;++i)col[i].gain(p[i]);
+            for(size_t i=0;i<stride;++i){col[i]-=BlurSum::lanes(old[i]);col[i]+=BlurSum::lanes(p[i]);}
+        }else{
+            if(old)for(size_t i=0;i<stride;++i)col[i]-=BlurSum::lanes(old[i]);
+            while(end<=y+radius&&end<box.bottom){
+                const DWORD *p=sample(s,left,end++);
+                for(size_t i=0;i<stride;++i)col[i]+=BlurSum::lanes(p[i]);
+            }
         }
         if(history&&y+rows<dst.bottom)
             memcpy(history+(y%rows)*stride,sample(s,left,y),stride*sizeof(DWORD));
-        Column sum={};
+        BlurSum sum={};
         int l=left,r=left;
         DWORD *d=pixel(s,dst.left,y);
         int x=dst.left;
@@ -201,22 +225,19 @@ static void blur(const MarkCanvas &s,RECT box,RECT dst,int radius,bool inPlace){
             for(;x<stop;++x){
                 while(l<x-radius)sum.lose(col[(l++)-left]);
                 while(r<=x+radius&&r<right)sum.gain(col[(r++)-left]);
-                int n=(end-start)*(r-l);
-                *d++=rgb((sum.r+n/2)/n,(sum.g+n/2)/n,(sum.b+n/2)/n);
+                unsigned n=(end-start)*(r-l);
+                *d++=sum.average(n,BlurSum::reciprocal(n));
             }
         };
         edge(lo(dst.right,left+radius+1));
-        // The inner columns share a divisor. A rounded-up reciprocal is
-        // exact for these integer quotients: 256*n*n < 2^48 for n<=801^2,
-        // so the excess is smaller than 1/n even just below an integer.
+        // The inner columns share a divisor.
         int stop=lo(dst.right,right-radius);
         if(x<stop){
-            const int n=(end-start)*(2*radius+1);
-            const uint64_t scale=((uint64_t(1)<<48)+n-1)/n;
-            auto channel=[&](int v){return unsigned(((v+n/2)*scale)>>48);};
+            const unsigned n=(end-start)*(2*radius+1);
+            const uint64_t scale=BlurSum::reciprocal(n);
             for(;x<stop;++x){
                 sum.lose(col[(l++)-left]);sum.gain(col[(r++)-left]);
-                *d++=rgb(channel(sum.r),channel(sum.g),channel(sum.b));
+                *d++=sum.average(n,scale);
             }
         }
         edge(dst.right);
@@ -861,20 +882,55 @@ BOOL markPaint(MarkCanvas *surface,const Mark *m){
     return stableVector(s,m,box);
 }
 
-// Each unrotated mosaic reads a complete cell before filling that cell.
-// Its source may alias the destination only if no previous layer painted
-// there. Spotlight masks are applied after every other layer.
-static bool independentMosaics(const Mark *marks,const RECT *dst,int count){
+// Unrotated mosaics read before filling each cell and blurs retain a ring
+// of original rows. They can work in place until an earlier layer has
+// written into their sampling box. Keep the full original footprint for
+// tools with different sampling rules (clone, repair, loupe, rotated masks).
+static RECT immutableSamples(const Mark *marks,const RECT *dst,int count,RECT all,bool *inPlace,size_t &packed){
     for(int i=0;i<count;i++){
-        if(IsRectEmpty(dst+i))continue;
-        if(marks[i].tool!=20||marks[i].angle)return false;
-        for(int k=0;k<i;k++){
-            if(marks[k].tool==22)continue;
-            RECT overlap;
-            if(marks[k].tool!=20||IntersectRect(&overlap,dst+i,dst+k))return false;
-        }
+        if(!IsRectEmpty(dst+i)&&(marks[i].angle||(marks[i].tool!=19&&marks[i].tool!=20)))return all;
     }
-    return true;
+    RECT needed={};
+    bool vectorPainted=false;
+    uint64_t pixels=0;
+    for(int i=0;i<count;i++){
+        int tool=marks[i].tool;
+        if(tool==22)continue; // Spotlights are applied last.
+        if(tool!=19&&tool!=20){vectorPainted=true;continue;}
+        if(IsRectEmpty(dst+i))continue;
+        bool touched=vectorPainted;
+        for(int k=0;k<i&&!touched;k++){
+            RECT overlap;
+            touched=IntersectRect(&overlap,dst+i,dst+k)!=FALSE;
+        }
+        if(touched){
+            UnionRect(&needed,&needed,dst+i);
+            pixels+=uint64_t(dst[i].right-dst[i].left)*(dst[i].bottom-dst[i].top);
+        }else inPlace[i]=true;
+    }
+    // Distant masks can span a whole monitor. Copy each dependent source
+    // before drawing any layer when this saves at least 1 MiB and half
+    // the footprint, counting overlapping pixels once per consumer.
+    size_t envelope=size_t(needed.right-needed.left)*(needed.bottom-needed.top);
+    if(pixels&&pixels<=envelope/2&&envelope-pixels>=1024*1024/sizeof(DWORD)){
+        packed=size_t(pixels);
+        return needed;
+    }
+    // A later layer may already need this entire rectangle. Use its
+    // snapshot rather than allocating a second history ring for the blur.
+    if(!IsRectEmpty(&needed))for(int i=0;i<count;i++){
+        RECT overlap;
+        if(inPlace[i]&&IntersectRect(&overlap,dst+i,&needed)&&EqualRect(&overlap,dst+i))
+            inPlace[i]=false;
+    }
+    return needed;
+}
+
+static size_t copySamples(DWORD *dest,const MarkCanvas &out,RECT box){
+    size_t width=box.right-box.left;
+    for(int y=box.top;y<box.bottom;y++)
+        memcpy(dest+size_t(y-box.top)*width,out.pixels+size_t(y)*out.w+box.left,width*sizeof(DWORD));
+    return width*(box.bottom-box.top);
 }
 
 BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area){
@@ -934,21 +990,30 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
     }
     // Keep an immutable copy of the shared sampling footprint only when
     // another layer or another pass over the same pixels can overwrite it.
-    MarkCanvas s=out;
-    s.x=s.y=0;s.source=out.pixels;s.sourceW=w;s.sourceH=h;
+    MarkCanvas frame=out;
+    frame.x=frame.y=0;frame.source=out.pixels;frame.sourceW=w;frame.sourceH=h;
+    MarkCanvas s=frame;
     DWORD *copy=nullptr;
-    const bool singleBlur=count==1&&marks[0].tool==19&&!marks[0].angle;
-    if(!IsRectEmpty(&samples)&&!singleBlur&&!independentMosaics(marks,dst,count)){
+    bool inPlace[256]={};
+    size_t packed=0;
+    if(!IsRectEmpty(&samples))samples=immutableSamples(marks,dst,count,samples,inPlace,packed);
+    if(packed){
+        copy=(DWORD*)malloc(packed*sizeof(DWORD));
+        if(!copy)return FALSE;
+        DWORD *p=copy;
+        for(int i=0;i<count;i++)if(!inPlace[i]&&!IsRectEmpty(dst+i))
+            p+=copySamples(p,out,dst[i]);
+        s.source=copy;
+    }else if(!IsRectEmpty(&samples)){
         s.x=-samples.left;s.y=-samples.top;
         s.sourceW=samples.right-samples.left;s.sourceH=samples.bottom-samples.top;
         size_t row=size_t(s.sourceW)*sizeof(DWORD);
         copy=(DWORD*)malloc(row*s.sourceH);
         if(!copy)return FALSE;
-        for(int y=0;y<s.sourceH;y++)
-            memcpy(copy+size_t(y)*s.sourceW,out.pixels+size_t(samples.top+y)*w+samples.left,row);
+        copySamples(copy,out,samples);
         s.source=copy;
     }
-    RECT bounds={s.x,s.y,s.x+w,s.y+h};
+    const RECT full={0,0,w,h};
     BOOL ok=TRUE;
     for(int i=0;i<count&&ok;i++){
         const Mark &m=marks[i];
@@ -956,13 +1021,19 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
         if(m.tool==14||(m.tool>=18&&m.tool<=22)){
             if(!IsRectEmpty(dst+i)){
                 Mark local=m;
-                OffsetRect(dst+i,s.x,s.y);
+                if(packed&&!inPlace[i]){
+                    s.x=-dst[i].left;s.y=-dst[i].top;
+                    s.sourceW=dst[i].right-dst[i].left;s.sourceH=dst[i].bottom-dst[i].top;
+                }
+                if(!inPlace[i])OffsetRect(dst+i,s.x,s.y);
                 if(m.tool==14)local.src={src[i].x+s.x,src[i].y+s.y};
                 if(m.tool==19||m.tool==20){
                     int amount=clamp(m.style.amount,m.tool==20?2:1,50);
                     local.style.amount=hi(MulDiv(amount,w,aw),MulDiv(amount,h,ah));
                 }
-                ok=maskedEffect(s,local,dst[i],bounds,true);
+                RECT bounds={s.x,s.y,s.x+w,s.y+h};
+                ok=maskedEffect(inPlace[i]?frame:s,local,dst[i],inPlace[i]?full:bounds,true);
+                if(packed&&!inPlace[i])s.source+=size_t(s.sourceW)*s.sourceH;
             }
             if(!ok||m.tool!=21||!m.style.width||!m.style.alpha)continue;
         }

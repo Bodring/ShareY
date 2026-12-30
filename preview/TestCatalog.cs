@@ -122,8 +122,46 @@ namespace ShareYPreview {
             Directory.Delete(root);
         }
     }
+    private static void TestDisplayedPng(Action<bool,string> check){
+        // Exercise every legal premultiplied channel/alpha pair against
+        // the original GDI+ encoder. No data is published to Windows.
+        using(var image=new Bitmap(256,256,PixelFormat.Format32bppPArgb))
+        using(var original=new MemoryStream()){
+            image.SetResolution(96,144);
+            var raw=image.LockBits(new Rectangle(0,0,256,256),ImageLockMode.WriteOnly,image.PixelFormat);
+            try{
+                var line=new int[256];
+                for(int a=0;a<=255;a++){
+                    for(int v=0;v<=255;v++)line[v]=(a<<24)|(Math.Min(a,v)*0x010101);
+                    System.Runtime.InteropServices.Marshal.Copy(line,0,IntPtr.Add(raw.Scan0,a*raw.Stride),256);
+                }
+            }finally{image.UnlockBits(raw);}
+            image.Save(original,ImageFormat.Png);original.Position=0;
+            long plain=0;
+            using(var reference=new Bitmap(original))
+            foreach(int level in new[]{0,1,9}){
+                using(var owner=new DisplayPng())
+                using(var encoded=owner.Encode(image,level)){
+                    var data=BitmapDataObject(image,encoded);
+                    check(encoded is UnmanagedMemoryStream&&data.GetImage()==image&&data.GetData("PNG",false)==encoded,
+                        "display PNG and original bitmap "+level);
+                    if(level==0)plain=encoded.Length;
+                    else check(encoded.Length<plain,"display PNG compression "+level);
+                    encoded.Position=0;
+                    using(var result=new Bitmap(encoded)){
+                        bool equal=reference.Size==result.Size&&reference.HorizontalResolution==result.HorizontalResolution&&
+                            reference.VerticalResolution==result.VerticalResolution;
+                        for(int a=0;a<=255&&equal;a++)for(int v=0;v<=a;v++)
+                            if(result.GetPixel(v,a)!=reference.GetPixel(v,a)){equal=false;break;}
+                        check(equal,"display PNG resolution, alpha and colour "+level);
+                    }
+                }
+            }
+        }
+    }
     private static void TestCatalog(Action<bool,string> check,Action<string> say){
         if(!Program.Quiet)throw new InvalidOperationException();
+        TestDisplayedPng(check);
         string root=Path.Combine(Program.Profile,"Media-"+Guid.NewGuid().ToString("N"));
         string archive=Path.Combine(root,"Nested"),offline=Path.Combine(root,"Missing"),index=Path.Combine(root,"profile.idx");
         Directory.CreateDirectory(archive);
@@ -225,7 +263,9 @@ namespace ShareYPreview {
                 }
                 byte[] gifHeader={71,73,70,56,57,97,1,0,1,0,128,0,0,255,0,0,0,0,255};
                 byte[] frame={33,249,4,0,12,0,0,0,44,0,0,0,0,1,0,1,0,0,2,2,68,1,0};
-                Fixture("loop.gif",gifHeader.Concat(frame).Concat(frame).Concat(new byte[]{59}).ToArray());
+                var nextFrame=(byte[])frame.Clone();nextFrame[20]=76; // blue instead of red
+                var animation=gifHeader.Concat(frame).Concat(nextFrame).Concat(new byte[]{59}).ToArray();
+                Fixture("loop.gif",animation);
                 var pictures=Scan();
                 var rotated=pictures.First(f=>f.Path.EndsWith("rotated.jpg"));
                 using(var b=NativeImage.Read(rotated,30,12))
@@ -236,6 +276,20 @@ namespace ShareYPreview {
                 var gif=pictures.Single(f=>f.Type=="gif");
                 using(var b=NativeImage.Read(gif,1,1))
                     check(b.Width==1&&gif.Duration.TotalMilliseconds==240,"GIF first frame + header timing");
+                // TestCatalog runs on a worker in Quiet mode. Inspect the private
+                // transfer object without publishing anything to Windows.
+                System.Windows.Forms.DataObject copied=null;
+                bool Copy(MediaFile f)=>CopyGif(f,()=>library.Find(f.Id)==f,d=>copied=d).GetAwaiter().GetResult();
+                check(Copy(gif)&&copied!=null&&ReadDropFiles(copied)==gif.Path&&!copied.GetDataPresent("Bitmap"),
+                    "GIF copy advertises the original file without a flattened bitmap");
+                foreach(var format in new[]{"GIF","image/gif"})
+                    check(copied.GetData(format,false) is MemoryStream payload&&payload.ToArray().SequenceEqual(animation),
+                        "GIF copy preserves both frames, palette and delays in "+format);
+                copied=null;
+                check(!Copy(rotated)&&copied==null,"JPEG does not enter GIF copy");
+                var mixed=FileDropData(new[]{gif,rotated});
+                check(ReadDropFiles(mixed)==gif.Path+Environment.NewLine+rotated.Path&&!mixed.GetDataPresent("GIF"),
+                    "mixed selection remains an ordered file drop");
                 for(int i=0;i<63;i++){
                     var path=Fixture($"test-{i:00}.png",alpha);
                     File.SetLastWriteTimeUtc(path,timestamp.AddMinutes(i/2).AddDays(8));

@@ -1,0 +1,91 @@
+name: ShareY 1.0.0 distribution
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/release-1.0.0]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            flavor: arm64
+            language: en
+          - runner: macos-26-intel
+            flavor: universal
+            language: ru
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the original 1.0.0 packages and open the native application
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://github.com/Bodring/ShareY/releases/download/v1.0.0-macos-preview
+          cd "$RUNNER_TEMP"
+          for arch in arm64 universal; do
+            curl --proto '=https' --retry 3 -fsSL "$base/ShareY-macOS-$arch.zip" -o "ShareY-1.0.0-macOS-$arch.zip"
+          done
+          bash "$GITHUB_WORKSPACE/macOS/verify-release.sh" "$PWD"
+          ditto -x -k "ShareY-1.0.0-macOS-${{ matrix.flavor }}.zip" "$PWD/verified"
+          xcrun swift "$GITHUB_WORKSPACE/macOS/Tests/ReleaseWindow.swift" "$PWD/verified/ShareY.app" "${{ matrix.language }}" "$PWD/ShareY-macOS-${{ matrix.language }}.png"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sharey-mac-window-${{ matrix.flavor }}
+          path: ${{ runner.temp }}/ShareY-macOS-*.png
+          if-no-files-found: ignore
+
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify LLVM-MinGW and the existing FFmpeg build
+        run: |
+          $name = 'llvm-mingw-20261202-ucrt-x86_64'
+          $archive = "$env:RUNNER_TEMP/llvm.zip"
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.zip" -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158') { throw 'Compiler mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP "$name/bin" | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+          $previous = "$env:RUNNER_TEMP/previous.zip"
+          Invoke-WebRequest 'https://github.com/Bodring/ShareY/releases/download/v1.0.0-windows-preview.4.7/ShareY-Preview-1.0.0-4-win-x64.zip' -OutFile $previous
+          if ((Get-FileHash $previous).Hash -ne '97fa72910ebac11d31f0cb8ce088c5c015dc8d8c76ab5a86bc9b6ebdcebc2f79') { throw 'Archive mismatch' }
+          Expand-Archive -LiteralPath $previous -DestinationPath "$env:RUNNER_TEMP/previous"
+      - name: Build the M1 desktop, check the ZIP and test a fresh profile
+        run: |
+          $env:PYTHONUTF8 = '1'
+          $base = "$env:RUNNER_TEMP/sharey"
+          $encoder = (Get-ChildItem "$env:RUNNER_TEMP/previous" -File -Filter ffmpeg.exe -Recurse).FullName
+          if ((Get-FileHash $encoder).Hash -ne 'a2a0c574531bc5f58197a3d7e865cdd66a9e65a8711d4a043d6c4a2a41024b46') { throw 'Encoder mismatch' }
+          git archive --format=zip --output="$env:RUNNER_TEMP/sources.zip" HEAD
+          if ($LASTEXITCODE) { throw 'Source archive failed' }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/sources.zip" -DestinationPath "$base/source"
+          Set-Location "$base/source/preview"
+          python -B ./framework_worker.py --restore "$base/packages"
+          if ($LASTEXITCODE) { throw 'Dependency validation failed' }
+          ./build.ps1 -Work "$base/build" -Compact -Release -Gnf '' -Packages "$base/packages" -EncoderFile $encoder
+          python -B ./package.py "$base/build" "$base/dist"
+          if ($LASTEXITCODE) { throw 'Packaging failed' }
+          ./test-hardening.ps1 -Folder "$base/dist/portable"
+          python -B ./test-pixel-pipes.py "$base/dist/portable"
+          if ($LASTEXITCODE) { throw 'Pixel pipe regression' }
+          ./verify-portable.ps1 -Path "$base/dist" -Work "$base/build" -ColdTray
+      - uses: actions/upload-artifact@v6
+        with:
+          name: sharey-1.0.0-windows-file-hashes
+          path: ${{ runner.temp }}/sharey/dist/SHA256.txt
+          if-no-files-found: error

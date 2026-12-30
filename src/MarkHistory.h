@@ -65,8 +65,7 @@ static double pickAngle(void){
 static RECT pickBounds(void){return turnedBox(pickBox(),pickAngle());}
 static void dirtyPick(void){
     if(!ed.pick.count)return;
-    if(inProject()||ed.zoom>1){barRedraw(shot.early,lb.desktop);return;}
-    RECT b=pickBounds();InflateRect(&b,28,28);barRedraw(shot.early,b);
+    RECT b=pickBounds();InflateRect(&b,28,28);dirtyArtwork(b);
 }
 static MarkPick makePick(const BYTE *mask){
     MarkPick result={0};

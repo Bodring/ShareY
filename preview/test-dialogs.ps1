@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][string]$Work)
 $ErrorActionPreference='Stop'
 $Work=(Resolve-Path -LiteralPath $Work).Path
 if((Get-Content "$Work/flavor.txt" -Raw).Trim() -ne 'test'){throw 'Test build required'}
-if(!(Test-Path "$Work/framework-worker")){throw 'Use the compact Preview 4 test build'}
+if(!(Test-Path "$Work/framework-worker")){throw 'Use the compact ShareY 1.0.0 test build'}
 $src="$Work/run/src"
 $lab=(New-Item -ItemType Directory -Path "$Work/dialogs-$([guid]::NewGuid().ToString('N').Substring(0,8))").FullName
 $engine=(New-Item -ItemType Directory -Path "$lab/run/engine" -Force).FullName

@@ -20,6 +20,51 @@ static void checkContents(HWND w,UINT format,const void *bytes,size_t n){
     assert(address&&!memcmp(address,bytes,n));
     GlobalUnlock(data);CloseClipboard();
 }
+static void checkGif(HWND w){
+    static const BYTE gif[]={
+        71,73,70,56,57,97,1,0,1,0,128,0,0,255,0,0,0,0,255,
+        33,249,4,0,12,0,0,0,44,0,0,0,0,1,0,1,0,0,2,2,68,1,0,
+        33,249,4,0,12,0,0,0,44,0,0,0,0,1,0,1,0,0,2,2,76,1,0,59
+    };
+    WCHAR name[80],path[MAX_PATH];
+    assert(SUCCEEDED(StringCchPrintfW(name,ARRAYSIZE(name),L"ShareY \x6d4b\x8bd5 %lu-%llu.gif",GetCurrentProcessId(),GetTickCount64())));
+    DWORD length=GetFullPathNameW(name,MAX_PATH,path,NULL),written;
+    assert(length&&length<MAX_PATH);
+    HANDLE file=CreateFileW(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_TEMPORARY,NULL);
+    assert(file!=INVALID_HANDLE_VALUE&&WriteFile(file,gif,sizeof(gif),&written,NULL)&&written==sizeof(gif));
+    CloseHandle(file);
+    UINT64 revision=copyRecordedGif(w,path,GetClipboardSequenceNumber());
+    assert(revision&&(DWORD)revision==shotRevision(w));
+    UINT native=RegisterClipboardFormatW(L"GIF"),mime=RegisterClipboardFormatW(L"image/gif");
+    checkContents(w,native,gif,sizeof(gif));checkContents(w,mime,gif,sizeof(gif));
+    assert(OpenClipboard(w));
+    HGLOBAL files=GetClipboardData(CF_HDROP);
+    assert(files&&GlobalSize(files)>=sizeof(DROPFILES)+(length+2)*sizeof(WCHAR));
+    DROPFILES *drop=(DROPFILES*)GlobalLock(files);
+    assert(drop&&drop->fWide&&drop->pFiles==sizeof(*drop));
+    WCHAR *p=(WCHAR*)(drop+1);
+    assert(!lstrcmpW(p,path)&&!p[length+1]);
+    GlobalUnlock(files);CloseClipboard();
+    assert(!IsClipboardFormatAvailable(CF_DIB));
+    DWORD before=GetClipboardSequenceNumber();
+    assert(!copyRecordedGif(w,path,before-1)&&GetClipboardSequenceNumber()==before);
+#ifndef TEST_STATION
+    board.busy=TRUE;assert(!copyRecordedGif(w,path,before));board.busy=FALSE;
+    board.replaceBeforeLock=TRUE;assert(!copyRecordedGif(w,path,before));
+    checkContents(w,native,gif,sizeof(gif));
+#endif
+    cfg.after.clear=1;cfg.after.interval=syClipboardInterval(0);cfg.v[COPY]=1;
+    assert(armShotClear(shotRevision(w))&&shotClear.deadline);
+    tickShotClear(shotClear.deadline);assert(!IsClipboardFormatAvailable(CF_HDROP));
+    file=CreateFileW(path,GENERIC_WRITE,0,NULL,OPEN_EXISTING,0,NULL);
+    assert(file!=INVALID_HANDLE_VALUE&&SetFilePointer(file,16*1024*1024+1,NULL,FILE_BEGIN)!=INVALID_SET_FILE_POINTER&&SetEndOfFile(file));
+    CloseHandle(file);
+    assert(copyRecordedGif(w,path,GetClipboardSequenceNumber())&&IsClipboardFormatAvailable(CF_HDROP));
+    assert(!IsClipboardFormatAvailable(native)&&!IsClipboardFormatAvailable(mime));
+    assert(OpenClipboard(w)&&EmptyClipboard()&&CloseClipboard());
+    assert(DeleteFileW(path)&&!copyRecordedGif(w,path,GetClipboardSequenceNumber()));
+    puts("GIF path, exact animation bytes, busy/replaced clipboard, timer, large file and missing file OK");
+}
 int wmain(void){
 #ifdef TEST_STATION
     WCHAR name[96];StringCchPrintfW(name,96,L"ShareYTest%lu_%llu",GetCurrentProcessId(),GetTickCount64());
@@ -205,6 +250,33 @@ int wmain(void){
         if(i<2)assert(s.phase==CROPPED&&WaitForSingleObject(shot.dibReady,0)==WAIT_OBJECT_0);
         forgetEarlyClip();
     }
+    // Confirm that an annotated DIB survives hand-off independently of
+    // the worker mapping and that no pixel of the desktop can leak.
+    ed.scale=100;lb.desktop=(RECT){0,0,1024,1024};
+    assert(studioPrepare()&&startPaint());
+    ed.list[ed.n++]=(Mark){.tool=5,.b={1024,1024},.style={.fill=RGB(9,11,17),.fillAlpha=255}};
+    for(int i=0;i<5;i++){
+        DWORD extra[]={0,AF_PREVIEW|AF_CLIP_PNG,AF_PREVIEW,AF_PREVIEW|AF_CLIP_PNG|AF_DRAFT,0};
+        s=(Session){.cmd=SY_REGION,.width=1024,.height=1024,.w=1024,.h=1024,
+                    .percent=100,.canOverlap=1,.afterOptions=extra[i]};
+        StagedCrop crop={0};
+        assert(stageCrop(lb.desktop,&crop)&&s.output&&crop.dib&&crop.section);
+        assert(crop.image.pixels&&crop.image.pixels[0]==0xff090b11);
+        if(i==4)crop.image.width--;
+        DWORD sequence=board.sequence;
+        testing=FALSE;announcePrepared(&s,&crop.image);testing=TRUE;
+        CloseHandle((HANDLE)(INT_PTR)s.output);s.output=0;
+        releaseStaged(&crop);assert(!crop.dib&&!crop.section);
+        assert(!!s.dibSignal==(i<2));
+        assert(WaitForSingleObject(shot.decision,0)==(i<2?WAIT_OBJECT_0:WAIT_TIMEOUT));
+        if(i==4){assert(sequence==board.sequence&&!(s.afterOptions&AF_EARLY_DIB));continue;}
+        assert((s.afterOptions&AF_EARLY_DIB)&&board.sequence!=sequence);
+        HGLOBAL data=testGet(CF_DIB);assert(data);
+        BITMAPINFOHEADER *info=GlobalLock(data);assert(info&&info->biHeight==1024);
+        for(int j=0;j<1024*1024;j++)assert(((DWORD*)(info+1))[j]==0xff090b11);
+        GlobalUnlock(data);forgetEarlyClip();
+    }
+    studioEnd();
     free(shot.bgra);
     CloseHandle(shot.decision);CloseHandle(shot.pngEvent);CloseHandle(shot.dibReady);
     shot.decision=shot.pngEvent=shot.dibReady=NULL;
@@ -212,5 +284,6 @@ int wmain(void){
     assert(OpenClipboard(w)&&EmptyClipboard()&&CloseClipboard());
     puts("Early DIB cropped, delayed PNG on request, busy clipboard and later text preserved OK");
 #endif
+    checkGif(w);
     DestroyWindow(w);return 0;
 }

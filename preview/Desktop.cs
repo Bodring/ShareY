@@ -556,7 +556,7 @@ namespace ShareYPreview {
         if(brand.Width>=90)Label("ShareY",R(brand.Left+28,0,62,bar),16,c.ink,true);
         if(brand.Width==138){
             var tag=R(brand.Right-50,(bar-18)/2,50,18);
-            Box(tag,5,c.active);Label("Preview",tag,11,c.accentText,true,1);
+            Box(tag,5,c.active);Label(Program.DisplayVersion,tag,11,c.accentText,true,1);
         }
         var s=searchRect;
         string searchName=T(GalleryScope?"Поиск в галерее":"Поиск команд, настроек и файлов");

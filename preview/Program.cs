@@ -5,13 +5,15 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Linq;
-[assembly: System.Reflection.AssemblyVersion("1.0.0.4")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0")]
 
 namespace ShareYPreview {
   internal enum Op { Action=1, Apply, Editor=4, Ocr, Pause, Stop, Discard, Settings, Folder, Exit, Startup, Expiry, Colors, Storage, Profile, Sample, Hdr, SystemInfo, Transfer, Bar, Look }
   internal enum Event { Ready=1, Show, Config, Done, File, Color, Record, Error, Closed, Copied, Applied, MemoryClip, Expiry, Colors, Storage, Profile, Sample, Hdr, SystemInfo, Transfer, Bar, Look, EditSaved, Status, ClipExpired }
   internal static partial class Program {
-    internal const string Caption="ShareY Preview";
+    internal const string Caption="ShareY";
+    internal static readonly string DisplayVersion=typeof(Program).Assembly.GetName().Version.ToString(3);
     internal static readonly string Home=AppDomain.CurrentDomain.BaseDirectory;
     internal static readonly string Profile=Path.Combine(Home,"Data");
     internal static string Ini {get;private set;}
@@ -194,7 +196,7 @@ namespace ShareYPreview {
         }catch{}
     }
     private static string LaunchWarning(){
-        const string message="Не удалось запустить ShareY Preview. Распакуйте программу целиком в папку с правом записи.";
+        const string message="Не удалось запустить ShareY. Распакуйте программу целиком в папку с правом записи.";
         try{
             int language=Array.IndexOf(new[]{"ru","en","de","es","fr","zh"},System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
             return Shell.ColdLabel(message,language<0?1:language);

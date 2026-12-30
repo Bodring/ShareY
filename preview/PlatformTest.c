@@ -55,20 +55,28 @@ static int bindings(void){
 }
 static int startup(void){
     REQUIRE(testing);
-    StringCchCopyW(generalPath,MAX_PATH,L"C:\\Programs with spaces\\ShareY Preview.exe");
+    StringCchCopyW(generalPath,MAX_PATH,L"C:\\Programs with spaces\\ShareY.exe");
     generalCurrent=generalRead(NULL);REQUIRE(generalCurrent.status==START_OFF);
     REQUIRE(generalWrite(TRUE,FALSE,FALSE)==ERROR_SUCCESS);
     generalCurrent=generalRead(NULL);REQUIRE(generalCurrent.status==START_CURRENT&&!generalCurrent.window);
-    REQUIRE(!wcscmp(generalCurrent.command,L"\"C:\\Programs with spaces\\ShareY Preview.exe\" --tray"));
+    REQUIRE(!wcscmp(generalCurrent.command,L"\"C:\\Programs with spaces\\ShareY.exe\" --tray"));
     REQUIRE(generalWrite(TRUE,TRUE,FALSE)==ERROR_SUCCESS);
     generalCurrent=generalRead(NULL);REQUIRE(generalCurrent.window&&wcsstr(generalCurrent.command,L" --capture"));
     int changes=generalTest.changes;
-    StringCchCopyW(generalTest.command,MAX_PATH,L"\"C:\\New\\ShareY Preview.exe\" --tray");
+    StringCchCopyW(generalTest.command,MAX_PATH,L"\"C:\\New\\ShareY.exe\" --tray");
     REQUIRE(generalWrite(FALSE,FALSE,FALSE)==ERROR_RETRY&&generalTest.changes==changes);
     generalCurrent=generalRead(NULL);REQUIRE(generalCurrent.status==START_OTHER);
     REQUIRE(generalWrite(TRUE,FALSE,FALSE)==ERROR_RETRY);
     generalTest.deny=TRUE;REQUIRE(generalWrite(TRUE,FALSE,TRUE)==ERROR_ACCESS_DENIED);
     generalTest.deny=FALSE;REQUIRE(generalWrite(TRUE,FALSE,TRUE)==ERROR_SUCCESS);
+    // An upgrade in place still needs explicit consent to change the Run target.
+    changes=generalTest.changes;
+    StringCchCopyW(generalTest.command,MAX_PATH,L"\"C:\\Programs with spaces\\ShareY Preview.exe\" --capture");
+    generalCurrent=generalRead(NULL);REQUIRE(generalCurrent.status==START_OTHER&&generalCurrent.window);
+    REQUIRE(generalWrite(TRUE,TRUE,FALSE)==ERROR_RETRY&&generalTest.changes==changes);
+    REQUIRE(generalWrite(FALSE,FALSE,FALSE)==ERROR_RETRY&&generalTest.changes==changes);
+    REQUIRE(generalWrite(TRUE,TRUE,TRUE)==ERROR_SUCCESS&&generalTest.changes==changes+1);
+    REQUIRE(!wcscmp(generalTest.command,L"\"C:\\Programs with spaces\\ShareY.exe\" --capture"));
     generalCurrent=generalRead(NULL);REQUIRE(generalWrite(FALSE,FALSE,FALSE)==ERROR_SUCCESS);
     REQUIRE(generalRead(NULL).status==START_OFF);
     StringCchCopyW(generalTest.command,MAX_PATH,L"\"C:\\Windows\\Other.exe\" --tray");

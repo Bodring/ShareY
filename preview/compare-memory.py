@@ -1,4 +1,4 @@
-"""Compare two complete measure-native.py runs for ShareY Preview 4, without opening ShareY."""
+"""Compare two complete measure-native.py runs for ShareY 1.0.0 or Preview 4, without opening ShareY."""
 import argparse
 import csv
 import re
@@ -34,16 +34,20 @@ def series(path):
             raise ValueError(f'{path.name}: unsupported CSV columns')
         metrics = ['pws', 'commit'] + (EXTRA if reader.fieldnames == COLUMNS + EXTRA else [])
         screen = None
+        version = None
         for i, row in enumerate(reader, 2):
             def require(ok, reason):
                 if not ok:
                     raise ValueError(f'{path.name}, row {i}: {reason}')
             require(None not in row and all(row.values()), 'missing or extra fields')
-            require(row['version'] == '4', 'expected Preview 4')
+            if version is None:
+                version = row['version']
+                require(version in ('4', '1.0.0'), 'expected Preview 4 or 1.0.0')
+            require(row['version'] == version, 'mixed versions in one series')
             n, state, cycle = int(row['files']), row['state'], int(row['round'])
             require(n >= 0 and cycle > 0 and re.fullmatch(r'[А-ЯЁа-яёA-Za-z][А-ЯЁа-яёA-Za-z0-9 ×-]{0,100}', state),
                     'invalid library, state or repetition')
-            target = ['ShareY Preview.exe'] + (['tool.exe'] if state == 'Модуль открыт' else [])
+            target = ['ShareY.exe' if version == '1.0.0' else 'ShareY Preview.exe'] + (['tool.exe'] if state == 'Модуль открыт' else [])
             require(row['webview'] == '0' and int(row['processes']) == len(target)
                     and sorted(row['tree'].split(',')) == target, 'unexpected process tree')
             geometry, separator, pause = row['notes'].rpartition(', ')

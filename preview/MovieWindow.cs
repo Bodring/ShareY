@@ -311,7 +311,7 @@ namespace ShareYPreview {
         private void SetNotice(string text){
             titleDrag.Reset();
             notice=text;noticeUntil=Stopwatch.GetTimestamp()+Stopwatch.Frequency*4;
-            if(!ready&&movie)timer.Enabled=text!="";
+            if(!movie||!ready)timer.Enabled=text!="";
             AccessibleDescription=text;Arrange();Invalidate(titleArea);
         }
         protected override void OnPaint(PaintEventArgs e){
@@ -591,7 +591,19 @@ namespace ShareYPreview {
                 }finally{back?.Dispose();Kill();job.WaitForExit(1300);}
             }
         }
+        private bool copyingGif;
+        private async void CopyAnimation(){
+            if(copyingGif)return;
+            copyingGif=true;
+            bool Current()=>!finished&&!IsDisposed;
+            try{
+                if(await CopyGif(file,Current)&&Current())SetNotice(T("Файл скопирован"));
+            }catch(Exception ex){
+                if(Current())SetNotice(T(ex is ApplicationException?"Буфер обмена уже изменился.":"Не удалось выполнить действие."));
+            }finally{copyingGif=false;}
+        }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
+            if(!movie&&key==(Keys.Control|Keys.C)){CopyAnimation();return true;}
             if(key==Keys.Escape){Close();return true;}
             if(key==Keys.Space){Toggle();return true;}
             if(movie&&ready&&!start.ContainsFocus&&!end.ContainsFocus){

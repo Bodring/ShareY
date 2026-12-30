@@ -20,9 +20,16 @@ struct Bits {
     // An independently encoded block can begin partway through a byte.
     void join(const Bits& part){
         if(!used)bytes.insert(bytes.end(),part.bytes.begin(),part.bytes.end());
-        else{
-            bytes.reserve(bytes.size()+part.bytes.size()+1);
-            for(uint8_t b:part.bytes)put(b,8);
+        else if(!part.bytes.empty()){
+            // An entire block has the same bit offset. Each destination
+            // byte depends only on two consecutive input bytes.
+            size_t at=bytes.size(),n=part.bytes.size();
+            bytes.resize(at+n);
+            const uint8_t *p=part.bytes.data();
+            uint8_t *out=bytes.data()+at;
+            out[0]=uint8_t(pending|(unsigned(p[0])<<used));
+            for(size_t i=1;i<n;i++)out[i]=uint8_t((p[i-1]>>(8-used))|(p[i]<<used));
+            pending=p[n-1]>>(8-used);
         }
         put(part.pending,part.used);
     }
@@ -102,21 +109,34 @@ struct Deflate {
     void tokenize(Tree<286>& literals,Tree<30>& offsets){
         constexpr int depths[]={0,1,2,4,8,12,24,48,96,192};
         tokens.clear();std::fill(head.begin(),head.end(),-1);
+        const int kind=level;
+        const bool fast=quick;
         int n=int(data.size());
         auto insert=[&](int i){
             unsigned h=hash(data.data()+i);
-            if(level>1)previous[i%window]=head[h];
+            if(kind>1)previous[i%window]=head[h];
             head[h]=i;
         };
         // At level one only the last hash position is examined. In quick mode
         // reduce dictionary writes, without ever changing decoded pixels.
-        for(int i=0;i<start&&i+2<n;i+=quick?4:1)insert(i);
+        for(int i=0;i<start&&i+2<n;i+=fast?4:1)insert(i);
         for(int i=start;i<n;){
             int best=2,distance=0,maxLen=std::min(258,n-i);
             if(maxLen>=3){
-                int tries=depths[level];
-                for(int j=head[hash(data.data()+i)];j>=0&&i-j<=window&&tries--;j=level==1?-1:previous[j%window]){
-                    if(data[j+best]!=data[i+best])continue;
+                int tries=depths[kind];
+                unsigned h=hash(data.data()+i);int candidate=head[h];
+                // Empty slots contain -1, so the third-byte probe is safe.
+                // Reject collisions before testing the window on noisy input.
+                if(kind==1){
+                    // No chain at this level. Publish once on a fast miss.
+                    head[h]=i;
+                    if(data[candidate+2]!=data[i+2]){
+                        tokens.push_back({data[i],0,0,0});literals.freq[data[i]]++;
+                        ++i;continue;
+                    }
+                }
+                for(int j=candidate;j>=0&&i-j<=window&&tries--;j=kind==1?-1:previous[j%window]){
+                    if(kind!=1&&data[j+best]!=data[i+best])continue;
                     int len=0;
                     if(maxLen>=16){
                         while(len+16<=maxLen&&!std::memcmp(data.data()+j+len,data.data()+i+len,16))len+=16;
@@ -126,15 +146,23 @@ struct Deflate {
                 }
             }
             if(distance){
+#if defined(__clang__) || defined(__GNUC__)
+                // For lengths, four adjacent codes use k extra bits; for
+                // distances two codes use r bits. OR keeps both scans nonzero.
+                unsigned x=best-3,y=distance-1;
+                int k=29-__builtin_clz(x|4u),r=30-__builtin_clz(y|2u);
+                int a=best==258?28:4*k+(x>>k),b=2*r+(y>>r);
+#else
                 int a=int(std::upper_bound(std::begin(lengths),std::end(lengths),best)-lengths)-1;
                 int b=int(std::upper_bound(std::begin(distances),std::end(distances),distance)-distances)-1;
+#endif
                 tokens.push_back({uint16_t(257+a),uint16_t(distance-distances[b]),uint8_t(best-lengths[a]),uint8_t(b)});
                 literals.freq[257+a]++;offsets.freq[b]++;
             }else{
                 best=1;tokens.push_back({data[i],0,0,0});literals.freq[data[i]]++;
             }
             int end=i+best;
-            if(quick&&best>8){
+            if(fast&&best>8){
                 insert(i);insert(i+1);insert(i+2);
                 if(end+1<n)insert(end-1);
             }else for(;i<end&&i+2<n;i++)insert(i);
@@ -192,11 +220,13 @@ struct Deflate {
         const int n=int(part.data.size())-part.start;
         unsigned pending=bits.pending,used=bits.used;
         size_t mark=bits.bytes.size();
-        if(level&&n>=32){
+        bool stored=!level||n<32;
+        if(!stored){
             if(&part==this)compress(final);
+            else if(part.bits.bytes.size()>=size_t(n))stored=true;
             else bits.join(part.bits);
         }
-        if(!level||n<32||bits.bytes.size()-mark>=size_t(n)){
+        if(stored||bits.bytes.size()-mark>=size_t(n)){
             bits.pending=pending;bits.used=used;bits.bytes.resize(mark);
             bits.put(final?1:0,3);bits.align();
             bits.put(n,16);bits.put(n^65535,16);
@@ -316,16 +346,26 @@ public:
 };
 
 inline uint32_t crc(uint32_t value,const uint8_t *p,size_t n){
+    // PNG's IEEE CRC-32, slicing by eight. Byte-wise indexing keeps
+    // unaligned IDAT data safe and independent of host byte order.
     static const auto table=[]{
-        std::array<uint32_t,256> t{};
+        std::array<std::array<uint32_t,256>,8> t{};
         for(unsigned i=0;i<256;i++){
             uint32_t c=i;
-            for(int j=0;j<8;j++)c=(c>>1)^((c&1)?0xedb88320u:0);
-            t[i]=c;
+            for(auto& row:t){
+                for(int j=0;j<8;j++)c=(c>>1)^((c&1)?0xedb88320u:0);
+                row[i]=c;
+            }
         }
         return t;
     }();
-    for(size_t i=0;i<n;i++)value=table[(value^p[i])&255]^(value>>8);
+    while(n>=8){
+        value=table[7][uint8_t(value^p[0])]^table[6][uint8_t((value>>8)^p[1])]^
+              table[5][uint8_t((value>>16)^p[2])]^table[4][(value>>24)^p[3]]^
+              table[3][p[4]]^table[2][p[5]]^table[1][p[6]]^table[0][p[7]];
+        p+=8;n-=8;
+    }
+    for(size_t i=0;i<n;i++)value=table[0][(value^p[i])&255]^(value>>8);
     return value;
 }
 // Most screen captures are opaque BGRA. Pack 16 pixels into exactly
@@ -348,11 +388,53 @@ __attribute__((target("ssse3"))) inline int packScreenRGB(const uint32_t *src,in
     return x;
 }
 #endif
-template<class Sink>
-void png(Pixels src,int percent,int filter,int compression,Sink&& write,bool simple=false){
-    if(compression<0||compression>9)throw Invalid;
-    auto size=sizeFor(src,percent,filter,true);
-    Rows rows(src,size,filter);
+// Single-owner destination for screenshots and new project images. Keep
+// the address stable while IDAT chunks arrive. Reserve the worst case but
+// commit only the pages we need. Incompressible blocks are stored verbatim.
+class PngPages {
+    BYTE *data_;
+    size_t limit_,page_,capacity_=0,size_=0;
+public:
+    PngPages(const PngPages&)=delete;
+    PngPages& operator=(const PngPages&)=delete;
+    explicit PngPages(size_t raw,size_t ceiling=INT_MAX){
+        // Allow 64 bytes per block for alignment and IDAT framing.
+        limit_=std::min(ceiling,raw+64*(raw/Deflate::block+1)+1024);
+        SYSTEM_INFO info;GetSystemInfo(&info);page_=info.dwPageSize;
+        data_=static_cast<BYTE*>(VirtualAlloc(nullptr,limit_+page_,MEM_RESERVE,PAGE_NOACCESS));
+        if(!data_)throw TooLarge;
+    }
+    ~PngPages(){if(data_)VirtualFree(data_,0,MEM_RELEASE);}
+    void operator()(const BYTE *chunk,size_t n){
+        if(n>limit_-size_)throw TooLarge;
+        if(size_+n>capacity_){
+            size_t step=size_+n<=page_?page_:65536;
+            size_t next=std::min(limit_,(size_+n+step-1)&~(step-1));
+            if(!VirtualAlloc(data_+capacity_,next-capacity_,MEM_COMMIT,PAGE_READWRITE))throw TooLarge;
+            capacity_=next;
+        }
+        std::memcpy(data_+size_,chunk,n);size_+=n;
+    }
+    size_t size()const{return size_;}
+    const BYTE *data()const{return data_;}
+    BYTE *releaseReadOnly(){
+        if(!size_)throw CodecError;
+        size_t used=(size_+page_-1)&~(page_-1);
+        if(used<capacity_&&!VirtualFree(data_+used,capacity_-used,MEM_DECOMMIT))throw CodecError;
+        DWORD old;
+        if(!VirtualProtect(data_,size_,PAGE_READONLY,&old))throw CodecError;
+        BYTE *result=data_;data_=nullptr;return result;
+    }
+};
+// Projects and displayed images keep GDI+ colour and resolution metadata.
+// Only the WinForms bitmap path requires premultiplied channel rounding.
+struct DisplayPng { uint32_t ppmX,ppmY; };
+// One PNG stream for normal exports and lossless project input. The
+// caller supplies unfiltered rows with one leading byte for the filter.
+template<class Sink,class Row>
+void pngRows(SYOutputSize size,bool opaque,int compression,Sink&& write,bool simple,
+             const DisplayPng *display,Row&& row){
+    if(compression<0||compression>9||size.width<1||size.height<1||size.width>65535||size.height>65535)throw Invalid;
     auto number=[&](uint32_t v){
         uint8_t bytes[]={uint8_t(v>>24),uint8_t(v>>16),uint8_t(v>>8),uint8_t(v)};
         write(bytes,4);
@@ -365,32 +447,23 @@ void png(Pixels src,int percent,int filter,int compression,Sink&& write,bool sim
     };
     number(0x89504e47);number(0x0d0a1a0a);
     uint8_t head[]={0,0,uint8_t(size.width>>8),uint8_t(size.width),0,0,uint8_t(size.height>>8),uint8_t(size.height),
-                    8,uint8_t(src.opaque?2:6),0,0,0};
+                    8,uint8_t(opaque?2:6),0,0,0};
     chunk("IHDR",head,sizeof(head));chunk("sRGB",head,1);
+    if(display){
+        // Preserve GDI+ sRGB gamma (45455 / 100000) and pixels per metre.
+        const uint8_t gamma[]={0,0,0xb1,0x8f};
+        uint32_t x=display->ppmX,y=display->ppmY;
+        const uint8_t density[]={uint8_t(x>>24),uint8_t(x>>16),uint8_t(x>>8),uint8_t(x),
+            uint8_t(y>>24),uint8_t(y>>16),uint8_t(y>>8),uint8_t(y),1};
+        chunk("gAMA",gamma,sizeof(gamma));chunk("pHYs",density,sizeof(density));
+    }
     auto idat=[&](const uint8_t *buf,size_t length){chunk("IDAT",buf,length);};
     Deflate encoder(compression);encoder.quick=simple&&compression==1;
-    const int channels=src.opaque?3:4;
+    const int channels=opaque?3:4;
     PngBlocks blocks(encoder,size_t(1+size.width*channels)*size.height);
-    std::vector<uint32_t> pixels(size.width);
     std::vector<uint8_t> raw(1+size.width*channels),prior(raw.size()),filtered(raw.size());
     for(int y=0;y<size.height;y++){
-        const uint32_t *line=src.w==size.width&&src.h==size.height?src.row(y):nullptr;
-        if(!line){rows.render(y,pixels.data());line=pixels.data();}
-        int first=0;
-#if defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__))
-        if(src.opaque&&__builtin_cpu_supports("ssse3"))first=packScreenRGB(line,size.width,raw.data()+1);
-#endif
-        size_t at=1+first*3;
-        for(int x=first;x<size.width;x++){
-            auto c=line[x];
-            unsigned a=c>>24;
-            for(int shift:{16,8,0}){
-                unsigned v=(c>>shift)&255;
-                if(!src.opaque&&a!=255)v=a?std::min(255u,(255*v+a/2)/a):0;
-                raw[at++]=uint8_t(v);
-            }
-            if(!src.opaque)raw[at++]=uint8_t(a);
-        }
+        row(y,raw);
         if(!compression){blocks.append(raw.data(),raw.size(),idat);continue;}
         if(simple){
             // Fixed Sub, no previous-row dependency. Preserve every channel.
@@ -414,5 +487,38 @@ void png(Pixels src,int percent,int filter,int compression,Sink&& write,bool sim
     }
     blocks.finish(idat);
     chunk("IEND",nullptr,0);
+}
+
+template<class Sink>
+void png(Pixels src,int percent,int filter,int compression,Sink&& write,bool simple=false,const DisplayPng *display=nullptr){
+    auto size=sizeFor(src,percent,filter,true);
+    Rows rows(src,size,filter);
+    std::vector<uint32_t> pixels(size.width);
+    auto row=[&](int y,std::vector<uint8_t> &raw){
+        const uint32_t *line=src.w==size.width&&src.h==size.height?src.row(y):nullptr;
+        if(!line){rows.render(y,pixels.data());line=pixels.data();}
+        int first=0;
+#if defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__))
+        if(src.opaque&&__builtin_cpu_supports("ssse3"))first=packScreenRGB(line,size.width,raw.data()+1);
+#endif
+        size_t at=1+first*3;
+        for(int x=first;x<size.width;x++){
+            auto c=line[x];
+            unsigned a=c>>24;
+            for(int shift:{16,8,0}){
+                unsigned v=(c>>shift)&255;
+                if(!src.opaque&&a!=255){
+                    // GDI+ truncates a fixed-point reciprocal. Ordinary
+                    // captures retain the existing nearest-value conversion.
+                    if(!a)v=0;
+                    else if(display)v=std::min(255u,(v*((255u<<16)/a))>>16);
+                    else v=std::min(255u,(255*v+a/2)/a);
+                }
+                raw[at++]=uint8_t(v);
+            }
+            if(!src.opaque)raw[at++]=uint8_t(a);
+        }
+    };
+    pngRows(size,src.opaque,compression,write,simple,display,row);
 }
 }

@@ -40,7 +40,7 @@ static struct {
     int zoom,wheel;POINT pan,mouse;BOOL mouseKnown;
     MarkDelta *changes; int used,cursor,oldest; size_t historyCost;
     MarkStyle hexOriginal,style[23]; unsigned dirty;
-    BOOL ready,modal,text,clone,stylus,consumedEsc,moveRecorded;
+    BOOL ready,modal,text,clone,stylus,consumedEsc,moveRecorded,tileDamage;
     int kind,scale,penCap;
     POINT start,source,*path,*shape; int pathN,pathCap,shapeN,shapeCap;
     RECT shapeBase;
@@ -92,7 +92,39 @@ static RECT markExtent(const Mark *m){
     RECT r=visualBox(m);int pad=max(28,m->style.width*(m->tool==8?4:1)+8);
     InflateRect(&r,pad,pad);return r;
 }
-static void dirtyMark(const Mark*m){if(m)barRedraw(shot.early,inProject()||ed.zoom>1?lb.desktop:markExtent(m));}
+enum { STUDIO_TILE_W=1024,STUDIO_TILE_H=512 };
+// A project can be panned past the edge of its image. Clip to the client,
+// then redraw whole presentation tiles so a moved layer uses the same
+// raster origin and edge coverage as a full paint. Keep the old and new
+// regions separate: Windows coalesces them even across several mouse moves.
+static int damageEdge(int edge,int pan,int zoom,int limit){
+    INT64 x=((INT64)edge-pan)*zoom;
+    return x<=0?0:x>=limit?limit:(int)x;
+}
+static void dirtyArtwork(RECT r){
+    if(!inProject()&&ed.zoom<=1){barRedraw(shot.early,r);return;}
+    if(!shot.early)return;
+    RECT view=inProject()?projectView:lb.desktop;
+    int z=max(1,ed.zoom);
+    r.left=damageEdge(r.left,ed.pan.x,z,view.right);
+    r.top=damageEdge(r.top,ed.pan.y,z,view.bottom);
+    r.right=damageEdge(r.right,ed.pan.x,z,view.right);
+    r.bottom=damageEdge(r.bottom,ed.pan.y,z,view.bottom);
+    if(IsRectEmpty(&r))return;
+    r.left=r.left/STUDIO_TILE_W*STUDIO_TILE_W;
+    r.top=r.top/STUDIO_TILE_H*STUDIO_TILE_H;
+    r.right=min(view.right,((r.right-1)/STUDIO_TILE_W+1)*STUDIO_TILE_W);
+    r.bottom=min(view.bottom,((r.bottom-1)/STUDIO_TILE_H+1)*STUDIO_TILE_H);
+    ed.tileDamage=TRUE;
+    // Already in client coordinates. A tile can equal the dimensions of a
+    // smaller image, which barRedraw would interpret as a full-view request.
+    InvalidateRect(shot.early,&r,FALSE);
+}
+static void dirtyMark(const Mark*m){
+    if(!m)return;
+    if(m->tool==22){barRedraw(shot.early,lb.desktop);return;}
+    dirtyArtwork(markExtent(m));
+}
 static Mark *focusedMark(void){return ed.pick.focus>0&&ed.pick.focus<=ed.n?&ed.list[ed.pick.focus-1]:NULL;}
 static BOOL textTool(int t){return t==10||t==11;}
 static MarkStyle *activeStyle(void){
@@ -196,7 +228,7 @@ static BOOL pushPoint(POINT **arr,int *n,int *capacity,POINT p){
     }
     (*arr)[(*n)++]=p;return TRUE;
 }
-static BOOL composite(Scratch *z,RECT r,HANDLE map){
+static BOOL compositeLayers(Scratch *z,RECT r,HANDLE map,const RECT *extents){
     if(!shot.ctl||!shot.bgra||r.left<0||r.top<0||r.right>shot.ctl->width||r.bottom>shot.ctl->height)return FALSE;
     if(!makeScratch(z,r,map))return FALSE;
     MarkCanvas *c=&z->c;
@@ -206,7 +238,7 @@ static BOOL composite(Scratch *z,RECT r,HANDLE map){
     BOOL lights=FALSE;
     for(int i=0;i<ed.n;i++){
         Mark*m=&ed.list[i];if(m->tool==22){lights=TRUE;continue;}
-        RECT overlap,bounds=markExtent(m);
+        RECT overlap,bounds=extents?extents[i]:markExtent(m);
         if(!IntersectRect(&overlap,&bounds,&r))continue;
         if(textTool(m->tool)&&(!m->text||!*m->text))continue;
         if(!ed.ready||!ed.paint(c,m))return FALSE;
@@ -214,15 +246,18 @@ static BOOL composite(Scratch *z,RECT r,HANDLE map){
     if(lights&&(!ed.ready||!ed.lights(c,ed.list,ed.n,NULL)))return FALSE;
     GdiFlush();return TRUE;
 }
-static void paintScene(HDC dc,RECT clip){
+static BOOL composite(Scratch *z,RECT r,HANDLE map){
+    return compositeLayers(z,r,map,NULL);
+}
+static void paintScene(HDC dc,RECT clip,const RECT *extents){
     if(!ed.n||!shot.bgra)return;
     RECT area={0},r;
-    for(int i=0;i<ed.n;i++){RECT b=markExtent(&ed.list[i]);if(IntersectRect(&r,&b,&clip))UnionRect(&area,&area,&r);}
+    for(int i=0;i<ed.n;i++){RECT b=extents?extents[i]:markExtent(&ed.list[i]);if(IntersectRect(&r,&b,&clip))UnionRect(&area,&area,&r);}
     if(!IntersectRect(&area,&area,&lb.desktop))return;
     // A damage tile never keeps a full monitor-sized surface alive.
     for(int y=area.top;y<area.bottom;y+=512)for(int x=area.left;x<area.right;x+=768){
         RECT tile={x,y,min(x+768,area.right),min(y+512,area.bottom)};
-        if(RectVisible(dc,&tile)&&composite(&ed.temp,tile,NULL))
+        if(RectVisible(dc,&tile)&&compositeLayers(&ed.temp,tile,NULL,extents))
             BitBlt(dc,x,y,tile.right-x,tile.bottom-y,ed.temp.c.dc,0,0,SRCCOPY);
     }
 }
@@ -284,7 +319,7 @@ static BOOL exportFits(RECT area,int scale){
     if(denseReady())return x<=32767&&y<=32767&&x*y<=67108864;
     return syOutputSize(w,h,scale,cfg.v[SAVE]).width!=0;
 }
-static BOOL stageResult(RECT area){
+static BOOL stageCrop(RECT area,StagedCrop *local){
     if(!shot.decision||!shot.haveFrame)return TRUE;
     if(ed.kind==3){fitLasso(area);if(!ed.shape||ed.shapeN<3)return FALSE;}
     Session *s=shot.ctl;
@@ -320,7 +355,16 @@ static BOOL stageResult(RECT area){
         if(ed.kind>1)ok=assistMask(z.c.pixels,z.c.w,(RECT){0,0,z.c.w,z.c.h},ed.kind==3?ed.shape:NULL,ed.kind==3?ed.shapeN:0);
         if(ok)ok=DuplicateHandle(GetCurrentProcess(),map,worker,&remote,0,FALSE,DUPLICATE_SAME_ACCESS);
     }
-    dropScratch(&z);CloseHandle(map);
+    // The tray just painted this exact DIB. Keep the bitmap alive through
+    // publication instead of remapping and faulting in the edited crop.
+    // dropScratch still deselects it and closes the temporary DC.
+    if(ok&&local&&s->percent==100&&s->cmd==SY_REGION){
+        local->image=(FinalPixels){z.c.pixels,z.c.w,z.c.h,z.c.w,FALSE};
+        local->dib=z.bmp;z.bmp=NULL;
+        local->section=map;map=NULL;
+    }
+    dropScratch(&z);if(map)CloseHandle(map);
     if(ok){s->masked=ed.kind>1;s->output=(INT64)(INT_PTR)remote;}
     return ok;
 }
+static inline BOOL stageResult(RECT area){return stageCrop(area,NULL);}

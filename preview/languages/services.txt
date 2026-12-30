@@ -86,11 +86,11 @@
 Захват из браузера|Browser capture|Browseraufnahme|Captura del navegador|Capture du navigateur|浏览器截图
 Подключена эта копия.|This copy is connected.|Diese Kopie ist verbunden.|Esta copia está conectada.|Cette copie est connectée.|已连接此副本。
 Подключение действует только для вашей учётной записи Windows.|Only your Windows account uses this connection.|Verbindung nur für Ihr Windows-Konto.|La conexión solo se aplica a tu cuenta de Windows.|La connexion se limite à votre compte Windows.|仅对您的 Windows 帐户生效。
-Связь с другой копией. Preview её не заменяет.|Another copy is connected. Preview leaves it unchanged.|Andere Kopie verbunden. Preview ändert sie nicht.|Hay otra copia conectada. Preview no la sustituye.|Une autre copie est connectée. Preview la laisse intacte.|已连接其他副本。预览版不会替换它。
+Связь с другой копией. ShareY её не заменяет.|Another copy is connected. ShareY leaves it unchanged.|Andere Kopie verbunden. ShareY ändert sie nicht.|Hay otra copia conectada. ShareY no la sustituye.|Une autre copie est connectée. ShareY la laisse intacte.|已连接其他副本。ShareY 不会替换它。
 Подключение занято или недоступно. Изменений нет.|Connection busy or unavailable. Nothing changed.|Verbindung belegt oder nicht verfügbar. Keine Änderung.|Conexión ocupada o no disponible. Sin cambios.|Connexion occupée ou indisponible. Aucun changement.|连接正忙或不可用，未进行更改。
 Не удалось проверить подключение.|Could not check connection.|Verbindung nicht prüfbar.|No se pudo verificar la conexión.|Vérification impossible.|无法检查连接。
-Папка расширения недоступна. Проверьте файлы Preview.|Extension folder unavailable. Check Preview files.|Erweiterungsordner fehlt. Preview-Dateien prüfen.|Carpeta de extensión no disponible. Revisa los archivos de Preview.|Dossier d’extension inaccessible. Vérifiez les fichiers de Preview.|扩展文件夹不可用，请检查预览版文件。
-Подключение к ShareY Preview|Connect to ShareY Preview|Mit ShareY Preview verbinden|Conectar a ShareY Preview|Connexion à ShareY Preview|连接到 ShareY 预览版
+Папка расширения недоступна. Проверьте файлы ShareY.|Extension folder unavailable. Check ShareY files.|Erweiterungsordner fehlt. ShareY-Dateien prüfen.|Carpeta de extensión no disponible. Revisa los archivos de ShareY.|Dossier d’extension inaccessible. Vérifiez les fichiers de ShareY.|扩展文件夹不可用，请检查 ShareY 文件。
+Подключение к ShareY|Connect to ShareY|Mit ShareY verbinden|Conectar a ShareY|Connexion à ShareY|连接到 ShareY
 Проверяем подключение|Checking connection|Verbindung wird geprüft|Comprobando conexión|Vérification de la connexion|正在检查连接
 Копия ShareY и папка расширения|ShareY copy and extension folder|ShareY-Kopie und Erweiterungsordner|Copia de ShareY y carpeta de extensión|Copie de ShareY et dossier d’extension|ShareY 副本和扩展文件夹
 Снимок страницы|Capture page|Seite aufnehmen|Capturar página|Capturer la page|网页截图

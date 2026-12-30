@@ -1,3 +1,4 @@
+#include "GifClipboard.h"
 #ifdef LITE_RECORD_SYNTHETIC
 static int recordTestSounds;
 #endif
@@ -47,6 +48,7 @@ static struct {
     RECT priorHole,priorFrame,priorTag;
     POINT start;
     BOOL gif, dragging, cancelled, keyEsc, keyEnter, ownsStage;
+    DWORD copySequence;
     int pressed, hot;
     BOOL whole,refreshing,paused,pausing,joining,keyPause;
     int parts,failure;
@@ -373,6 +375,14 @@ static void recFinish(BOOL shutdown){
             rec.ownsStage=FALSE;break;
         }
         if(!testing)rememberOutput(rec.output);
+        if(!testing&&!shutdown&&rec.gif&&!rec.failure&&cfg.v[COPY]){
+            // Do not replace something copied while FFmpeg was finishing.
+            DWORD sequence=rec.state==REC_SAVING?rec.copySequence:GetClipboardSequenceNumber();
+            UINT64 copied=copyRecordedGif(trayWnd,rec.output,sequence);
+            if(!copied){
+                if(GetClipboardSequenceNumber()==sequence)feedback(noticeWord(NT_BUSY),NULL,-1,FALSE);
+            }else if(!armShotClear((DWORD)copied))feedback(afterWord(AW_TIMER_FAILED),NULL,-1,FALSE);
+        }
         recCleanStage();ok=TRUE;break;
     }
     BOOL discarded=rec.cancelled;int issue=rec.failure;
@@ -421,6 +431,7 @@ static void recEnd(BOOL discard){
     if(rec.state<=REC_WAIT){DestroyWindow(rec.panel);return;}
     if(rec.state==REC_LIVE){
         rec.elapsed=recTime();rec.cancelled=discard;
+        if(!testing&&!discard&&rec.gif)rec.copySequence=GetClipboardSequenceNumber();
         rec.state=REC_SAVING;rec.stopAt=GetTickCount64();recNotify();
         recClicksStop();recUnbindKeys();recHideBounds();recSendStop();
         InvalidateRect(rec.panel,NULL,FALSE);

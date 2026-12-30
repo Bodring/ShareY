@@ -7,7 +7,7 @@ using System.Reflection;
 using System.Threading;
 class QrBench {
     static void Main(string[] args) {
-        var asm=Assembly.LoadFrom("ShareY Preview.exe");
+        var asm=Assembly.LoadFrom("ShareY.exe");
         var shell=asm.GetType("ShareYPreview.Shell");
         var type=asm.GetType("ShareYPreview.ClipboardImage");
         var flags=BindingFlags.Static|BindingFlags.NonPublic;

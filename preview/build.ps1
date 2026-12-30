@@ -22,7 +22,7 @@ $variant=if($Test){"test"}else{"desktop"}
 $marker=Join-Path $Work 'preview4.variant'
 if(Test-Path -LiteralPath $marker){
   if((Get-Content -LiteralPath $marker -Raw).Trim() -ne $variant){throw 'Keep test and desktop in separate build trees'}
-}elseif(Test-Path -LiteralPath "$Work\run"){throw 'Choose a clean Preview 4 work directory'}
+}elseif(Test-Path -LiteralPath "$Work\run"){throw 'Choose a clean ShareY work directory'}
 Set-Content -LiteralPath $marker -Encoding ascii -Value $variant
 $App="$Work\run"
 if($Compact -and !(Test-Path -LiteralPath $compactMarker)){
@@ -53,7 +53,9 @@ try{
  if($Core){
    $mode=if($Release){'-O2'}else{'-O1'}
    $coreDefs=if($Test){'-DPREVIEW_TEST'}else{'-DPREVIEW_RELEASE'}
-   clang -std=c17 $mode $coreDefs -Wall -Wextra -shared -static -fstack-protector-strong -mguard=cf -s Native.c PreviewImage.c PreviewMedia.c -lwindowscodecs -luser32 -lgdi32 -lshell32 -lmsimg32 -lshcore -ladvapi32 -ldwmapi -luxtheme -lcomctl32 -lole32 -luuid -lshlwapi -lcomdlg32 -o "../ShareY.Core.dll"
+   windres core.rc -O coff -o core.res.o
+   if($LASTEXITCODE){throw 'Core version resource failed'}
+   clang -std=c17 $mode $coreDefs -Wall -Wextra -shared -static -fstack-protector-strong -mguard=cf -s Native.c PreviewImage.c PreviewMedia.c core.res.o -lwindowscodecs -luser32 -lgdi32 -lshell32 -lmsimg32 -lshcore -ladvapi32 -ldwmapi -luxtheme -lcomctl32 -lole32 -luuid -lshlwapi -lcomdlg32 -o "../ShareY.Core.dll"
    if($LASTEXITCODE){throw 'Core compilation failed'}
  }
  if($Shell){
@@ -72,9 +74,9 @@ try{
    $defs=if($Test){'/define:PREVIEW_TEST'}else{'/define:PREVIEW_RELEASE'}
    if($Test){$sources+=@('Smoke','TestCatalog','TestGallery','TestViewer','TestAppearance','TestRecording','TestCloud','TestSettings','TestSystem','TestNavigation','TestUndo','TestLocales','TestMemory','TestFrames','TestDesktop','TestInterface','TestInbox')}
    $files=$sources|ForEach-Object {Join-Path $PSScriptRoot "$_.cs"}
-   dotnet $compiler.FullName /nologo /langversion:latest /noconfig /nostdlib /target:winexe /platform:x64 /optimize+ /deterministic+ /highentropyva+ /utf8output $defs "/out:$App\ShareY Preview.exe" /win32res:preview.res @refs "/resource:$Work\desktop.zip,ShareY.Desktop" "/resource:$PSScriptRoot\InterfaceSpec.txt,ShareY.Interface" "/resource:$PSScriptRoot\InterfaceDefault.txt,ShareY.InterfaceDefault" "$Work\PreviewMovie.cs" @files
+   dotnet $compiler.FullName /nologo /langversion:latest /noconfig /nostdlib /target:winexe /platform:x64 /optimize+ /deterministic+ /highentropyva+ /utf8output $defs "/out:$App\ShareY.exe" /win32res:preview.res @refs "/resource:$Work\desktop.zip,ShareY.Desktop" "/resource:$PSScriptRoot\InterfaceSpec.txt,ShareY.Interface" "/resource:$PSScriptRoot\InterfaceDefault.txt,ShareY.InterfaceDefault" "$Work\PreviewMovie.cs" @files
    if($LASTEXITCODE){throw 'Shell compilation failed'}
-   Copy-Item -LiteralPath "$PSScriptRoot\App.config" -Destination "$App\ShareY Preview.exe.config"
+   Copy-Item -LiteralPath "$PSScriptRoot\App.config" -Destination "$App\ShareY.exe.config"
    $flavor=if($Test){'test'}elseif($Release -and $Core){'release'}else{'dev'}
    Set-Content -LiteralPath "$Work\flavor.txt" -Encoding ascii -Value $flavor
  }

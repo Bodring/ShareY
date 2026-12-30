@@ -128,7 +128,9 @@ namespace ShareYPreview {
                     "active dictionary "+languages[lang]+" entries="+words.Count);
                 foreach(var field in InterfaceValues.Fields)ReviewTranslation(field.Title);
                 foreach(string group in InterfaceValues.Groups)ReviewTranslation(group);
-                foreach(string item in new[]{"Есть копия","Частичная копия","Обновление {0}","Копировать версию","Копировать отчёт","Последний захват области",
+                check(BuildLabel=="ShareY · 1.0.0 · Windows x64"&&Program.DisplayVersion=="1.0.0",
+                    "stable application and About labels "+languages[lang]);
+                foreach(string item in new[]{"Есть копия","Частичная копия","Копировать версию","Копировать отчёт","Последний захват области",
                     "От команды до рамки","Отсчёт после выделения","В оперативной памяти","Выделенная память"})ReviewTranslation(item);
                 void ReviewTranslation(string source){
                     if(lang!=0&&T(source)==source)problems.Add("Missing tuning translation "+source+" "+lang);

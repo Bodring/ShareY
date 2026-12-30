@@ -3,21 +3,23 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $work=(Resolve-Path -LiteralPath "$PSScriptRoot\..\..\work\sharey-four").Path
-$hostPath=(Resolve-Path -LiteralPath "$CopyRoot\ShareY Preview.exe").Path
+$hostLeaf=if(!$Probe -and !(Test-Path -LiteralPath "$CopyRoot\ShareY.exe" -PathType Leaf)){'ShareY Preview.exe'}else{'ShareY.exe'}
+$hostCaption=[IO.Path]::GetFileNameWithoutExtension($hostLeaf)
+$hostPath=(Resolve-Path -LiteralPath (Join-Path $CopyRoot $hostLeaf)).Path
 if($Probe){
  $probeRoot=(Get-Item -LiteralPath $CopyRoot)
  $fixture=$probeRoot.Parent
  if(!$fixture -or $fixture.Parent.FullName -ne $work -or $probeRoot.Name -ne 'run' -or
    (($fixture.Attributes -bor $probeRoot.Attributes) -band [IO.FileAttributes]::ReparsePoint) -or
-   $CopyRoot -ne $probeRoot.FullName -or $hostPath -ne "$CopyRoot\ShareY Preview.exe" -or
+   $CopyRoot -ne $probeRoot.FullName -or $hostPath -ne "$CopyRoot\ShareY.exe" -or
    (Get-Content -LiteralPath "$fixture\preview4.variant" -Raw).Trim() -ne 'test' -or
    (Get-Content -LiteralPath "$fixture\flavor.txt" -Raw).Trim() -ne 'test' -or
    (Get-Content -LiteralPath "$fixture\qa\access-$OwnerId.hwnd" -Raw) -ne "$Window"){throw 'Wrong test path'}
 }
 if((!$Probe -and !$hostPath.StartsWith($work+'\bench-',[StringComparison]::OrdinalIgnoreCase)) -or (Get-Process -Id $OwnerId).Path -ne $hostPath){throw 'Not an isolated benchmark'}
 $root=[System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$Window)
-if($root.Current.ProcessId -ne $OwnerId -or $root.Current.Name -ne 'ShareY Preview'){throw 'Wrong test window'}
-if($Probe -or $CopyRoot.EndsWith('1.0.0-4')){
+if($root.Current.ProcessId -ne $OwnerId -or $root.Current.Name -ne $hostCaption){throw 'Wrong test window'}
+if($Probe -or $hostLeaf -eq 'ShareY.exe' -or $CopyRoot.EndsWith('1.0.0-4')){
  Add-Type -AssemblyName Accessibility
  Add-Type -CompilerOptions '/nowarn:1701' -ReferencedAssemblies ([Accessibility.IAccessible].Assembly.Location) -TypeDefinition @"
 using System;

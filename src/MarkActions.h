@@ -31,6 +31,8 @@ static BOOL addMark(HWND w,int tool,POINT p){
     if(tool==22)for(int i=0;i<ed.n;i++)if(ed.list[i].tool==22){m.style.amount=ed.list[i].style.amount;break;}
     if(!recordDelta(ed.n,TRUE,FALSE)){releaseMark(&m);ed.text=FALSE;return FALSE;}
     ed.list[ed.n++]=m;
+    // The first spotlight dims the entire canvas even before the mouse moves.
+    if(tool==22)dirtyMark(&m);
     ed.start=p;setFocusMark(w,ed.n);finishChange();
     if(tool!=12&&tool!=15&&tool!=16&&!textTool(tool))ed.action=M_NEW;
     return TRUE;

@@ -28,7 +28,7 @@ namespace ShareYPreview {
     private void WriteFrameStyle(int title,bool tone){
         GalleryProfile.Atomic(FramePath,FrameStyle(title,tone),Encoding.UTF8);
     }
-    private static readonly string[] windowTitles={"ShareY · Preview","ShareY","Только логотип","Скрыть"};
+    private static readonly string[] windowTitles={Program.Caption+" · "+Program.DisplayVersion,Program.Caption,"Только логотип","Скрыть"};
     private void TitleMenu(){
         MenuAt("title",windowTitles.Select((label,i)=>(T(label),(Action)(()=>{look.title=i;ShowLook();}),i==look.title)));
     }

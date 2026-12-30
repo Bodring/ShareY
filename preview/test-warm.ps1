@@ -1,7 +1,7 @@
 param([string]$Work="$PSScriptRoot\..\..\work\sharey-four\test")
 $ErrorActionPreference='Stop'
 $Work=(Resolve-Path -LiteralPath $Work).Path
-if((Get-Content -LiteralPath "$Work/preview4.variant" -Raw).Trim() -ne 'test'){throw 'Choose a Preview 4 -Test build tree'}
+if((Get-Content -LiteralPath "$Work/preview4.variant" -Raw).Trim() -ne 'test'){throw 'Choose a ShareY 1.0.0 -Test build tree'}
 $src=Join-Path $Work 'run\src'
 $out=Join-Path $Work 'qa'
 New-Item -Path $out -ItemType Directory -Force | Out-Null

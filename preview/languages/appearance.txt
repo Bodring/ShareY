@@ -30,14 +30,14 @@
 Вернуть 100%|Reset to 100%|Auf 100 %|Volver al 100 %|Rétablir 100 %|恢复到 100%
 Снимки и записи экрана|Screenshots and recordings|Screenshots und Videos|Capturas y grabaciones|Captures et vidéos|截图与录屏
 Северное сияние · декабрь 2026.png|Northern Lights · December 2026.png|Nordlicht · Dezember 2026.png|Aurora boreal · diciembre de 2026.png|Aurore boréale · décembre 2026.png|极光 · 2026年12月.png
-Пользовательский набор доступен в классическом окне. В Preview показан классический набор.|Open the classic window to use your custom set. Preview shows Classic icons.|Eigene Symbole sind im klassischen Fenster verfügbar. Preview zeigt klassische Symbole.|El conjunto personal está disponible en la ventana clásica. Preview muestra el clásico.|Votre jeu personnalisé est disponible dans la fenêtre classique. Preview affiche le jeu classique.|自定义图标集在经典窗口中可用。预览版显示经典图标。
+Пользовательский набор доступен в классическом окне. В ShareY показан классический набор.|Open the classic window to use your custom set. ShareY shows Classic icons.|Eigene Symbole sind im klassischen Fenster verfügbar. ShareY zeigt klassische Symbole.|El conjunto personal está disponible en la ventana clásica. ShareY muestra el clásico.|Votre jeu personnalisé est disponible dans la fenêtre classique. ShareY affiche le jeu classique.|自定义图标集在经典窗口中可用。ShareY 显示经典图标。
 Windows · Segoe использует линейные замены для фигур, части инструментов разметки и команд без системного символа.|Windows · Segoe uses outline icons for shapes, some annotation tools and actions without a system symbol.|Windows · Segoe verwendet für Formen, einige Werkzeuge und Befehle ohne Systemsymbol Kontursymbole.|Windows · Segoe usa iconos lineales para formas, algunas anotaciones y acciones sin símbolo del sistema.|Windows · Segoe utilise des icônes filaires pour les formes, certains outils et les commandes sans symbole système.|Windows · Segoe 为形状、部分标注工具及没有系统符号的命令使用线性图标。
 Компоновка окна|Window layout|Fensterlayout|Diseño de la ventana|Disposition de la fenêtre|窗口布局
 Цветовая тема|Color theme|Farbdesign|Tema de color|Thème de couleur|配色主题
 Цвет акцента|Accent color|Akzentfarbe|Color de acento|Couleur d’accentuation|强调色
 Подсветка области|Region highlight|Bereich hervorheben|Resaltar región|Surbrillance de zone|区域高亮
 Компоновка окна, тема и цвет акцента.|Window layout, theme and accent color.|Fensterlayout, Design und Akzentfarbe.|Diseño, tema y color de acento.|Disposition, thème et couleur d’accentuation.|窗口布局、主题和强调色。
-Оформление не удалось записать в профиль Preview.|Could not save appearance to the Preview profile.|Darstellung konnte nicht im Preview-Profil gespeichert werden.|No se pudo guardar el aspecto en el perfil de Preview.|Impossible d’enregistrer l’apparence dans le profil Preview.|无法将外观保存到预览版配置。
+Оформление не удалось записать в профиль ShareY.|Could not save appearance to the ShareY profile.|Darstellung konnte nicht im ShareY-Profil gespeichert werden.|No se pudo guardar el aspecto en el perfil de ShareY.|Impossible d’enregistrer l’apparence dans le profil ShareY.|无法将外观保存到 ShareY 配置。
 Рабочая область с отступами|Inset workspace|Arbeitsfläche mit Rand|Área con márgenes|Espace de travail en retrait|带边距的工作区
 Колонка|Column|Spalte|Columna|Colonne|分栏
 Меню во всю высоту окна|Full-height sidebar|Menü in voller Höhe|Menú de altura completa|Menu sur toute la hauteur|通高侧栏

@@ -1,6 +1,6 @@
-# Разработка ShareY Preview 4 для Windows x64
+# Разработка ShareY 1.0.0 для Windows x64
 
-[Выпуск Update 7](https://github.com/Bodring/ShareY/releases/tag/v1.0.0-windows-preview.4.7) · [Сборка из чистой копии](../docs/preview-4/README.md#build-from-source) · [Инструкция к программе](PREVIEW-RU.txt) · [Отдельный набор разработчика](../developer-kit/README.md)
+[Предыдущий выпуск Preview 4 Update 7](https://github.com/Bodring/ShareY/releases/tag/v1.0.0-windows-preview.4.7) · [Сборка из чистой копии](framework/README.md) · [Инструкция к программе](PREVIEW-RU.txt) · [Отдельный набор разработчика](../developer-kit/README.md)
 
 ## Как вносить изменения
 
@@ -67,17 +67,17 @@
 | Frames | По 18 снимков M1 для каждого дисплея. Откройте `Frames.md` в папке проверки |
 | All | Общий прогон, окно, модуль и языки. Для галереи эталонов укажите `All,Frames` |
 
-В Update 7 поддерживается только M1. При чтении сохранённых конфигураций пункты «Видео и GIF», «Профили» и «Расширение» открываются как вложенные настройки. Пункты «О программе» и «Справка» объединены. Для выбора дисплеев есть `-Display Narrowest` и `-Display Widest`. Они обозначают фактическую ширину экрана, DPI берётся из окна. На одном дисплее достаточно выбрать один вариант. Папка отчёта предназначена для внутренней работы, отдельные экраны могут содержать путь к тестовому каталогу.
+В ShareY 1.0.0 поддерживается только M1. При чтении сохранённых конфигураций пункты «Видео и GIF», «Профили» и «Расширение» открываются как вложенные настройки. Пункты «О программе» и «Справка» объединены. Для выбора дисплеев есть `-Display Narrowest` и `-Display Widest`. Они обозначают фактическую ширину экрана, DPI берётся из окна. На одном дисплее достаточно выбрать один вариант. Папка отчёта предназначена для внутренней работы, отдельные экраны могут содержать путь к тестовому каталогу.
 
-### Проверка Update 7 в отдельном каталоге
+### Проверка ShareY 1.0.0 в отдельном каталоге
 
-Для сборки Update 7 используйте [компактный рабочий процесс на .NET Framework 4.8](framework/README.md) и [рецепт FFmpeg 9.1](encoder/README.md) или проверенный файл `engine/ffmpeg.exe` из отдельной распакованной копии Update 7. В примерах ниже замените путь к нему на свой. Параметр `-EncoderFile` передаётся при полной сборке движка. В этом же рабочем каталоге следующие инкрементальные сборки сохраняют выбранный вариант. В новой папке без этого параметра будет использован исходный кодировщик Classic.
+Для сборки ShareY 1.0.0 используйте [компактный рабочий процесс на .NET Framework 4.8](framework/README.md) и [рецепт FFmpeg 9.1](encoder/README.md) или проверенный файл `engine/ffmpeg.exe` из распакованной копии Preview 4 Update 7. В примерах ниже замените путь к нему на свой. Параметр `-EncoderFile` передаётся при полной сборке движка. В этом же рабочем каталоге следующие инкрементальные сборки сохраняют выбранный вариант. В новой папке без этого параметра будет использован исходный кодировщик Classic.
 
 Подготовьте локальные пакеты по [инструкции](framework/README.md) или уберите `-Packages $packages`, если их содержимое уже есть в кеше NuGet. Перед выпуском соберите движок в новой папке. Это исключает влияние старых DLL. Параметр `-Work` указывает на каталог сборки с вложенной папкой `run`. Для `test-hardening.ps1` укажите саму папку с исполняемыми файлами. Все команды ниже используют тестовый профиль и создают собственные примеры.
 
 ~~~powershell
-$lab = Join-Path $PWD "../../work/sharey-four/local-u7/test"
-$packages = Join-Path $PWD "../../work/sharey-four/local-u7/packages"
+$lab = Join-Path $PWD "../../work/sharey-four/local-1.0.0/test"
+$packages = Join-Path $PWD "../../work/sharey-four/local-1.0.0/packages"
 $encoder = "C:/dev/sharey-ffmpeg6/build/ffmpeg.exe"
 ./check-changes.ps1 -Work $lab -RebuildNative -Compact -Packages $packages -EncoderFile $encoder -Scope All,Frames,Languages
 ./check-changes.ps1 -Work $lab -SkipBuild -Compact -Scope Navigation,Gallery,Video,Storage,Settings,System,Appearance,Catalog,Clipboard
@@ -133,10 +133,12 @@ $ref = "C:/dev/sharey-checks/reference"
 
 ## Полная сборка и проверка
 
+Для проверок доступности и замеров используйте стандартный тестовый каталог `../../work/sharey-four/test`. Для чистой сборки начните в новом рабочем дереве. Пакеты и релизную сборку храните отдельно от тестового каталога.
+
 ~~~powershell
 $py = "python"
-$work = "../../work/sharey-four/local-u7"
-$lab = "$work/test"
+$work = "../../work/sharey-four/local-1.0.0"
+$lab = "../../work/sharey-four/test"
 $packages = "$work/packages"
 $encoder = "C:/dev/sharey-ffmpeg6/build/ffmpeg.exe"
 ./build.ps1 -Work $lab -Test -Compact -Packages $packages -EncoderFile $encoder
@@ -168,7 +170,7 @@ $encoder = "C:/dev/sharey-ffmpeg6/build/ffmpeg.exe"
 & $py -B -I ./test-pixel-pipes.py "$work/release/run"
 ~~~
 
-При сборке с `-Engine` Preview компилирует `engine/PreviewPdf.dll` из [PreviewPdf.cpp](PreviewPdf.cpp). Для каждого PDF запускается отдельный процесс `LiteCapture`. Он держит исходный файл открытым до завершения работы, а выбранный фрагмент заново отрисовывает из документа через системный `Windows.Data.Pdf`. [Сценарий сборки PDF](pdf_capture.py) меняет только рабочую копию исходников. В компактной поставке используются SkiaSharp для net48 и нативная `libSkiaSharp.dll`. Путь к PDF через системный WinRT открыт только в `PreviewPdf.dll`. Библиотека `WinRT.Runtime.dll` в компактной сборке не нужна. Classic собирается отдельно.
+При сборке с `-Engine` ShareY компилирует `engine/ShareY.Pdf.dll` из [PreviewPdf.cpp](PreviewPdf.cpp). Для каждого PDF запускается отдельный процесс `LiteCapture`. Он держит исходный файл открытым до завершения работы, а выбранный фрагмент заново отрисовывает из документа через системный `Windows.Data.Pdf`. [Сценарий сборки PDF](pdf_capture.py) меняет только рабочую копию исходников. В компактной поставке используются SkiaSharp для net48 и нативная `libSkiaSharp.dll`. Путь к PDF через системный WinRT открыт только в `ShareY.Pdf.dll`. Библиотека `WinRT.Runtime.dll` в компактной сборке не нужна. Classic собирается отдельно.
 
 `./test-dialogs.ps1 -Work $lab` проверяет выбор страницы PDF, объединение областей, прокрутку и подтверждения подключения к браузерам на изолированном рабочем столе. `./test-pdf.ps1` проверяет загрузку модуля по требованию, сохранение векторных деталей, границы страниц и блокировку подмены файла на созданном для теста PDF. `./test-window.ps1` проверяет геометрию окон, курсор, цвет и отказы на искусственном изображении в памяти. Обе команды используют отдельные рабочие каталоги.
 
@@ -213,27 +215,27 @@ $kit = "$work/kit-" + [guid]::NewGuid().ToString("N")
 
 ### Память
 
-Закройте запущенные вручную экземпляры Preview 4 перед проверкой рабочей версии. Замер прервётся, если найдёт её мьютекс или окно трея. Тестовая сборка имеет другой мьютекс. Для большой библиотеки один раз запустите `& $py ./seed-large.py`. Получится отдельный набор из 12 500 PNG. Для воспроизводимых результатов не меняйте файлы в обеих тестовых библиотеках до конца замеров.
+Перед замером закройте ShareY 1.0.0 и Preview 4. Эти версии используют общий мьютекс и класс окна трея. При обнаружении работающей копии замер прервётся. Тестовая сборка имеет другой мьютекс. Для обычной библиотеки требуется 1 250 файлов в `../../work/sharey-four/test/run/Data/QA`. Их создаёт `check-changes.ps1` при первом запуске без `-Work`. Для большой библиотеки один раз запустите `& $py ./seed-large.py`. Получится отдельный набор из 12 500 PNG. Для воспроизводимых результатов не меняйте файлы в обеих тестовых библиотеках до конца замеров.
 
 ~~~powershell
-& $py ./measure-native.py 4 3 --from $dest --long
-& $py ./measure-native.py 4 3 --from $dest --appearance --capture-only
-& $py ./measure-native.py 4 3 --from $dest --views
-& $py ./measure-native.py 4 3 --from $dest --large
-& $py ./measure-native.py 4 3 --from $dest --cycles --library-only
-& $py ./measure-native.py 4 1 --from $dest --stress-views
-& $py ./measure-native.py 4 1 --from $dest --stress-views --viewer-count 1000
-& $py ./measure-native.py 4 1 --from $dest --large --tray-cycles
-& $py ./measure-native.py 4 3 --from $dest --example --capture-only --sample "$kit/text-stats.zip"
-& $py ./measure-native.py 4 3 --from $dest --exercise --sample "$kit/text-stats.zip"
-& $py ./measure-native.py 4 3 --from $dest --exercise --many-tools --sample "$kit/text-stats.zip"
+& $py ./measure-native.py 1.0.0 3 --from $dest --long
+& $py ./measure-native.py 1.0.0 3 --from $dest --appearance --capture-only
+& $py ./measure-native.py 1.0.0 3 --from $dest --views
+& $py ./measure-native.py 1.0.0 3 --from $dest --large
+& $py ./measure-native.py 1.0.0 3 --from $dest --cycles --library-only
+& $py ./measure-native.py 1.0.0 1 --from $dest --stress-views
+& $py ./measure-native.py 1.0.0 1 --from $dest --stress-views --viewer-count 1000
+& $py ./measure-native.py 1.0.0 1 --from $dest --large --tray-cycles
+& $py ./measure-native.py 1.0.0 3 --from $dest --example --capture-only --sample "$kit/text-stats.zip"
+& $py ./measure-native.py 1.0.0 3 --from $dest --exercise --sample "$kit/text-stats.zip"
+& $py ./measure-native.py 1.0.0 3 --from $dest --exercise --many-tools --sample "$kit/text-stats.zip"
 ~~~
 
-Работайте на локальных доверенных ZIP. В `--from` разрешены каталоги выпуска и работы проекта, в `--sample` — собранный в рабочем каталоге пример. Без `--from` выбирается исходная папка соответствующего Preview. Каждый повтор требует места для полной распаковки. Скрипт выводит путь к `memory.csv` и в конце — `DONE` с SHA-256 архива. В таблице остаются все процессы группы, частная резидентная память и Private Bytes в МиБ. Процесс проверки в группу не входит. Рабочий набор Windows принудительно не сокращается.
+Работайте на локальных доверенных ZIP. В `--from` разрешены каталоги выпуска и работы проекта, в `--sample` — собранный в рабочем каталоге пример. Для 1.0.0 нужны архив `ShareY-1.0.0-win-x64.zip` и файл `SHA256.txt` рядом с ним. Без `--from` скрипт ищет их в `../../outputs/ShareY/1.0.0`. Каждый повтор требует места для полной распаковки. Скрипт выводит путь к `memory.csv` и в конце — `DONE` с SHA-256 архива. В таблице остаются все процессы группы, частная резидентная память и Private Bytes в МиБ. Процесс проверки в группу не входит. Рабочий набор Windows принудительно не сокращается.
 
 `--long` включает замер через минуту в трее. `--stress-views` последовательно открывает и закрывает просмотр 200 раз. При добавлении параметра `--viewer-count 1000` сценарий проверяет 1 000 открытий, счётчики дескрипторов, GDI и USER, затем возврат через трей. Разрешено от 25 до 2 500 повторов с шагом 25. `--tray-cycles` выполняет десять возвратов в галерею. `--example` подключает модуль без запуска, `--exercise` запускает его по кнопке и снимает показания до открытия, вместе с дочерним процессом и после закрытия. Опция `--many-tools` создаёт 64 записи для одного и того же примера с разными ID в закрытой копии для замеров. Проверяются хеши, отказ при добавлении 65-й записи и запуск одной команды из конца списка. Остальные копии не запускаются.
 
-Повторное вычисление медиан по готовым сериям не запускает приложение. Укажите свободное имя выходного файла. Для новых замеров вместо трёх файлов из Update 1 подставьте соответствующие `memory.csv`.
+Повторное вычисление медиан по готовым сериям не запускает приложение. Укажите свободное имя выходного файла. Следующий пример относится к архивным замерам Preview 3, Preview 4 и Update 1. Для версии 1.0.0 используйте `compare-memory.py` ниже.
 
 ~~~powershell
 $base = "../../outputs/ShareY/Preview-1.0.0-4"
@@ -243,9 +245,9 @@ $u = "$base/Update-1/checks"
 ~~~
 
 
-### Сравнить два изменения в Preview 4
+### Сравнить две сборки
 
-[compare-memory.py](compare-memory.py) читает две серии одного сценария, включая `--exercise`, `--large` и `--stress-views`. Файлы `memory.csv` должны иметь одинаковые состояния, число повторов, окно и паузы. Итоговый CSV показывает обе медианы, изменение в МиБ, крайние замеры, число процессов и дополнительные счётчики Windows при наличии. Скрипт не запускает программу и не меняет профиль.
+[compare-memory.py](compare-memory.py) сравнивает две серии замеров ShareY 1.0.0 или Preview 4 в одном сценарии, включая `--exercise`, `--large` и `--stress-views`. Файлы `memory.csv` должны иметь одинаковые состояния, число повторов, окно и паузы. Итоговый CSV показывает обе медианы, изменение в МиБ, крайние замеры, число процессов и дополнительные счётчики Windows при наличии. Скрипт не запускает программу и не меняет профиль.
 
 ~~~powershell
 & $py ./test-memory-report.py
@@ -266,7 +268,7 @@ $u = "$base/Update-1/checks"
 
 ### Оформление выделения области
 
-В Windows общие параметры отрисовки находятся в `src/CaptureStyle.h`. Preview использует уже загруженный профиль M1 из InterfaceNative.h. В цикле рисования настройки с диска не читаются. Для изменения визуальных параметров используйте существующую схему InterfaceSpec.txt и InterfaceDefault.txt. Систему координат исходного кадра и экспортный масштаб это не меняет.
+В Windows общие параметры отрисовки находятся в `src/CaptureStyle.h`. ShareY использует уже загруженный профиль M1 из InterfaceNative.h. В цикле рисования настройки с диска не читаются. Для изменения визуальных параметров используйте существующую схему InterfaceSpec.txt и InterfaceDefault.txt. Систему координат исходного кадра и экспортный масштаб это не меняет.
 
 - Настройка ToolbarLinked выбирает SCALE или TOOLBAR, затем применяется DPI монитора. LaunchBar ограничивает размер, если не хватает места. Нижняя панель, лупа и подпись на том же мониторе используют масштаб панели с учётом ограничения. Другой монитор учитывает свой DPI.
 - Размеры значков обеих полос задаёт icon. Шаг зависит от step и density относительно начального профиля и ограничен 32–52 единицами в обычном режиме. Compact уменьшает шаг пропорционально. Значки ограничены свободным местом в кнопках.

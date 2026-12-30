@@ -6,7 +6,8 @@
 enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94, NEXT_REGION=WM_APP+95, SHOT_SAVED=WM_APP+96, CHECK_LAYOUT=WM_APP+97, SHOT_COPIED=WM_APP+98, SHOT_PREVIEW=WM_APP+99, SHOT_PNG=WM_APP+100 };
 // Session.afterOptions must match AfterShot.cs.
 enum { AF_PREVIEW=1, AF_EXPIRE=2, AF_EARLY_DIB=4, AF_TEXT_ONLY=8, AF_WINDOW_AREA=16,
-       AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_DRAFT=256, AF_LOGICAL=512, AF_COMPOSITED=1024 };
+       AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_DRAFT=256, AF_LOGICAL=512, AF_COMPOSITED=1024,
+       AF_CLIP_PNG=2048 }; // Clipboard-only notification, without a visible card.
 enum { STARTING, PRESENTED, CANCELLED, CROPPED, DRAGGING, FRAME_FAILED };
 typedef struct {
     LONG state,phase,cmd,reserved;
@@ -138,8 +139,7 @@ static BOOL mapFrame(HANDLE section){
 static void studioEnd(void);
 static void optionsReset(void);
 static void scaleReset(void);
-static BOOL stageResult(RECT area);
-static void paintScene(HDC dc,RECT clip);
+static void paintScene(HDC dc,RECT clip,const RECT *extents);
 static void dimCut(HDC dc);
 static void studioRegionChange(HWND w,RECT previous,RECT current);
 static int currentPercent(void);
@@ -190,6 +190,7 @@ static void earlyPoint(POINT p){
     if(shot.down&&nativeFrame())shot.last=fitRatio(shot.start,shot.last,GetKeyState(VK_SHIFT)<0?1:shot.decision?cfg.v[FRAME_RATIO]:0);
 }
 #include "EarlyClipboard.h"
+static BOOL stageCrop(RECT area,StagedCrop *local);
 static void prepareCard(Session *s);
 static void previewComplete(void);
 static BOOL textAtRelease(void){
@@ -212,7 +213,8 @@ static void dragDoneMode(BOOL asText){
             if(shot.haveFrame)scanStart(shot.early,SCAN_QR);
             return;
         }
-        if(!stageResult(r)){
+        StagedCrop crop={0};
+        if(!stageCrop(r,asText||!cfg.v[COPY]?NULL:&crop)){
             shot.review=TRUE;shot.down=TRUE;
             if(testing)errors++;
             else MessageBeep(MB_ICONWARNING);
@@ -230,7 +232,8 @@ static void dragDoneMode(BOOL asText){
         }
         // A previous nested copy may have published its own saved file.
         if(s->cmd==SY_REGION&&!s->reserved){previewComplete();s->file[0]=0;}
-        announceCrop(s);
+        announcePrepared(s,crop.dib?&crop.image:NULL);
+        releaseStaged(&crop);
         if(s->afterOptions&AF_EARLY_DIB)recentTimes.clipboard=testMicros()-recentTimes.confirmed;
         prepareCard(s);
         if(s->afterOptions&AF_DRAFT)recentTimes.preview=testMicros()-recentTimes.confirmed;
@@ -406,7 +409,7 @@ static void invalidateMark(HWND w){
     RECT bands[20];int n=changedRegions(&previous,&shot.mark,bands);
     for(int i=0;i<n;i++)InvalidateRect(w,bands+i,FALSE);
 }
-static void paintEarly(HDC dc,RECT clip){
+static void paintEarly(HDC dc,RECT clip,const RECT *extents){
     if(!shot.haveFrame||!shot.bgra||!shot.ctl||IsRectEmpty(&clip))return;
     Session *s=shot.ctl;
     // BeginPaint's clip region excludes the untouched interior of a selection.
@@ -414,7 +417,7 @@ static void paintEarly(HDC dc,RECT clip){
             shot.source,clip.left,clip.top,SRCCOPY))||
        SetDIBitsToDevice(dc,0,0,s->width,s->height,0,0,0,s->height,shot.bgra,&shot.header,DIB_RGB_COLORS)>0)
         shot.drawn=TRUE;
-    paintScene(dc,clip);
+    paintScene(dc,clip,extents);
     if(!inProject()||shot.mark.active)dimOutside(dc,clip);
     dimCut(dc);
     if(shot.mark.active)paintRegion(dc);
@@ -503,24 +506,37 @@ static int currentPercent(void){return ed.scale?ed.scale:cfg.v[EXPORT_SCALE];}
 #include "EditorHelp.h"
 #include "Ruler.h"
 #include "EditorScan.h"
-static void studioPaint(HDC dc,RECT r){
-    paintView(dc,r);
+static void studioPaintLayers(HDC dc,RECT r,const RECT *extents){
+    paintViewLayers(dc,r,extents);
     if(inStudio()){assistPaint(dc);drawSelection(dc);}
     if(measuring){rulerPaint(dc);if(ed.message[0])infoPlate(dc,ed.notice,ed.message);return;}
     paintLaunchBar(dc,r);
     if(inStudio()){paintEditorBar(dc);markControls(dc,r);optionsPaint(dc,r);scalePaint(dc,r);paintEditorHelp(dc);scanPaint(dc);}
 }
+static void studioPaint(HDC dc,RECT r){studioPaintLayers(dc,r,NULL);}
 #include "FrameCopy.h"
 static void presentStudio(HDC dst,RECT r){
     if(!shot.haveFrame||!shot.bgra||!shot.ctl||IsRectEmpty(&r))return;
+    // The same update may also include a toolbar or guide off the tile grid.
+    // Restore its origin without extending the destination DC's update region.
+    if(ed.tileDamage){
+        ed.tileDamage=FALSE;
+        r.left=r.left/STUDIO_TILE_W*STUDIO_TILE_W;
+        r.top=r.top/STUDIO_TILE_H*STUDIO_TILE_H;
+    }
     // A thin moving outline can have a desktop-sized bounding box. Never put
     // the undimmed source on screen between the copy and the shading pass.
-    int width=min(1024,r.right-r.left),height=min(512,r.bottom-r.top);
+    int width=min(STUDIO_TILE_W,r.right-r.left),height=min(STUDIO_TILE_H,r.bottom-r.top);
     PaintBuffer buf={0};
     HDC dc=beginBuffer(&buf,dst,(RECT){0,0,width,height});
     if(dc==dst){
         freePaintBuffer(&buf);studioPaint(dst,r);copyGuide(dst);return;
     }
+    // The same immutable geometry is visited for every presentation and
+    // compositing tile. In particular, a pen extent walks the entire path.
+    // Keep only bounds and only for this synchronous paint, never for export.
+    RECT extents[MAX_MARKS];
+    for(int i=0;i<ed.n;i++)extents[i]=markExtent(ed.list+i);
     for(int y=r.top;y<r.bottom;y+=height)for(int x=r.left;x<r.right;x+=width){
         RECT tile={x,y,min(x+width,r.right),min(y+height,r.bottom)};
         if(!RectVisible(dst,&tile))continue;
@@ -534,7 +550,7 @@ static void presentStudio(HDC dst,RECT r){
         int state=SaveDC(dc);
         SetViewportOrgEx(dc,-tile.left,-tile.top,NULL);
         IntersectClipRect(dc,tile.left,tile.top,tile.right,tile.bottom);
-        studioPaint(dc,tile);copyGuide(dc);
+        studioPaintLayers(dc,tile,extents);copyGuide(dc);
         BitBlt(dst,tile.left,tile.top,tile.right-tile.left,tile.bottom-tile.top,dc,tile.left,tile.top,SRCCOPY);
         RestoreDC(dc,state);
     }

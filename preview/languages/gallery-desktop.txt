@@ -4,7 +4,7 @@
 Выбрать всё|Select all|Alles auswählen|Seleccionar todo|Tout sélectionner|全选
 Достигнут предел подключённых папок.|The maximum number of folders is already connected.|Die maximale Anzahl an Ordnern ist bereits verbunden.|Ya se alcanzó el límite de carpetas conectadas.|Le nombre maximal de dossiers connectés est atteint.|已达到连接文件夹的数量上限。
 Назад к результатам|Back to results|Zurück zu den Treffern|Volver a los resultados|Retour aux résultats|返回结果
-Не удалось обновить состояние Preview.|Couldn’t update the Preview status.|Preview-Status konnte nicht aktualisiert werden.|No se pudo actualizar el estado de Preview.|Impossible de mettre à jour l’état de Preview.|无法更新预览版状态。
+Не удалось обновить состояние ShareY.|Couldn’t update the ShareY status.|ShareY-Status konnte nicht aktualisiert werden.|No se pudo actualizar el estado de ShareY.|Impossible de mettre à jour l’état de ShareY.|无法更新 ShareY 状态。
 Не удалось прочитать папку снимков.|Couldn’t read the captures folder.|Aufnahmeordner konnte nicht gelesen werden.|No se pudo leer la carpeta de capturas.|Impossible de lire le dossier des captures.|无法读取截图文件夹。
 Не удалось прочитать список подборок.|Couldn’t read the album list.|Albenliste konnte nicht gelesen werden.|No se pudo leer la lista de álbumes.|Impossible de lire la liste des albums.|无法读取相册列表。
 Нет места для новой подборки.|The album limit has been reached.|Maximale Anzahl an Alben erreicht.|Se alcanzó el límite de álbumes.|Nombre maximal d’albums atteint.|已达到相册数量上限。

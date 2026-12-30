@@ -27,10 +27,11 @@ static POINT constrainMove(RECT r,int dx,int dy){
                    max(min(0,b.top-r.top),min(dy,max(0,b.bottom-r.bottom)))};
 }
 static void dirtyGuides(void){
+    RECT view=inProject()?projectView:lb.desktop;
     int x=viewPixel((POINT){lround(ed.guideX.guide),0}).x;
     int y=viewPixel((POINT){0,lround(ed.guideY.guide)}).y;
-    if(ed.guideX.active)barRedraw(shot.early,(RECT){x-1,0,x+2,lb.desktop.bottom});
-    if(ed.guideY.active)barRedraw(shot.early,(RECT){0,y-1,lb.desktop.right,y+2});
+    if(ed.guideX.active)barRedraw(shot.early,(RECT){x-1,0,x+2,view.bottom});
+    if(ed.guideY.active)barRedraw(shot.early,(RECT){0,y-1,view.right,y+2});
 }
 static POINT snapMove(RECT box,int dx,int dy,BOOL snap){
     POINT step=constrainMove(box,dx,dy);OffsetRect(&box,step.x,step.y);

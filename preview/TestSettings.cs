@@ -137,9 +137,9 @@ namespace ShareYPreview {
                         app.Height==next.Height&&app.Top-next.Bottom==RowSpace(),"Aligned naming controls "+width);
                     snap(inline?"file-example":"file-example-narrow");
                 }
-                InspectExample(1110,@"D:\Изображения\ShareY Preview 4",true);
-                check(exampleLines.Single()==@"D:\Изображения\ShareY Preview 4\2026-12\Блокнот_8C4D90FANm.png","First launch naming example");
-                InspectExample(610,@"D:\Изображения\ShareY Preview 4\Снимки для проекта\Варианты оформления интерфейса\Мультиязычная версия приложения\Проверка длинных названий\Пользовательские параметры\Примеры для инструкции",false);
+                InspectExample(1110,@"D:\Изображения\ShareY",true);
+                check(exampleLines.Single()==@"D:\Изображения\ShareY\2026-12\Блокнот_8C4D90FANm.png","First launch naming example");
+                InspectExample(610,@"D:\Изображения\ShareY\Снимки для проекта\Варианты оформления интерфейса\Мультиязычная версия приложения\Проверка длинных названий\Пользовательские параметры\Примеры для инструкции",false);
                 check(exampleLines.Length>3&&exampleLines.Take(exampleLines.Length-1).All(s=>s.EndsWith(@"\")),
                     "Deep folders wrap at slashes without a three-line limit");
                 foreach(string element in new[]{"а\u0301","\ud83d\udc69\u200d\ud83c\udfa8","\ud83d\udc4d\ud83c\udffd"}){

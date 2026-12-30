@@ -43,10 +43,41 @@ internal static partial class LiteCapture {
             if(format==1&&quality==1)File.WriteAllBytes(Path.Combine(root,"clipboard-sample.png"),payload);
             return error;
         }
+        CheckCopyCompression(settings,check);
         long low=Shot(1,1,2048,true),high=Shot(1,95,2048,true);
         check(low>high,"very low JPEG quality changes more pixels");
         check(Shot(2,1,1,true)==low,"Auto JPEG follows selected quality");
         Shot(2,1,2048,false);
         Trace("JPEG Q1 vs Q95, both Auto branches, lossless clipboard OK");
+    }
+    static void CheckCopyCompression(string settings,Action<bool,string> check){
+        if(!testing)throw new InvalidOperationException();
+        using var image=new SKBitmap(83,45,SKColorType.Bgra8888,SKAlphaType.Premul);
+        image.Erase(new SKColor(45,90,150,255));
+        image.Erase(SKColors.Transparent,new SKRectI(0,0,25,22));
+        image.Erase(new SKColor(120,30,60,85),new SKRectI(30,10,60,40));
+        int writes=0;
+        foreach(int level in new[]{0,1,6,9}){
+            var folder=Path.Combine(root,"copy-level-"+level);
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(settings,$"[Lite]\r\nFileDir=5\r\nFolder={folder}\r\nCompression={level}\r\n",
+                System.Text.Encoding.Unicode);
+            var options=new NativeExport.Settings(0,100,level,2048);
+            using var expected=NativeExport.Encode(image,options);
+            using var fast=ResultPng(image,true);
+            using var expectedFast=NativeExport.Encode(image,options,level==1);
+            check(System.Linq.Enumerable.SequenceEqual(fast.ToArray(),expectedFast.ToArray()),"fast PNG compression "+level);
+            void Sink(SKBitmap pixels,SKData data,bool timed){
+                check(System.Linq.Enumerable.SequenceEqual(data.ToArray(),expected.ToArray()),"clipboard compression "+level);
+                using var decoded=SKBitmap.Decode(data);
+                check(System.Linq.Enumerable.SequenceEqual(decoded.Pixels,pixels.Pixels),"clipboard transparency "+level);
+                writes++;
+            }
+            foreach(int format in new[]{0,1,2})FinishReady(image,"Copy",false,true,format,Sink);
+            check(Directory.GetFiles(folder).Length==0,"copy-only wrote a file");
+            foreach(int format in new[]{0,1,2})FinishReady(image,"Both",true,true,format,Sink);
+            check(Directory.GetFiles(folder).Length==3,"save and copy");
+        }
+        check(writes==24,"selected PNG compression for clipboard only and save plus copy");
     }
 }

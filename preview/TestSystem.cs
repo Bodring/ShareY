@@ -118,13 +118,13 @@ namespace ShareYPreview {
                 "startup details do not start or register the application");
             startupDetails=openAtStart;Refresh();
             ChangeLaunch(true,false);await until(()=>!systemWaiting);
-            check(launchState==1&&!startupWindow,"in-memory test Run value points to this Preview in tray");
+            check(launchState==1&&!startupWindow,"in-memory test Run value points to this ShareY in tray");
             ChangeLaunch(true,true);await until(()=>!systemWaiting);
             check(launchState==1&&startupWindow,"test Run value opens capture");
             QuerySystem(1);await until(()=>!systemWaiting);
-            check(launchState==2&&otherPreview==@"C:\Preview 2\ShareY Preview.exe","other Preview detected without changing it");
+            check(launchState==2&&otherPreview==@"C:\Preview 2\ShareY.exe","other ShareY copy detected without changing it");
             Refresh();check(spots.Any(s=>s.id=="replace-launch")&&!spots.Any(s=>s.id=="startup"),
-                "only a conflict with another Preview copy offers replacement");
+                "only a conflict with another ShareY copy offers replacement");
             ChangeLaunch(true,false,"unknown");check(!systemWaiting&&launchState==2,"stale replacement refused");
             ChangeLaunch(true,false,otherPreview);await until(()=>!systemWaiting);
             check(launchState==1&&!startupWindow,"explicit correction in memory only");
@@ -161,7 +161,7 @@ namespace ShareYPreview {
             Navigate("about");Refresh();
             check(BuildLabel.Contains(FileVersionInfo.GetVersionInfo(Application.ExecutablePath).ProductVersion)&&BuildLabel.Contains("x64"),"about reads version from executable");
             qaReport=null;spots.Single(s=>s.id=="copy-version").action();
-            check(qaReport==BuildLabel&&previewNumber=="4"&&updateNumber!=null,"About copies exact build metadata without any machine identifiers");
+            check(qaReport==BuildLabel&&buildName==Program.Caption&&buildNumber==Program.DisplayVersion&&buildNumber=="1.0.0","About copies exact build metadata without any machine identifiers");
             Size=MinimumSize;Refresh();snap("about-small");Size=systemSize;Refresh();
             foreach(string item in new[]{"author","program","data","fonts","icons","licenses"}){
                 string expected=item=="author"?"https://t.me/bodr1ng":item=="program"?Program.Home:item=="data"?Program.Profile:

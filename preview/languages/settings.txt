@@ -6,7 +6,7 @@
 При выделении области|During selection|Bei Bereichsauswahl|Al seleccionar una región|Pendant la sélection|选择区域时
 Краткая инструкция на рамке при первом выделении.|Show a short guide on the first selection.|Beim ersten Auswählen einen kurzen Hinweis am Rahmen anzeigen.|Mostrar una guía breve en la primera selección.|Afficher un guide sur le cadre à la première sélection.|首次选择时在边框上显示简短说明。
 Классическое окно|Classic window|Klassisches Fenster|Ventana clásica|Fenêtre classique|经典窗口
-Все прежние инструменты в отдельном окне Preview.|Open the original tools in a separate Preview window.|Bisherige Werkzeuge in einem eigenen Preview-Fenster öffnen.|Abrir las herramientas anteriores en otra ventana de Preview.|Ouvrir les outils d’origine dans une fenêtre Preview distincte.|在独立的预览版窗口中打开原有工具。
+Все прежние инструменты в отдельном окне ShareY.|Open the original tools in a separate ShareY window.|Bisherige Werkzeuge in einem eigenen ShareY-Fenster öffnen.|Abrir las herramientas anteriores en otra ventana de ShareY.|Ouvrir les outils d’origine dans une fenêtre ShareY distincte.|在独立的 ShareY 窗口中打开原有工具。
 Параметры Windows|Windows settings|Windows-Einstellungen|Ajustes de Windows|Paramètres Windows|Windows 设置
 Язык и оформление классических окон|Classic language and appearance|Sprache und Aussehen klassischer Fenster|Idioma y aspecto clásicos|Langue et apparence classiques|经典窗口的语言和外观
 После выделения откроются инструменты разметки.|Open annotation tools after selection.|Nach Auswahl die Markierungswerkzeuge öffnen.|Abrir herramientas tras seleccionar.|Afficher les outils après la sélection.|选区后打开标注工具。
@@ -60,7 +60,7 @@
 Если приложение неизвестно или файл уже существует|If the app is unknown or the file already exists|Bei unbekannter App oder vorhandener Datei|Si la aplicación es desconocida o el archivo ya existe|Si l’application est inconnue ou si le fichier existe|应用未知或文件已存在时
 Снимки с HDR-экрана|HDR display captures|Aufnahmen von HDR-Bildschirmen|Capturas de pantalla HDR|Captures d’écran HDR|HDR 屏幕截图
 Помнить цвета между запусками|Remember colors between sessions|Farben beim Beenden speichern|Recordar colores entre sesiones|Mémoriser les couleurs entre sessions|重新打开时保留颜色
-Сохранять до восьми последних цветов в профиле Preview.|Keep up to eight recent colors in the Preview profile.|Bis zu acht Farben im Preview-Profil speichern.|Guardar hasta ocho colores en el perfil de Preview.|Conserver les huit dernières couleurs dans le profil Preview.|在预览版中保留最近八种颜色。
+Сохранять до восьми последних цветов в профиле ShareY.|Keep up to eight recent colors in the ShareY profile.|Bis zu acht Farben im ShareY-Profil speichern.|Guardar hasta ocho colores en el perfil de ShareY.|Conserver les huit dernières couleurs dans le profil ShareY.|在 ShareY 中保留最近八种颜色。
 цветов|colors|Farben|colores|couleurs|色
 без звука|no audio|ohne Ton|sin sonido|sans son|无声
 Качество записи|Recording quality|Aufnahmequalität|Calidad de grabación|Qualité d’enregistrement|录制质量
@@ -98,7 +98,7 @@ Ctrl Пробел|Ctrl Space|Strg Leertaste|Ctrl Espacio|Ctrl Espace|Ctrl 空格
 Завершить запись|Stop recording|Aufnahme beenden|Finalizar grabación|Arrêter l’enregistrement|结束录制
 Перед записью|Before recording|Vor der Aufnahme|Antes de grabar|Avant l’enregistrement|录制前
 Сдвинуть область|Move region|Bereich verschieben|Mover región|Déplacer la zone|移动区域
-Глобальные сочетания Preview|Global Preview shortcuts|Globale Preview-Kürzel|Atajos globales de Preview|Raccourcis globaux de Preview|预览版全局快捷键
+Глобальные сочетания ShareY|Global ShareY shortcuts|Globale ShareY-Kürzel|Atajos globales de ShareY|Raccourcis globaux de ShareY|ShareY 全局快捷键
 Работают и при свёрнутом окне. Занятые сочетания останутся у других программ.|Work when minimized. Shortcuts in use stay with other apps.|Auch im Hintergrund aktiv. Belegte Kürzel bleiben bei anderen Apps.|Funcionan con la ventana minimizada. Otras aplicaciones conservan sus atajos.|Actifs même avec la fenêtre réduite. Les autres applications gardent leurs raccourcis.|最小化时也可用。已占用的快捷键继续由其他应用使用。
 Выключены, чтобы установленная ShareY продолжала получать PrtScr.|Off so your installed ShareY can keep using PrtScr.|Deaktiviert, damit die installierte ShareY-Version PrtScr behält.|Desactivados para que ShareY instalado siga usando PrtScr.|Désactivés pour que votre version installée conserve PrtScr.|已禁用，以便安装的 ShareY 继续使用 PrtScr。
 Есть занятые клавиши|Shortcuts in use|Belegte Kürzel|Atajos en uso|Raccourcis utilisés|存在被占用的快捷键
@@ -106,7 +106,7 @@ Ctrl Пробел|Ctrl Space|Strg Leertaste|Ctrl Espacio|Ctrl Espace|Ctrl 空格
 Справочник · навигация|Navigation shortcuts|Navigationstasten|Atajos de navegación|Raccourcis de navigation|导航快捷键
 Оформление окна|Appearance|Darstellung|Aspecto|Apparence|窗口外观
 Приложение|Application|Anwendung|Aplicación|Application|应用
-Те же файлы и параметры Preview.|Uses the same Preview files and settings.|Verwendet die gleichen Preview-Dateien und -Einstellungen.|Usa los mismos archivos y ajustes de Preview.|Utilise les mêmes fichiers et réglages de Preview.|使用相同的预览版文件和设置。
+Те же файлы и параметры ShareY.|Uses the same ShareY files and settings.|Verwendet die gleichen ShareY-Dateien und -Einstellungen.|Usa los mismos archivos y ajustes de ShareY.|Utilise les mêmes fichiers et réglages de ShareY.|使用相同的 ShareY 文件和设置。
 Закрытие окна|Closing the window|Fenster schließen|Al cerrar|Fermeture de la fenêtre|关闭窗口
 Крестик скрывает окно в трей. Полный выход также доступен по Ctrl + Q.|Close hides the window in the tray. Ctrl + Q quits the app.|Schließen minimiert in den Infobereich. Strg + Q beendet die App.|Cerrar oculta la ventana en la bandeja. Ctrl + Q sale de la aplicación.|Fermer réduit dans la zone de notification. Ctrl + Q quitte l’application.|点击关闭可隐藏到托盘。按 Ctrl + Q 完全退出。
 Настройка изменена|Setting changed|Einstellung geändert|Ajuste modificado|Réglage modifié|设置已更改
@@ -131,7 +131,7 @@ Ctrl Пробел|Ctrl Space|Strg Leertaste|Ctrl Espacio|Ctrl Espace|Ctrl 空格
 Назначить|Assign|Zuweisen|Asignar|Attribuer|分配
 Проверить снова|Check again|Erneut prüfen|Verificar de nuevo|Réessayer|重新检查
 Назначения|Assignments|Belegung|Asignaciones|Affectations|按键分配
-Выйти из Preview|Quit Preview|Preview beenden|Salir de Preview|Quitter Preview|退出预览版
+Выйти из ShareY|Quit ShareY|ShareY beenden|Salir de ShareY|Quitter ShareY|退出 ShareY
 Вернуть стандартные…|Restore defaults…|Zurücksetzen…|Restablecer…|Rétablir…|恢复默认值…
 Классические инструменты|Classic tools|Klassische Werkzeuge|Herramientas clásicas|Outils classiques|经典工具
 Темы INI, локальные шрифты, значки и другие настройки|INI themes, local fonts, icons and other settings|INI-Designs, lokale Schriften, Symbole und weitere Einstellungen|Temas INI, fuentes locales, iconos y otros ajustes|Thèmes INI, polices locales, icônes et autres réglages|INI 主题、本地字体、图标和其他设置

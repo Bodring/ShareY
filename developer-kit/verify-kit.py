@@ -1,4 +1,4 @@
-"""Exercise the standalone CLI using a disposable Preview 4 copy. Never start an EXE."""
+"""Exercise the CLI using a disposable ShareY 1.0.0 or Preview 4 copy. Never start ShareY."""
 from pathlib import Path
 import hashlib
 import subprocess
@@ -15,7 +15,10 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     app = root / 'App'
     app.mkdir()
-    for name in ('ShareY Preview.exe', 'ShareY.Core.dll'):
+    names = ('ShareY.exe', 'ShareY Preview.exe')
+    hosts = [name for name in names if os.path.lexists(host/name)]
+    assert len(hosts) == 1, 'Supply a single release or Preview installation'
+    for name in (hosts[0], 'ShareY.Core.dll'):
         shutil.copyfile(host / name, app / name)
     active = app / 'Modules' / 'active.ini'
     def run(*args, reject=False):
@@ -86,7 +89,21 @@ with tempfile.TemporaryDirectory() as tmp:
         (root/'bad.ini').write_bytes(b'[layout]\n'+bad)
         run('apply-layout','bad.ini','--backup','unused.ini','--app','App',reject=True)
         assert not (root/'unused.ini').exists()
-    old_exe = app/'ShareY Preview.exe'
+    old_exe = app/hosts[0]
+    other = next(name for name in names if name != hosts[0])
+    old_exe.rename(app/other)
+    run('check-layout','after.ini','--app','App')
+    old_exe.write_bytes(b'ambiguous')
+    run('inspect','--app','App',reject=True)
+    old_exe.unlink()
+    (app/other).rename(old_exe)
+    for name in names:
+        second = root/'Second'
+        second.mkdir(exist_ok=True)
+        (second/name).write_bytes(b'marker')
+        run('export-layout','Second/unsafe.ini','--app','App',reject=True)
+        assert not (second/'unsafe.ini').exists()
+        (second/name).unlink()
     exe_bytes = old_exe.read_bytes()
     old_exe.write_bytes(exe_bytes.replace(b'ShareYLayout',b'MissingField'))
     run('check-layout','after.ini','--app','App',reject=True)

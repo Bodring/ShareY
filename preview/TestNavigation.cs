@@ -211,13 +211,13 @@ namespace ShareYPreview {
             }finally{Size=savedSize;Navigate("settings");await until(()=>!systemWaiting);Refresh();}
             var savedDetails=startupDetails;
             try{
-                SystemInfo(2,0,@"C:\QA\Preview A\ShareY Preview.exe");Refresh();
+                SystemInfo(2,0,@"C:\QA\ShareY A\ShareY.exe");Refresh();
                 check(startupDetails&&spots.Any(s=>s.id=="replace-launch"),"New startup conflict opens the details");
                 FocusSpot(spots.Single(s=>s.id=="launch-info"));key(Keys.Enter);Refresh();
-                SystemInfo(2,0,@"C:\QA\Preview A\ShareY Preview.exe");Refresh();
-                check(!startupDetails&&spots.Single(s=>s.id=="launch-info").name.Contains(T("Указана другая копия Preview"))&&
+                SystemInfo(2,0,@"C:\QA\ShareY A\ShareY.exe");Refresh();
+                check(!startupDetails&&spots.Single(s=>s.id=="launch-info").name.Contains(T("Указана другая копия ShareY"))&&
                     !spots.Any(s=>s.id=="replace-launch"),"Keyboard collapse survives status refresh and keeps conflict visible");
-                SystemInfo(2,0,@"C:\QA\Preview B\ShareY Preview.exe");Refresh();
+                SystemInfo(2,0,@"C:\QA\ShareY B\ShareY.exe");Refresh();
                 check(startupDetails&&spots.Any(s=>s.id=="replace-launch"),"A different startup conflict reopens the details");
             }finally{
                 startupDetails=savedDetails;QuerySystem();await until(()=>!systemWaiting);Refresh();

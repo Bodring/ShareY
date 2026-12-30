@@ -10,7 +10,7 @@ if($Mode -eq 'Tree'){
 $target=Join-Path $work 'run'
 $env:SHAREY_QA_ACCESS_PROBE='1'
 $client=(Get-Process -Id $PID).Path
-$hostApp=Start-Process -FilePath "$target/ShareY Preview.exe" -WorkingDirectory $target -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+$hostApp=Start-Process -FilePath "$target/ShareY.exe" -WorkingDirectory $target -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
 $signal=Join-Path $work "qa/access-$($hostApp.Id)"
 try{
  $watch=[Diagnostics.Stopwatch]::StartNew()

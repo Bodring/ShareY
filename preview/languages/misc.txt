@@ -95,7 +95,7 @@ GIF записывается без звука|GIF recordings are silent|GIF ohn
 Запись области|Record area|Bereich aufnehmen|Grabar área|Enregistrer une zone|区域录制
 Файлы в галерее|Gallery files|Galeriedateien|Archivos en galería|Fichiers de la galerie|图库文件
 Контекстное меню|Context menu|Kontextmenü|Menú contextual|Menu contextuel|上下文菜单
-Настройки Preview сохраняются автоматически. Расширенные параметры доступны в классическом окне.|Preview settings save automatically. Advanced settings are in the classic window.|Preview speichert automatisch. Weitere Optionen im klassischen Fenster.|Los ajustes de Preview se guardan solos. Más opciones en la ventana clásica.|Preview enregistre les réglages automatiquement. Les options avancées sont dans la fenêtre classique.|预览版会自动保存设置。高级选项位于经典窗口中。
+Настройки ShareY сохраняются автоматически. Расширенные параметры доступны в классическом окне.|ShareY settings save automatically. Advanced settings are in the classic window.|ShareY speichert automatisch. Weitere Optionen im klassischen Fenster.|Los ajustes de ShareY se guardan solos. Más opciones en la ventana clásica.|ShareY enregistre les réglages automatiquement. Les options avancées sont dans la fenêtre classique.|ShareY 会自动保存设置。高级选项位于经典窗口中。
 Выбрать цвет|Pick color|Farbe wählen|Elegir color|Choisir la couleur|取色
 Перетащите или нажмите Alt + ↑ / ↓|Drag or press Alt + ↑ / ↓|Ziehen oder Alt + ↑ / ↓|Arrastra o pulsa Alt + ↑ / ↓|Glisser ou Alt + ↑ / ↓|拖动或按 Alt + ↑ / ↓
 Общие настройки всегда доступны|General settings stay visible|Allgemeine Einstellungen bleiben sichtbar|Los ajustes generales siguen visibles|Les réglages généraux restent visibles|常规设置始终可用
@@ -103,7 +103,7 @@ GIF записывается без звука|GIF recordings are silent|GIF ohn
 Меняйте порядок мышью или клавишами Alt + ↑ / ↓. Скрытые пункты можно найти через Ctrl + K.|Drag or use Alt + ↑ / ↓ to reorder. Find hidden items with Ctrl + K.|Mit Maus oder Alt + ↑ / ↓ sortieren. Strg + K findet ausgeblendete Einträge.|Arrastra o usa Alt + ↑ / ↓ para ordenar. Ctrl + K busca elementos ocultos.|Glissez ou utilisez Alt + ↑ / ↓ pour trier. Ctrl + K trouve les éléments masqués.|拖动或按 Alt + ↑ / ↓ 排序。Ctrl + K 可查找隐藏的项目。
 Плотность интерфейса|Interface density|Oberflächendichte|Densidad de interfaz|Densité d’interface|界面密度
 Привязка к этой папке|Linked to this folder|An diesen Ordner gebunden|Vinculado a esta carpeta|Lié à ce dossier|已绑定此文件夹
-Указана другая копия Preview|Another Preview copy selected|Andere Preview-Kopie gewählt|Otra copia de Preview seleccionada|Autre copie Preview sélectionnée|已指定其他预览版副本
+Указана другая копия ShareY|Another ShareY copy selected|Andere ShareY-Kopie gewählt|Otra copia de ShareY seleccionada|Autre copie ShareY sélectionnée|已指定其他 ShareY 副本
 Запись занята другой командой|Another command uses this entry|Eintrag anderweitig belegt|Otra orden usa esta entrada|Entrée occupée par une autre commande|此项已由其他命令占用
 Не удалось прочитать запись|Cannot read entry|Eintrag nicht lesbar|No se puede leer la entrada|Entrée illisible|无法读取条目
 Слишком длинный путь|Path too long|Pfad zu lang|Ruta demasiado larga|Chemin trop long|路径过长
@@ -118,10 +118,10 @@ GIF записывается без звука|GIF recordings are silent|GIF ohn
 Кодирование PNG|PNG encoding|PNG-Kodierung|Codificación PNG|Encodage PNG|PNG 编码
 Файл записан|File written|Datei geschrieben|Archivo guardado|Fichier enregistré|文件已写入
 мс|ms|ms|ms|ms|毫秒
-Папки Preview|Preview folders|Preview-Ordner|Carpetas de Preview|Dossiers de Preview|预览版文件夹
+Папки ShareY|ShareY folders|ShareY-Ordner|Carpetas de ShareY|Dossiers de ShareY|ShareY 文件夹
 Открыть Data|Open Data|Data öffnen|Abrir Data|Ouvrir Data|打开 Data
 Отдельный профиль рядом с приложением.|Separate profile next to the app.|Eigenes Profil beim Programm.|Perfil propio junto a la aplicación.|Profil séparé à côté de l’application.|独立配置位于应用旁。
-Сменить копию Preview?|Switch Preview copies?|Preview-Kopie wechseln?|¿Cambiar copia de Preview?|Changer de copie Preview ?|切换预览版副本？
+Сменить копию ShareY?|Switch ShareY copies?|ShareY-Kopie wechseln?|¿Cambiar copia de ShareY?|Changer de copie ShareY ?|切换 ShareY 副本？
 с окном «Захват»|with Capture open|mit Aufnahmefenster|con Captura abierta|avec Capture ouverte|打开截图窗口
 в трее|in the tray|im Infobereich|en la bandeja|dans la zone de notification|在托盘中
 Применить настройки?|Apply settings?|Einstellungen anwenden?|¿Aplicar ajustes?|Appliquer les réglages ?|应用设置？
@@ -134,4 +134,4 @@ ShareY не меняет нераспознанную команду.|An unknown
 Папки, горячие клавиши, профили, автозапуск и подключения сохранятся.|Folders, shortcuts, profiles, startup and connections will be preserved.|Ordner, Tastenkürzel, Profile, Autostart und Verbindungen bleiben erhalten.|Se mantienen carpetas, atajos, perfiles, inicio y conexiones.|Les dossiers, raccourcis, profils, démarrage et connexions sont conservés.|文件夹、快捷键、配置、启动和连接设置将保留。
 Показать поля INI|Show INI fields|INI-Felder anzeigen|Ver campos INI|Voir les champs INI|显示 INI 字段
 При входе в Windows будет запускаться эта копия|Windows will start this copy at sign-in|Bei der Anmeldung startet diese Kopie|Windows iniciará esta copia al entrar|Windows lancera cette copie à la connexion|登录 Windows 时将启动此副本
-Дополнительные инструменты доступны в классическом окне Preview.|More tools are available in the classic Preview window.|Weitere Werkzeuge im klassischen Preview-Fenster.|Hay más herramientas en la ventana clásica.|Autres outils dans la fenêtre classique de Preview.|其他工具位于预览版经典窗口。
+Дополнительные инструменты доступны в классическом окне ShareY.|More tools are available in the classic ShareY window.|Weitere Werkzeuge im klassischen ShareY-Fenster.|Hay más herramientas en la ventana clásica.|Autres outils dans la fenêtre classique de ShareY.|其他工具位于 ShareY 经典窗口。

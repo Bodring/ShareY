@@ -5,13 +5,13 @@ $ErrorActionPreference='Stop'
 $Work=(Resolve-Path -LiteralPath $Work).Path
 foreach($marker in 'flavor.txt','preview4.variant'){
  if((Get-Content -LiteralPath (Join-Path $Work $marker) -Raw).Trim() -ne 'test'){
-  throw 'Only an isolated Preview 4 test host can be used'
+  throw 'Only an isolated ShareY 1.0.0 test host can be used'
  }
 }
 $busy=$null
 if([Threading.Mutex]::TryOpenExisting('Local\ShareY_Preview_104_SideBySide_QA',[ref]$busy)){
  $busy.Dispose()
- throw 'Finish the current Preview 4 test first'
+ throw 'Finish the current ShareY test first'
 }
 $pack=Join-Path $Work 'run\engine\Classic.syi'
 $bytes=[IO.File]::ReadAllBytes($pack)
@@ -30,7 +30,7 @@ try{
   $folder=(New-Item -ItemType Directory -Path (Join-Path $parent $case)).FullName
   $run=(New-Item -ItemType Directory -Path "$folder\run").FullName
   Copy-Item -LiteralPath "$Work\flavor.txt","$Work\preview4.variant" -Destination $folder
-  foreach($item in 'ShareY Preview.exe','ShareY Preview.exe.config','ShareY.Core.dll','Fonts','IconPacks'){
+  foreach($item in 'ShareY.exe','ShareY.exe.config','ShareY.Core.dll','Fonts','IconPacks'){
    Copy-Item -LiteralPath (Join-Path "$Work\run" $item) -Destination $run -Recurse
   }
   $engine=(New-Item -ItemType Directory -Path "$run\engine").FullName

@@ -52,6 +52,37 @@ static void truncated(LPCWSTR path){
     ProjectFrame bad={0};
     CHECK(!ed.loadFile(L"broken.sharey",&bad)&&!bad.owner);
 }
+static void projectPixels(void){
+    ProjectWrite saveAlpha=(ProjectWrite)GetProcAddress(ed.projectDLL,"projectWritePng");
+    CHECK(saveAlpha);
+    // Odd width and more than 512 KiB of unfiltered input exercise block
+    // boundaries. Include straight RGB behind fully transparent pixels.
+    enum { W=513,H=263 };
+    DWORD *pixels=malloc(W*H*sizeof(*pixels));CHECK(pixels);
+    for(UINT i=0;i<W*H;i++)pixels[i]=i*2654435761u+0x0055aabbu;
+    ProjectFrame src={.width=W,.height=H,.pixels=pixels};
+    for(int alpha=0;alpha<=1;alpha++){
+        ProjectWrite save=alpha?saveAlpha:ed.saveFile;
+        CHECK(save(L"input.sharey",&src));
+        ProjectFrame doc={0};
+        CHECK(ed.loadFile(L"input.sharey",&doc)&&doc.width==W&&doc.height==H&&!doc.count);
+        for(UINT i=0;i<W*H;i++){
+            DWORD original=i*2654435761u+0x0055aabbu;
+            CHECK(pixels[i]==original&&doc.pixels[i]==(original|(alpha?0:0xff000000u)));
+        }
+        CHECK(save(L"unchanged.sharey",&doc));
+        ed.closeFile(&doc);CHECK(!doc.owner&&!doc.pixels);
+        FILE *a=_wfopen(L"input.sharey",L"rb"),*b=_wfopen(L"unchanged.sharey",L"rb");
+        CHECK(a&&b);
+        for(;;){
+            int ch=fgetc(a);CHECK(ch==fgetc(b));
+            if(ch==EOF)break;
+        }
+        CHECK(feof(a)&&feof(b));fclose(a);fclose(b);
+    }
+    free(pixels);
+    puts("Straight RGBA and opaque BGRA, immutable input, exact project resave OK");
+}
 static void nativeProject(void){
     stopEarly();
     projectView=(RECT){0};session=(Session){.cmd=SY_REGION,.width=320,.height=240};
@@ -59,6 +90,7 @@ static void nativeProject(void){
     for(int i=0;i<320*240;i++)source[i]=0x4499cc;
     shot.ctl=&session;shot.bgra=source;shot.haveFrame=TRUE;shot.decision=(HANDLE)1;
     CHECK(projectModule());
+    projectPixels();
     ed.kind=3;shot.start=(POINT){20,20};shot.last=(POINT){300,220};
     shot.review=shot.down=TRUE;shot.mark=selectionMark();ed.shapeBase=selectionRect();
     POINT path[]={{20,20},{300,20},{240,220},{20,120}};

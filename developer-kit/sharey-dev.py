@@ -1,4 +1,4 @@
-"""Local development for ShareY Preview 4. No network, no runtime dependency on Python."""
+"""Local development for ShareY 1.0.0 and Preview 4. No network, no runtime dependency on Python."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -12,6 +12,7 @@ import unicodedata
 import zipfile
 
 KIT = Path(__file__).resolve().parent
+HOSTS = ('ShareY.exe', 'ShareY Preview.exe')
 QUICK = ('annotate', 'ocr', 'qr', 'repeat')
 SIDEBAR = ('label', 'record', 'gallery', 'picker')
 SECTIONS = ('settings', 'region', 'after', 'binds', 'format', 'files', 'profiles',
@@ -187,13 +188,19 @@ def build(directory, out):
     print(name, row['version'], row['sha256'], out)
 
 
+def host_exe(app):
+    found = [app / name for name in HOSTS if os.path.lexists(app / name)]
+    require(len(found) == 1, 'Expected exactly one ShareY.exe or ShareY Preview.exe')
+    return plain(found[0])
+
+
 def target(app):
     app = plain(app.absolute(), True)
     require(app.drive and not app.drive.startswith('\\'), 'Use a local copy')
-    plain(app / 'ShareY Preview.exe')
+    host_exe(app)
     core = plain(app / 'ShareY.Core.dll')
     require(core.stat().st_size < LIMIT and
-            'ShareY_Preview_104_SideBySide'.encode('utf-16-le') in core.read_bytes(), 'Expected Preview 4')
+            'ShareY_Preview_104_SideBySide'.encode('utf-16-le') in core.read_bytes(), 'Expected ShareY 1.0.0 or Preview 4')
     root = app / 'Modules'
     rows = {'layout': {'api':'1'}}
     if os.path.lexists(root):
@@ -218,7 +225,7 @@ def verify_modules(root, rows):
 def ensure_version(root, rows):
     # The first Preview 4 only understands the quick and sidebar fields.
     if rows['layout']['api'] == '2' or 'hidpi' in rows['layout'].get('quick', '').split(','):
-        exe = plain(root.parent / 'ShareY Preview.exe')
+        exe = host_exe(root.parent)
         require(exe.stat().st_size < LIMIT and b'\x0cShareYLayout\x012\x00\x00' in exe.read_bytes(),
                 'Layout 2 requires ShareY Preview 4 Update 1 or newer')
 
@@ -227,6 +234,8 @@ def save_snapshot(out, root, layout):
     # Never put a snapshot into the binary tree or its private Data directory.
     require(out.suffix.lower() == '.ini' and not out.resolve().is_relative_to(root.parent.resolve()),
             'Choose an external .ini file')
+    require(not any(os.path.lexists(parent / name) for parent in out.resolve().parents for name in HOSTS),
+            'Choose a file outside all ShareY installations')
     with out.open('xb') as f:
         f.write(dump({'layout': layout}))
 

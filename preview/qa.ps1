@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Push-Location -LiteralPath $Work
 try {
 if((Get-Content ./flavor.txt -Raw).Trim() -ne 'test'){throw 'Build the test host with -Shell -Test first'}
-$app=(Resolve-Path -LiteralPath 'run/ShareY Preview.exe').Path
+$app=(Resolve-Path -LiteralPath 'run/ShareY.exe').Path
 $target=(Resolve-Path -LiteralPath run).Path
 New-Item -ItemType Directory -Path run/Data/QA,qa -Force|Out-Null
 foreach($log in @('run/Data/qa-errors.txt','qa/steps.txt')){

@@ -118,7 +118,7 @@ namespace ShareYPreview {
             UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)})?.Dispose();
     }
     private void ShowExtensionFiles(int i){
-        if(!ExtensionReady(i))throw new ApplicationException("Папка расширения недоступна. Проверьте файлы Preview.");
+        if(!ExtensionReady(i))throw new ApplicationException("Папка расширения недоступна. Проверьте файлы ShareY.");
         string entry=ExtensionSelection(i);
 #if PREVIEW_TEST
         if(Program.Quiet){browserOpens.Add(entry);return;}
@@ -133,7 +133,7 @@ namespace ShareYPreview {
             try{
                 bool remove=command=="disconnect";
                 if(command!="info"&&!remove&&!ExtensionReady(index)){
-                    Warn(T("Папка расширения недоступна. Проверьте файлы Preview."));return;
+                    Warn(T("Папка расширения недоступна. Проверьте файлы ShareY."));return;
                 }
                 string state=await BrowserConnection(index,command);
                 browserStates[index]=state;

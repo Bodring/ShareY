@@ -10,7 +10,7 @@ $refs='mscorlib','System','System.Core','System.Drawing' | ForEach-Object {"/r:$
 $patterns=(Resolve-Path "$PSScriptRoot/../src/tests/QRPatterns.h").Path
 $lab=(New-Item -ItemType Directory -Path "$work/qr-$([Guid]::NewGuid().ToString('N'))").FullName
 New-Item -ItemType Directory -Path "$lab/engine" | Out-Null
-foreach($file in 'ShareY Preview.exe','ShareY.Core.dll','engine/GalleryWorker.exe','engine/ImageExport.dll'){
+foreach($file in 'ShareY.exe','ShareY.Core.dll','engine/GalleryWorker.exe','engine/ImageExport.dll'){
     Copy-Item -LiteralPath "$work/run/$file" -Destination "$lab/$file"
 }
 dotnet $compiler.FullName /nologo /langversion:latest /noconfig /nostdlib /platform:x64 /optimize+ "/out:$lab/QrBench.exe" @refs "$PSScriptRoot/QrBench.cs"

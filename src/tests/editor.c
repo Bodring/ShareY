@@ -149,6 +149,32 @@ static void effects(void){
     }
     puts("Spotlight union, shared strength and rotated sampling effects in both export paths OK");
 }
+static void immutableEffects(void){
+    // Compare the in-place export against a separate immutable preview.
+    // The four corners force sparse samples; two overlap and must both
+    // see the image from before the cover, irrespective of layer order.
+    DWORD *saved=malloc(sizeof(source));CHECK(saved);
+    memcpy(saved,source,sizeof(source));
+    for(unsigned i=0;i<W*H;i++)source[i]=0xff000000|((i*2654435761u)>>8);
+    for(int pass=0;pass<5;pass++){
+        scene();
+        if(pass==1)ed.list[ed.n++]=(Mark){.tool=5,.b={W,H},.style={.fill=RGB(88,77,55),.fillAlpha=255}};
+        if(pass==2||pass==3)ed.list[ed.n++]=(Mark){.tool=19,.b={W,H},.style={.amount=50}};
+        if(pass==3)ed.list[ed.n++]=(Mark){.tool=20,.b={W,H},.style={.amount=7}};
+        for(int j=0;j<4;j++){
+            int x=j&1?W-77:0,y=j&2?H-51:0;
+            ed.list[ed.n++]=(Mark){.tool=j&1?19:20,.a={x,y},.b={x+77,y+51},.style={.amount=13}};
+        }
+        ed.list[ed.n++]=(Mark){.tool=19,.a={8,11},.b={99,67},.style={.amount=12},.angle=pass==4?.12:0};
+        ed.list[ed.n++]=(Mark){.tool=20,.a={W-80,H-63},.b={W-5,H-8},.style={.amount=10}};
+        DWORD *expected=pixels();CHECK(makeScratch(&other,lb.desktop,NULL));
+        memcpy(other.c.pixels,source,sizeof(source));
+        CHECK(renderAnnotations(&other,lb.desktop));
+        CHECK(!memcmp(expected,other.c.pixels,sizeof(source)));
+    }
+    memcpy(source,saved,sizeof(source));free(saved);
+    puts("Immutable blur and mosaic samples: disjoint, sparse, covered, repeated, rotated OK");
+}
 static DWORD backdrop(int k,int x,int y){
     if(k==1)return 0xff000000u|((80+(x/6))<<16)|((40+y/3)<<8)|90;
     if(k==2&&y==165)return 0xffbaff08;
@@ -556,6 +582,6 @@ static void capacity(void){
 int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff000000|((i*7919u+0x83911f)&0xffffff);
-    groups();turns();effects();eraserTests();damageTests();toolsAndStyles();transparentPaste();capacity();editorHistory();editorBand();editorScanChecks();rulerTests();loupe();viewAndSettings();
+    groups();turns();effects();immutableEffects();eraserTests();damageTests();toolsAndStyles();transparentPaste();capacity();editorHistory();editorBand();editorScanChecks();rulerTests();loupe();viewAndSettings();
     studioEnd();dropScratch(&result);dropScratch(&other);return 0;
 }

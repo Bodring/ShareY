@@ -73,7 +73,8 @@ internal sealed class StudioDocument {
         for(var parent=new DirectoryInfo(Path.GetDirectoryName(full));parent!=null;parent=parent.Parent){
             if((parent.Attributes&(FileAttributes.ReparsePoint|FileAttributes.Offline|FileAttributes.Device))!=0)
                 throw new InvalidDataException("Выберите обычную локальную папку.");
-            if(export&&File.Exists(Path.Combine(parent.FullName,"ShareY Preview.exe")))
+            if(export&&(File.Exists(Path.Combine(parent.FullName,"ShareY.exe"))||
+                        File.Exists(Path.Combine(parent.FullName,"ShareY Preview.exe"))))
                 throw new InvalidDataException("Сохраните INI за пределами папки программы.");
         }
         if(File.Exists(full)&&(File.GetAttributes(full)&(FileAttributes.ReparsePoint|FileAttributes.Offline|FileAttributes.Device))!=0)

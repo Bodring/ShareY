@@ -106,6 +106,39 @@ def rgb(raw):
     return b''.join(raw[i:i+3][::-1] for i in range(0, len(raw), 4))
 
 
+def display_png(raw, width, height, stride, level, fail=False):
+    storage = c.create_string_buffer(raw)
+    data, size = c.c_void_p(), c.c_int()
+    result = dll.imageDisplayPng(storage, width, height, stride, len(raw),
+                                 level, 3779, 5669, c.byref(data), c.byref(size))
+    if fail:
+        assert result and not data.value and not size.value
+        return
+    assert not result and data.value and size.value > 0
+    try:
+        assert query(data.value).protection == 2
+        png = c.string_at(data, size.value)
+        assert b'gAMA'+struct.pack('>I', 45455) in png
+        assert b'pHYs'+struct.pack('>IIB', 3779, 5669, 1) in png
+        return decode(png)
+    finally:
+        assert c.windll.kernel32.VirtualFree(data, 0, 0x8000)
+
+
+# Only the last pixel is translucent. Scan past the first row while
+# ignoring padding, and keep GDI+ rounding distinct from capture math.
+display = bytes((3, 2, 1, 255, 6, 5, 4, 255, 0, 0, 0, 0, 7, 8, 9, 255, 1, 0, 2, 2))
+for level in range(10):
+    assert display_png(display, 2, 2, 12, level) == (
+        2, 2, bytes((1, 2, 3, 255, 4, 5, 6, 255, 9, 8, 7, 255, 255, 0, 127, 2)))
+    assert display_png(display[:-1]+b'\xff', 2, 2, 12, level) == (
+        2, 2, bytes((1, 2, 3, 4, 5, 6, 9, 8, 7, 2, 0, 1)))
+display_png(display[:-1], 2, 2, 12, 1, fail=True)
+display_png(display, 2, 2, 7, 1, fail=True)
+display_png(display, 2, 2, 12, 10, fail=True)
+print('Manual PNG: PArgb rounding, alpha, density, RGB fast path, padding and bounds OK')
+
+
 for w, h in ((1, 1), (1, 1025), (62, 19), (327, 211), (65535, 1)):
     for raw in (rng.randbytes(4*w*h), b'\x07\x0a\xff\x00' * (w*h)):
         source = Pixels(w, h, raw)

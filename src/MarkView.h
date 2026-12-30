@@ -51,9 +51,9 @@ static BOOL viewWheel(HWND w,POINT pt,int delta,WPARAM flags){
     }
     return TRUE;
 }
-static void paintView(HDC dc,RECT r){
+static void paintViewLayers(HDC dc,RECT r,const RECT *extents){
     int z=viewScale();
-    if(!inProject()&&z==1){paintEarly(dc,r);return;}
+    if(!inProject()&&z==1){paintEarly(dc,r,extents);return;}
     if(inProject()){SetDCBrushColor(dc,shot.paper);FillRect(dc,&r,GetStockObject(DC_BRUSH));}
     POINT a=viewPoint((POINT){r.left,r.top}),b=viewPoint((POINT){r.right+z-1,r.bottom+z-1});
     a.x=max(0,a.x);a.y=max(0,a.y);
@@ -67,7 +67,7 @@ static void paintView(HDC dc,RECT r){
         if(saved){
             if(OffsetViewportOrgEx(dc,-ed.pan.x,-ed.pan.y,NULL)&&
                IntersectClipRect(dc,src.left,src.top,src.right,src.bottom)!=ERROR){
-                paintEarly(dc,src);
+                paintEarly(dc,src,extents);
                 RestoreDC(dc,saved);return;
             }
             RestoreDC(dc,saved);
@@ -78,7 +78,7 @@ static void paintView(HDC dc,RECT r){
     if(bmp){
         HGDIOBJ old=SelectObject(tile,bmp);
         SetViewportOrgEx(tile,-a.x,-a.y,NULL);
-        paintEarly(tile,src);
+        paintEarly(tile,src,extents);
         SetViewportOrgEx(tile,0,0,NULL);
         POINT out=viewPixel(a);
         int mode=SetStretchBltMode(dc,COLORONCOLOR);
@@ -87,3 +87,4 @@ static void paintView(HDC dc,RECT r){
     }
     if(tile)DeleteDC(tile);
 }
+static inline void paintView(HDC dc,RECT r){paintViewLayers(dc,r,NULL);}

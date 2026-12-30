@@ -1,4 +1,6 @@
-"""Measure independent, clean archive copies. Only address windows owned by the new PID."""
+"""Measure independent, clean archive copies. Only address windows owned by the new PID.
+
+Usage: measure-native.py 1.0.0 ROUNDS --from DIRECTORY (also accepts 3 or 4)."""
 from pathlib import Path
 import ctypes as ct, ctypes.wintypes as wt
 import shutil, csv, time, subprocess, sys, zipfile, hashlib, uuid, statistics, os
@@ -63,7 +65,7 @@ def window_resources(pid):
         return result
     finally:k.CloseHandle(P(h))
 
-def window(pid,caption='ShareY Preview'):
+def window(pid,caption='ShareY'):
     handles=[]
     @ct.WINFUNCTYPE(wt.BOOL,P,P)
     def visit(h,data):
@@ -82,9 +84,9 @@ def wait_for(fn,timeout=15):
     raise TimeoutError(fn)
 def many_commands(dev,app,workroot):
     """Populate only a fresh benchmark. Never run or distribute the extra copies."""
-    import runpy
+    import re, runpy
     kit=runpy.run_path(str(dev),run_name='sharey_local_kit')
-    if (not workroot.is_relative_to(work) or not workroot.name.startswith('bench-4-') or
+    if (not workroot.is_relative_to(work) or not re.fullmatch(r'bench-(?:4|1[.]0[.]0)-[0-9a-f]{6}',workroot.name) or
         not app.resolve().is_relative_to(workroot) or (app/'Data').exists()):
         raise ValueError('Expected an unopened benchmark')
     modules=kit['plain'](app/'Modules',True)
@@ -125,15 +127,23 @@ def many_commands(dev,app,workroot):
 
 
 def bench(ver,rounds,full):
-    assert ver in (3,4)
-    release=out/f'Preview-1.0.0-{ver}'
+    if ver not in (3,4,'1.0.0'):raise ValueError('Expected 3, 4 or 1.0.0')
+    stable=ver=='1.0.0'
+    release=out/('1.0.0' if stable else f'Preview-1.0.0-{ver}')
     if '--from' in sys.argv:
         release=Path(sys.argv[sys.argv.index('--from')+1]).resolve(strict=True)
-        if not (release.is_relative_to(work) or release.is_relative_to(out)):raise ValueError('Choose a local Preview build')
+        if not (release.is_relative_to(work) or release.is_relative_to(out)):raise ValueError('Choose a local ShareY build')
     archive=release/f'ShareY-Preview-1.0.0-{ver}-win-x64.zip'
+    current=release/'ShareY-1.0.0-win-x64.zip'
+    if stable or (ver==4 and '--from' in sys.argv and not archive.exists() and current.is_file()):
+        archive=current
+        stable=True
+        ver=4  # Shared shell protocol, tray class and mutex with Preview 4.
+    version='1.0.0' if stable else ver
+    caption='ShareY' if stable else 'ShareY Preview'
     sha=hashlib.sha256(archive.read_bytes()).hexdigest().upper()
     if sha!=(release/'SHA256.txt').read_text().split()[0]:raise RuntimeError('zip mismatch')
-    root=work/('bench-'+str(ver)+'-'+uuid.uuid4().hex[:6])
+    root=work/('bench-'+str(version)+'-'+uuid.uuid4().hex[:6])
     root.mkdir()
     print(root,flush=True)
     viewer_series='--stress-views' in sys.argv
@@ -143,13 +153,13 @@ def bench(ver,rounds,full):
         limit=int(sys.argv[sys.argv.index('--viewer-count')+1])
         if (not viewer_series or ver!=4 or limit%25 or limit<25 or limit>2500 or full or
             any(v in sys.argv for v in ('--example','--exercise','--appearance','--capture-only','--cycles'))):
-            raise ValueError('Use --stress-views --viewer-count 25..2500 (multiple of 25) alone with Preview 4')
+            raise ValueError('Use --stress-views --viewer-count 25..2500 (multiple of 25) alone with Preview 4 or 1.0.0')
     views='--views' in sys.argv or viewer_series
     exercise='--exercise' in sys.argv
     sample='--example' in sys.argv or exercise
     many='--many-tools' in sys.argv
     if many and (not exercise or ver!=4):
-        raise ValueError('--many-tools requires --exercise with Preview 4')
+        raise ValueError('--many-tools requires --exercise with Preview 4 or 1.0.0')
     if sample:
         assert ver==4
         dev=here.parent/'developer-kit/sharey-dev.py'
@@ -165,7 +175,7 @@ def bench(ver,rounds,full):
     assert not large or (ver==4 and not exercise and not views)
     tray_cycles='--tray-cycles' in sys.argv
     if tray_cycles and (ver!=4 or sample or views or '--capture-only' in sys.argv or '--cycles' in sys.argv or full):
-        raise ValueError('Use --tray-cycles alone or with --large or --library-only on Preview 4')
+        raise ValueError('Use --tray-cycles alone or with --large or --library-only on Preview 4 or 1.0.0')
     fixture=work/('on-disk-12500' if large else 'test/run/Data/QA')
     count=12500 if large else 1250
     assert len(list(fixture.iterdir()))==count
@@ -178,7 +188,7 @@ def bench(ver,rounds,full):
     def alone():
         handle=k.OpenMutexW(0x100000,False,fr'Local\ShareY_Preview_10{ver}_SideBySide')
         if handle:k.CloseHandle(P(handle))
-        if handle or u.FindWindowW(name,None):raise RuntimeError('preview already running')
+        if handle or u.FindWindowW(name,None):raise RuntimeError('ShareY already running')
     alone()
     with (root/'memory.csv').open('x',encoding='utf-8-sig',newline='') as stream:
         table=csv.writer(stream,delimiter=';')
@@ -189,7 +199,7 @@ def bench(ver,rounds,full):
                 home=root/f'{folder.name}-{i}'
                 with zipfile.ZipFile(archive) as z:
                     z.extractall(home)
-                app=next(home.glob('*/ShareY Preview.exe'))
+                app=home/'ShareY 1.0.0'/'ShareY.exe' if stable else next(home.glob('*/ShareY Preview.exe'))
                 if sample:
                     subprocess.run([sys.executable,dev,'add-local',root/'sample.zip','--trust-local','--app',app.parent],
                                    check=True,stdout=subprocess.DEVNULL)
@@ -207,21 +217,21 @@ def bench(ver,rounds,full):
                 try:
                     def find():
                         if p.poll() is not None:raise RuntimeError(f'exit {p.returncode}')
-                        target=u.FindWindowW(name,"ShareY Preview")
+                        target=u.FindWindowW(name,caption)
                         return target if owned(target,p.pid) else None
                     tray=wait_for(find)
                     def measure(state,delay=3,visible=False,tool=False):
                         time.sleep(delay)
                         if (profile/'Preview.log').exists():raise RuntimeError('shell error')
                         if visible:
-                            hwnd=wait_for(lambda:window(p.pid))
+                            hwnd=wait_for(lambda:window(p.pid,caption))
                             r=wt.RECT();u.GetClientRect(P(hwnd),ct.byref(r))
                             if abs(r.right-w)>2 or abs(r.bottom-h)>2:raise RuntimeError(f'size {r.right}x{r.bottom} vs {w}x{h}')
-                        elif window(p.pid):raise RuntimeError('still open')
+                        elif window(p.pid,caption):raise RuntimeError('still open')
                         stats=memory(p.pid)
                         ws,private=[round(sum(row[j] for row in stats)/1048576,2) for j in (1,2)]
                         browsers=sum('webview' in row[0].lower() for row in stats)
-                        row=[ver,count if folder==fixture else 0,state,i,ws,private,len(stats),browsers,f'{primary[0]}×{primary[1]}, {dpi} DPI, {w}×{h}, M1, {delay} s',','.join(v[0] for v in stats)]
+                        row=[version,count if folder==fixture else 0,state,i,ws,private,len(stats),browsers,f'{primary[0]}×{primary[1]}, {dpi} DPI, {w}×{h}, M1, {delay} s',','.join(v[0] for v in stats)]
                         print(*row[:-1],flush=True)
                         if extended:
                             counts=window_resources(p.pid)
@@ -231,12 +241,12 @@ def bench(ver,rounds,full):
                         table.writerow(row);stream.flush()
                         if tool:
                             print('Worker MiB',*[round(ws/1048576,2) for file,ws,_ in stats if file=='tool.exe'],flush=True)
-                        if ver==4 and (browsers or len(stats)!=1+int(tool)):raise RuntimeError('Unexpected child process in Preview 4')
+                        if ver==4 and (browsers or len(stats)!=1+int(tool)):raise RuntimeError('Unexpected child process')
                         if ver==3 and visible and not browsers:raise RuntimeError('Browser did not start')
                     measure('Старт в трей')
                     def show(cmd):
                         post(tray,p.pid,0x8021,cmd)
-                        target=wait_for(lambda:window(p.pid))
+                        target=wait_for(lambda:window(p.pid,caption))
                         if not owned(target,p.pid) or target==tray:raise RuntimeError('window mismatch')
                         u.SetWindowPos(P(target),P(1),0,0,0,0,0x13)
                         return target
@@ -277,7 +287,7 @@ def bench(ver,rounds,full):
                             measure('Просмотр после 30 с ожидания',27,True)
                             if extended:
                                 post(hwnd,p.pid,0x112,0xF060)
-                                wait_for(lambda:not window(p.pid))
+                                wait_for(lambda:not window(p.pid,caption))
                                 measure('Трей после просмотров',5)
                                 hwnd=show(108)
                                 measure('Возврат после просмотров',5,True)
@@ -286,7 +296,7 @@ def bench(ver,rounds,full):
                             measure('После 10 открытий и закрытий просмотра',5,True)
                     if '--capture-only' in sys.argv or views or exercise:
                         post(hwnd,p.pid,0x112,0xF060)
-                        wait_for(lambda:not window(p.pid))
+                        wait_for(lambda:not window(p.pid,caption))
                         continue
                     show(108)
                     if large:
@@ -311,14 +321,14 @@ def bench(ver,rounds,full):
                             else:time.sleep(1.5)
                     time.sleep(.75)
                     post(hwnd,p.pid,0x112,0xF060)
-                    wait_for(lambda:not window(p.pid))
+                    wait_for(lambda:not window(p.pid,caption))
                     measure('Трей через 5 с',5)
                     if full:measure('Трей через 60 с',55)
                     hwnd=show(108);measure('Повторное открытие',5,True)
                     if tray_cycles:
                         for n in range(2,11):
                             post(hwnd,p.pid,0x112,0xF060)
-                            wait_for(lambda:not window(p.pid))
+                            wait_for(lambda:not window(p.pid,caption))
                             measure('Трей × '+str(n),5)
                             hwnd=show(108)
                             measure('Повторное открытие × '+str(n),5,True)
@@ -327,7 +337,7 @@ def bench(ver,rounds,full):
                     try:p.wait(12)
                     except subprocess.TimeoutExpired:
                         # This is our private child process handle, never a name or a reused PID.
-                        if not owned(tray,p.pid) and not window(p.pid):
+                        if not owned(tray,p.pid) and not window(p.pid,caption):
                             print('Warning: process outlived all windows',flush=True)
                             p.terminate()
                             p.wait(8)
@@ -337,4 +347,4 @@ def bench(ver,rounds,full):
                 time.sleep(.3)
     print('DONE',root,sha)
 if __name__=='__main__':
-    bench(int(sys.argv[1]),int(sys.argv[2]),'--long' in sys.argv)
+    bench('1.0.0' if sys.argv[1]=='1.0.0' else int(sys.argv[1]),int(sys.argv[2]),'--long' in sys.argv)

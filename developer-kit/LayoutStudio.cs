@@ -429,8 +429,12 @@ internal sealed partial class LayoutStudio : Form {
             }
             string app=Path.Combine(lab,"App"),active=Path.Combine(lab,"active.ini");
             Directory.CreateDirectory(app);
-            File.WriteAllText(Path.Combine(app,"ShareY Preview.exe"),"test marker",utf8);
-            check(rejects(()=>doc.Save(active))&&rejects(()=>doc.Save(Path.Combine(app,"unsafe.ini"))),"active.ini and app excluded");
+            foreach(string marker in new[]{"ShareY.exe","ShareY Preview.exe"}){
+                string host=Path.Combine(app,marker);
+                File.WriteAllText(host,"test marker",utf8);
+                check(rejects(()=>doc.Save(active))&&rejects(()=>doc.Save(Path.Combine(app,"unsafe.ini"))),"active.ini and "+marker+" excluded");
+                File.Delete(host);
+            }
             File.WriteAllText(active,"[layout]\napi=1\n[tool.text-stats]\nen=Text statistics\nru=Статистика текста\nversion=1.0.0\nsha256="+new string('0',64),utf8);
             doc.Open(active);Switch(1);Populate(0);
             check(doc.Model.Frame==1&&doc.Tools.Count==1&&edit.Enabled,"read legacy host metadata without a binary");

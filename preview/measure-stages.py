@@ -109,7 +109,7 @@ def run(base,exe,out,index,files,width,lang,settle,release,lab,idle,cycles):
     tray=None
     try:
         def find_tray():
-            h=u.FindWindowW(name,'ShareY Preview')
+            h=u.FindWindowW(name,'ShareY')
             return h if api['owned'](h,proc.pid) else None
         tray=wait(find_tray)
         measure('tray',start)
@@ -180,7 +180,7 @@ if __name__=='__main__':
     else:
         if (base/'preview4.variant').read_text().strip()!='test':raise ValueError('Use -Test')
         base=base/'run'
-    exe=base/'ShareY Preview.exe'
+    exe=base/'ShareY.exe'
     out=a.output.resolve()
     out.mkdir(parents=True)
     with (out/'samples.csv').open('x',newline='') as f:

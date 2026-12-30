@@ -105,8 +105,8 @@ namespace ShareYPreview {
         static bool Browser(string kind)=>kind=="connect"||kind=="disconnect"||kind=="switch";
         static WorkerDialog Build(string kind,string lang,Rectangle area){
             if(Browser(kind)){
-                const string target=@"C:\Programs\ShareY Preview 4\engine\LiteCapture.exe";
-                string from=kind=="switch"?@"D:\Рабочая папка\ShareY 📸\Предыдущая версия\ShareY Preview 4\engine\LiteCapture.exe":null;
+                const string target=@"C:\Programs\ShareY\engine\LiteCapture.exe";
+                string from=kind=="switch"?@"D:\Рабочая папка\ShareY 📸\Предыдущая версия\ShareY\engine\LiteCapture.exe":null;
                 return WorkerDialog.Connection(lang,kind=="connect"?"Firefox":kind=="switch"?"Chrome":"Edge",
                     from,target,kind=="disconnect",area);
             }

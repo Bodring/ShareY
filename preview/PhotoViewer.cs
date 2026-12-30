@@ -233,8 +233,7 @@ namespace ShareYPreview {
             if(FromClip){Display(T("Снимок в буфере"));return;}
             var file=Current;
             host.Guard(async ()=>{
-                await host.CopyFile(file);
-                if(!ended&&file==Current)Display(T("Скопировано"));
+                if(await host.CopyFile(file)&&!ended&&file==Current)Display(T("Скопировано"));
             });
         }
         private void Drop(string id,List<MenuRow> rows){

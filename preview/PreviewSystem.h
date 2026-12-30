@@ -14,7 +14,7 @@ static void pvSystemInfo(PVRequest *cmd){
         testing=TRUE;
         if(cmd->op==PV_SYSTEM&&cmd->a==1){
             generalTest.type=REG_SZ;
-            StringCchCopyW(generalTest.command,MAX_PATH,L"\"C:\\Preview 2\\ShareY Preview.exe\" --tray");
+            StringCchCopyW(generalTest.command,MAX_PATH,L"\"C:\\Preview 2\\ShareY.exe\" --tray");
         }
     }
 #else
@@ -31,7 +31,7 @@ static void pvSystemInfo(PVRequest *cmd){
             if(generalWrite(!!cmd->a,!!cmd->b,move)!=ERROR_SUCCESS)permitted=FALSE;
             entry=generalRead(NULL);
         }
-        if(!permitted)pvError(L"Не удалось обновить автозапуск Preview. Проверьте текущую привязку.");
+        if(!permitted)pvError(L"Не удалось обновить автозапуск ShareY. Проверьте текущую привязку.");
     }
     WCHAR buf[768],command[MAX_PATH];
     if(entry.status!=START_CURRENT&&!generalCommand(command,TRUE))entry.status=START_LONG;

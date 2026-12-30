@@ -26,7 +26,7 @@ namespace ShareYPreview {
     }
     internal FloatingPhoto(Shell owner,Bitmap bitmap,string name,Rectangle work,int offset){
         host=owner;StyleDialog(this,owner.c);
-        photo=bitmap;Text=name+" — ShareY Preview";
+        photo=bitmap;Text=name+" — "+Program.Caption;
         AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.None;
         ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;KeyPreview=true;
         StartPosition=FormStartPosition.Manual;BackColor=host.c.frame;

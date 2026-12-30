@@ -30,18 +30,14 @@ namespace ShareYPreview {
         string report=string.Join("\n",CreditFiles());
         using(var dialog=new ReportDialog(this,"Компоненты и лицензии",report))dialog.ShowDialog(this);
     }
-    private string buildLabel,buildName,buildNumber,previewNumber,updateNumber;
+    private string buildLabel,buildName,buildNumber;
     private string BuildLabel {get{LoadBuild();return buildLabel;}}
     private void LoadBuild(){
         if(buildLabel!=null)return;
         var info=FileVersionInfo.GetVersionInfo(Application.ExecutablePath);
-        string version=info.ProductVersion??typeof(Shell).Assembly.GetName().Version.ToString();
-        buildName=info.ProductName??"ShareY";
-        buildLabel=buildName+" · "+version+" · Windows "+(Environment.Is64BitProcess?"x64":"x86");
-        var parts=version.Split(new[]{"-preview.","+update."},StringSplitOptions.None);
-        buildNumber=parts[0];
-        if(parts.Length>=2)previewNumber=parts[1];
-        if(parts.Length>=3)updateNumber=parts[2];
+        buildNumber=info.ProductVersion??Program.DisplayVersion;
+        buildName=info.ProductName??Program.Caption;
+        buildLabel=buildName+" · "+buildNumber+" · Windows "+(Environment.Is64BitProcess?"x64":"x86");
     }
     private bool mouseHints;
     private static string HintsFile=>Path.Combine(Program.Profile,"hints.txt");
@@ -63,14 +59,14 @@ namespace ShareYPreview {
     }
     private int StartupPanel(int x,int y,int w){
         y=Category(x,y,w,"При запуске");
-        var states=new[]{"Выключен","Привязка к этой папке","Указана другая копия Preview","Запись занята другой командой",
+        var states=new[]{"Выключен","Привязка к этой папке","Указана другая копия ShareY","Запись занята другой командой",
             "Не удалось прочитать запись","Слишком длинный путь"};
         string status=launchState<0||launchState>=states.Length?"…":T(states[launchState]);
         if(launchState<=1){
             int h=PairHeight(RowHeight(64)),mid=y+h/2,left=Inset(16);
             bool available=!systemWaiting&&launchState>=0;
-            Button("startup",R(x,y,w,h),T("Запускать Preview при входе в Windows")+" · "+status,ChooseLaunch,c.card,c.line,available);
-            TextPair(R(x+left,y,w-74-left,h),T("Запускать Preview при входе в Windows"),T("Только для этой папки Preview."));
+            Button("startup",R(x,y,w,h),T("Запускать ShareY при входе в Windows")+" · "+status,ChooseLaunch,c.card,c.line,available);
+            TextPair(R(x+left,y,w-74-left,h),T("Запускать ShareY при входе в Windows"),T("Только для этой папки ShareY."));
             Switch(x+w-54,mid,launchState==1,!available);y+=h+RowSpace();
             if(launchState==1)y=SettingTabs("launch-mode",new[]{"Запустить в трее","Открыть «Захват»"},startupWindow?1:0,x,y,w,n=>ChangeLaunch(true,n==1));
         }
@@ -225,10 +221,6 @@ namespace ShareYPreview {
         int y=top+76;
         LoadBuild();
         string title=buildName,note=buildNumber;
-        if(previewNumber!=null){
-            title+=" "+previewNumber;
-            if(updateNumber!=null)title+=" · "+string.Format(Locale,T("Обновление {0}"),updateNumber);
-        }
         note+=" · Windows "+(Environment.Is64BitProcess?"x64":"x86");
         int pad=Inset(),dx=pad+50,header=PairHeight(RowHeight(84),16);
         int buttonWidth=Measure(T("Копировать версию"),14,false,"action")+54;

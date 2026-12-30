@@ -296,7 +296,7 @@ static void pvProcess(PVRequest *cmd){
         if(!pvApply(cmd)){
             BOOL expiry=!lstrcmpW(cmd->text,L"ExpireDays");
             pvError(expiry?L"Не удалось изменить срок хранения. Проверьте список ещё раз.":
-                L"Не удалось сохранить изменения. Проверьте значения и доступ к папке Preview.");
+                L"Не удалось сохранить изменения. Проверьте значения и доступ к папке ShareY.");
             pvEmit(PV_APPLIED,cmd->a,0,L"");pvConfig(0);
             if(expiry)pvExpiryStatus();
         }else pvConfig(cmd->a);

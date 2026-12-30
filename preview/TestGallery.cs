@@ -266,6 +266,26 @@ namespace ShareYPreview {
             check(lastCopyTest==expected,"Ctrl+C CF_HDROP, no system clipboard access");
             lastCopyTest=null;key(Keys.Control|Keys.Shift|Keys.C);await until(()=>lastCopyTest!=null);
             check(lastCopyTest==expected,"Ctrl+Shift+C ordered paths");
+            // A held shortcut must never start another full-size bitmap.
+            // Superseded requests, including queued ones, must not publish.
+            var holdCopy=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int copiesStarted=0,copiesPublished=0;
+            async Task<bool> Probe(Func<bool> current,uint sequence){
+                copiesStarted++;
+                await holdCopy.Task;
+                if(!current())return false;
+                copiesPublished++;return true;
+            }
+            var activeCopy=QueueCopy(files[0],Probe);
+            var repeated=Enumerable.Range(0,100).Select(_=>QueueCopy(files[0],Probe)).ToArray();
+            var queuedCopy=QueueCopy(files[1],Probe);
+            var lastCopy=QueueCopy(files[2],Probe);
+            bool coalesced=repeated.All(t=>t.IsCompleted&&!t.Result)&&copiesStarted==1;
+            holdCopy.SetResult(true);
+            var results=await Task.WhenAll(activeCopy,queuedCopy,lastCopy);
+            check(coalesced&&results.SequenceEqual(new[]{false,false,true})&&copiesStarted==2&&copiesPublished==1,
+                "100 repeats reuse the active copy, only the latest distinct file is published");
+            check(await QueueCopy(files[2],Probe)&&copiesPublished==2,"copying the same file again works after completion");
             await until(()=>pendingPictures.Count==0);
             notice="";noticeTimer.Stop();snap("gallery-selection");
             var saved=Selection();key(Keys.F);Refresh();
