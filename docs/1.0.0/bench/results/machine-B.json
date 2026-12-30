@@ -1,0 +1,13 @@
+{
+  "Series": "B",
+  "OS": "Microsoft Windows Server 2025 Datacenter",
+  "Build": "10.0.26100",
+  "CPU": "AMD EPYC 9V74 80-Core Processor                ",
+  "LogicalProcessors": 4,
+  "MemoryKiB": 16771836,
+  "Runtime": "10.0.16",
+  "PowerShell": "7.6.11",
+  "Image": "20261213.340.1",
+  "RunId": "52783041311",
+  "Source": "c9f67b8b99c969bddc79a508f8d0723bf6bc6f95"
+}

@@ -1,0 +1,13 @@
+{
+  "sha": "c9f67b8b99c969bddc79a508f8d0723bf6bc6f95",
+  "run": 52783041311,
+  "date": "2026-12-30T15:40:12Z",
+  "jobs": {
+    "compare (B)": 163376608960,
+    "compare (A)": 163376609112
+  },
+  "packages": {
+    "portable-comparison-A": "sha256:07bc820b88ebdfce04ddfcdede24e134865c75d84154b58e66b41cafc5e9bd7f",
+    "portable-comparison-B": "sha256:a4721e183e4147d693cc8d36af256e72ffa14c2f7e3c3bd259851b1a4941ad1c"
+  }
+}

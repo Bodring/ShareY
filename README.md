@@ -5,6 +5,11 @@
 <p align="center">Screenshots, annotations, text recognition and screen recording for Windows and macOS</p>
 <p align="center"><strong>English</strong> · <a href="README.ru.md" lang="ru">Русский</a></p>
 
+<p align="center">
+  Tray startup in <strong>56 ms</strong> · <strong>3.19 MiB</strong> of private RAM at idle · <strong>49.91 MiB</strong> unpacked<br>
+  <a href="#sharey-vs-sharex-on-windows">See how ShareY compares with ShareX on Windows</a>
+</p>
+
 ## Download ShareY 1.0.0
 
 | Platform | Download | Requirements |
@@ -19,6 +24,22 @@
 | Capture on Windows | Capture on macOS |
 | :---: | :---: |
 | [![Capture on Windows](docs/1.0.0/windows-capture-dark.png)](docs/1.0.0/windows-capture-dark.png) | [![Capture on macOS](docs/1.0.0/macos-capture.png)](docs/1.0.0/macos-capture.png) |
+
+## ShareY vs ShareX on Windows
+
+In our tests, ShareY took **93.6% less time** to start in the tray and used **95.4% less private RAM** while waiting there. Its unpacked files took up **90.3% less space**. ShareX opened its main window **35 ms sooner** when called from the command line.
+
+| Windows x64 portable | [ShareY 1.0.0](https://github.com/Bodring/ShareY/releases/tag/v1.0.0) | [ShareX 22.5.0](https://github.com/ShareX/ShareX/releases/tag/v22.5.0) |
+| :--- | ---: | ---: |
+| Start to tray icon | **56 ms** | 884 ms |
+| Private RAM in tray | **3.19 MiB** | 70.02 MiB |
+| Files after extraction | **49.91 MiB** | 516.67 MiB |
+| Open main window via command | 226 ms | **191 ms** |
+| Private RAM with window open | **8.89 MiB** | 78.18 MiB |
+
+Time and memory figures are medians from 16 paired runs after warm-up on two Windows Server 2025 machines. The complete portable ZIPs bundle different components. ShareX includes a .NET runtime and OCR models. ShareY uses the system’s .NET Framework 4.8 and Windows OCR.
+
+[Test method, raw data and scripts](docs/1.0.0/windows-comparison.md) · [4K and 8K editor benchmarks](docs/1.0.0/performance.md)
 
 ## Mark up a screenshot
 

@@ -5,6 +5,11 @@
 <p align="center">Снимки экрана, разметка, распознавание текста и запись видео для Windows и macOS</p>
 <p align="center"><a href="README.md" lang="en">English</a> · <strong>Русский</strong></p>
 
+<p align="center">
+  Запуск в трей за <strong>56 мс</strong> · <strong>3,19 МиБ</strong> ОЗУ в покое без общих страниц · <strong>49,91 МиБ</strong> после распаковки<br>
+  <a href="#sharey-и-sharex-в-windows">Сравнение ShareY и ShareX в Windows</a>
+</p>
+
 ## Скачать ShareY 1.0.0
 
 | Платформа | Скачать | Требования |
@@ -19,6 +24,22 @@
 | Захват в Windows | Захват в macOS |
 | :---: | :---: |
 | [![Захват в Windows](docs/1.0.0/windows-capture-dark.png)](docs/1.0.0/windows-capture-dark.png) | [![Захват в macOS](docs/1.0.0/macos-capture.png)](docs/1.0.0/macos-capture.png) |
+
+## ShareY и ShareX в Windows
+
+В наших тестах ShareY тратил **на 93,6% меньше времени** на запуск в трей, использовал там **на 95,4% меньше ОЗУ** без учёта общих страниц и занимал **на 90,3% меньше места** после распаковки. При вызове из командной строки ShareX открывал главное окно **на 35 мс быстрее**.
+
+| Portable для Windows x64 | [ShareY 1.0.0](https://github.com/Bodring/ShareY/releases/tag/v1.0.0) | [ShareX 22.5.0](https://github.com/ShareX/ShareX/releases/tag/v22.5.0) |
+| :--- | ---: | ---: |
+| Запуск до появления значка в трее | **56 мс** | 884 мс |
+| ОЗУ в трее | **3,19 МиБ** | 70,02 МиБ |
+| Файлы после распаковки | **49,91 МиБ** | 516,67 МиБ |
+| Открытие окна по команде | 226 мс | **191 мс** |
+| ОЗУ с открытым окном | **8,89 МиБ** | 78,18 МиБ |
+
+Время и расход ОЗУ — медианы 16 парных запусков после прогрева на двух машинах с Windows Server 2025. Сравнивали полные версии Portable. В ShareX входят среда .NET и модели распознавания текста. ShareY использует системный .NET Framework 4.8 и распознаёт текст средствами Windows.
+
+[Методика, исходные данные и скрипты](docs/1.0.0/windows-comparison.ru.md) · [Тесты редактора в 4К и 8К](docs/1.0.0/performance.md)
 
 ## Как отметить место на снимке
 
