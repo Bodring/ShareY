@@ -640,7 +640,13 @@ static LRESULT earlyMessage(HWND w,UINT m,WPARAM a,LPARAM b){
         if(m==WM_RBUTTONDOWN&&measuring){rulerEnd(w);return 0;}
         if(m==WM_RBUTTONDOWN&&footer.help){editorShowHelp(w,FALSE);return 0;}
         if(m==WM_RBUTTONDOWN&&lb.inspect)cancelInspect(w);
-        else if(m==WM_RBUTTONDOWN&&scaleMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)}))return 0;
+        else if(m==WM_RBUTTONDOWN&&scaleVisible()){
+            POINT p={GET_X_LPARAM(b),GET_Y_LPARAM(b)};
+            BOOL onBar=barHit(p)!=0;
+            closeScale(w);
+            if(onBar)optionsMouse(w,m,p,0);
+            return 0;
+        }
         else if(m==WM_RBUTTONDOWN&&inStudio()&&optionsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
         else if(m==WM_RBUTTONDOWN&&propsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
         else if(m==WM_RBUTTONDOWN&&markContext(w,viewPoint((POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)})))return 0;

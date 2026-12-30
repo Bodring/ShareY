@@ -53,7 +53,7 @@ static void checkPanelGaps(void){
         CHECK(lb.visible&&lb.box.left>=0&&lb.box.right<=bounds.right);
         if(!custom&&scale==100){
             CHECK((lb.box.bottom==2*lb.gap+lb.step)==(widths[i]>=(compact?856:1192)));
-            if(widths[i]>=1252)CHECK(lb.box.right-lb.box.left==(compact?888:1248));
+            if(widths[i]>=1302)CHECK(lb.box.right-lb.box.left==(compact?922:1298));
         }
         barMove(NULL,(POINT){0,40});
         int hits=0,rules=0;
@@ -68,11 +68,34 @@ static void checkPanelGaps(void){
                 rules++;
                 CHECK(barHit((POINT){k.left-lb.dividerOffset[id],(k.top+k.bottom)/2})==LB_BODY);
                 CHECK(k.left-lb.dividerOffset[id]>lb.box.left+lb.gap);
-                if(custom==1)CHECK(id>LB_TOOLS);
+                if(custom==1)CHECK(id>LB_TOOLS||id==lb.order[0]);
             }
         }
-        CHECK(hits==lb.count+6);
-        if(!custom&&scale==100&&widths[i]>=1252)CHECK(rules==6);
+        CHECK(hits==lb.count+7);
+        if(!custom&&scale==100&&widths[i]>=1302)CHECK(rules==7);
+        if(!custom&&scale==100&&widths[i]==1366){
+            RECT gear=lb.key[LB_SETTINGS],anchor=lb.box;
+            POINT p={(gear.left+gear.right)/2,(gear.top+gear.bottom)/2};
+            int phase=fixture.phase;
+            // earlyMessage reads left clicks from the OS queue, not lParam.
+            CHECK(launchInput(NULL,WM_LBUTTONDOWN,p)&&lb.press==LB_SETTINGS);
+            CHECK(launchInput(NULL,WM_LBUTTONUP,p));
+            CHECK(optionsVisible()&&fixture.phase==phase&&fixture.tool==1);
+            boClose(NULL);
+            CHECK(EqualRect(&anchor,&lb.box));
+            for(int id=1;id<=LB_BODY;id++){
+                RECT r=id==LB_BODY?lb.box:lb.key[id];
+                earlyMessage(NULL,WM_RBUTTONDOWN,0,MAKELPARAM(r.left,r.top));
+                CHECK(optionsVisible()&&fixture.phase==phase&&fixture.tool==1);
+                boClose(NULL);
+            }
+            scaleOpen(NULL);CHECK(scaleVisible());
+            earlyMessage(NULL,WM_RBUTTONDOWN,0,MAKELPARAM(p.x,p.y));
+            CHECK(optionsVisible()&&!scaleVisible());boClose(NULL);
+            hoverBar(NULL,LB_CANCEL);
+            CHECK(barKey(NULL,VK_TAB)&&lb.hover==LB_SETTINGS);
+            CHECK(barKey(NULL,VK_RETURN)&&optionsVisible());boClose(NULL);
+        }
         layouts++;
     }
     endLaunchBar();cfg.v[COMPACT]=0;cfg.v[FRAME_BUTTONS]=0;shot.review=FALSE;

@@ -91,10 +91,11 @@ static void boOpen(HWND w,POINT p){
     bo.heading=headingFontPx(&cfg,boPx(14));
     bo.arrows=CreateFontW(-boPx(11),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe MDL2 Assets");
-    barRedraw(w,bo.box);
+    barRedraw(w,lb.key[LB_SETTINGS]);barRedraw(w,bo.box);
 }
 static void boClose(HWND w){
     barRedraw(w,bo.box);boRestoreBar(w);optionsReset();
+    barRedraw(w,lb.key[LB_SETTINGS]);
 }
 static void boApply(HWND w){
     if(!barRegion(&bo.p)){bo.warning=BO_MIN_REGION;return;}

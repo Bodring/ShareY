@@ -93,7 +93,9 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     COLORREF color=hot||n!=100?accent:shot.ink;
     barButton(dc,k,lb.radius,fill,hot?mix(fill,accent,52):mix(fill,shot.ink,12),lb.press==LB_SCALE);
     int size=MulDiv(cfg.v[COMPACT]?12:13,lb.tipScale,100);
-    size=max(8,min(size,min((k.bottom-k.top)*2/3,(k.right-k.left)*13/80)));
+    // The narrow layout can show just the factor. Shorten the caption
+    // before shrinking its text below the toolbar's action size.
+    size=max(8,min(size,min((k.bottom-k.top)*2/3,(k.right-k.left)*13/56)));
     if(!zoomPick.font||zoomPick.fontSize!=size){
         if(zoomPick.font)DeleteObject(zoomPick.font);
         zoomPick.font=captureFont(size,CAP_ACTION);zoomPick.fontSize=size;

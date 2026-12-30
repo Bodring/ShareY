@@ -37,7 +37,7 @@ static int barSurfaceRadius(int scale,int limit){
 }
 // Selection, drawing, labels, inserts, effects, output/history, confirmation.
 static int barGroup(int id){
-    if(id==LB_MOVE)return 0;
+    if(id==LB_MOVE||id==LB_SETTINGS)return 0;
     if(id<=LB_TOOLS)return id<=4?1:id<=9?2:id<=12?3:id<=16?4:5;
     return id==LB_OK||id==LB_CANCEL?7:6;
 }
@@ -51,7 +51,8 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     BOOL scaling=shot.decision!=NULL;
     int wanted=renderSource?(compact?76:88):(compact?88:100);
     BOOL history=scaling&&shot.ctl->cmd!=SCROLL_REGION;
-    int count=lb.count+1+scaling+2*history+!!(actions&1)+!!(actions&2);
+    int firstTool=history?2:1; // Move and customize stay outside the editable order.
+    int count=lb.count+firstTool+scaling+2*history+!!(actions&1)+!!(actions&2);
     // Keep the configured scale unless wrapped rows would crowd out the
     // property menus. Never persist the constrained size as a preference.
     int budget=scaling&&room>=220?min(room/3,room-170):room;
@@ -63,6 +64,9 @@ static void arrangeLaunchBar(RECT bounds,int scale){
         step=min(step,(maxWidth-2*gap)/4);
         gap=min(gap,step/4);
         extra=scaling?min(maxWidth-2*gap-2*step,max(56,MulDiv(wanted,scale,100))-step):0;
+        // Use the short zoom caption before adding a row just for Settings.
+        int overflow=count*step+extra+2*gap-maxWidth;
+        if(history&&overflow>0&&overflow<=step&&overflow<=extra)extra-=overflow;
         cols=min(count,(maxWidth-2*gap-extra)/step);
         if(cols<1)return;
         rows=(count+cols-1)/cols;
@@ -77,18 +81,18 @@ static void arrangeLaunchBar(RECT bounds,int scale){
         if(lb.font){DeleteObject(lb.font);lb.font=NULL;}
         if(lb.zoomFont){DeleteObject(lb.zoomFont);lb.zoomFont=NULL;}
     }
-    int slot=lb.count+1,ids[LB_BODY],cuts[LB_BODY+1]={0},ends[LB_BODY+1]={0};
+    int slot=lb.count+firstTool,ids[LB_BODY],cuts[LB_BODY+1]={0},ends[LB_BODY+1]={0};
     // Custom interleaved tools stay together instead of drawing a rule
     // between every pair. Fixed commands still form their own groups.
     BOOL grouped=TRUE;
     for(int j=1;j<lb.count;j++)
         if(barGroup(lb.order[j])<barGroup(lb.order[j-1]))grouped=FALSE;
     for(int j=0;j<count;j++){
-        int id=j==0?LB_MOVE:j<=lb.count?lb.order[j-1]:scaling&&j==slot?LB_SCALE:
+        int id=j==0?LB_MOVE:j<firstTool?LB_SETTINGS:j<slot?lb.order[j-firstTool]:scaling&&j==slot?LB_SCALE:
                history&&j==slot+1?LB_UNDO:history&&j==slot+2?LB_REDO:
                j==count-1&&(actions&2)?LB_CANCEL:LB_OK;
         ids[j]=id;
-        BOOL split=j>1&&(grouped||id>LB_TOOLS)&&barGroup(ids[j-1])!=barGroup(id);
+        BOOL split=j>1&&(grouped||j==firstTool||id>LB_TOOLS)&&barGroup(ids[j-1])!=barGroup(id);
         cuts[j+1]=cuts[j]+split;
     }
     for(int line=1;line<=rows;line++)ends[line]=min(count,line*cols);
@@ -248,6 +252,7 @@ static BOOL barCursor(void){
 }
 static LPCWSTR scaleTip(void);
 static LPCWSTR barLabel(int id){
+    if(id==LB_SETTINGS)return barWord(0);
     if(id==LB_SCALE)return scaleTip();
     if(id==LB_UNDO)return editorBarWord(EH_UNDO);
     if(id==LB_REDO)return editorBarWord(EH_REDO);
@@ -312,9 +317,10 @@ static void barMove(HWND w,POINT p){
 }
 static void barSymbol(HDC dc,int id,RECT k,COLORREF ink){
     int cx=(k.left+k.right)/2,cy=(k.top+k.bottom)/2,n=lb.icon;
-    if(id<=LB_TOOLS){
-        if(!packBlit(dc,35+id,ip.editor,cx-n/2,cy-n/2,n,ink,255))
-            packBlit(dc,35+id,1,cx-n/2,cy-n/2,n,ink,255);
+    if(id<=LB_TOOLS||id==LB_SETTINGS){
+        int role=id==LB_SETTINGS?roleIndex(L"common/settings"):35+id;
+        if(!packBlit(dc,role,ip.editor,cx-n/2,cy-n/2,n,ink,255))
+            packBlit(dc,role,1,cx-n/2,cy-n/2,n,ink,255);
         return;
     }
     if(id==LB_MOVE){
@@ -358,6 +364,7 @@ static void barContrast(HDC dc,int i,RECT k,COLORREF ink,COLORREF bg){
 }
 static void scaleButtonPaint(HDC dc,RECT r,COLORREF bg);
 static void scaleOpen(HWND w);
+static BOOL optionsVisible(void);
 static void paintSolidBar(HDC dc,RECT clip){
     if(!lb.visible||!shot.haveFrame||!shot.ctl)return;
     COLORREF bg=capturePaper(),line=captureEdge(bg);
@@ -375,18 +382,19 @@ static void paintSolidBar(HDC dc,RECT clip){
             }
             if(IsRectEmpty(&k)||!RectVisible(dc,&k))continue;
             if(i==LB_SCALE){scaleButtonPaint(dc,k,bg);continue;}
-            BOOL selected=i==active,hot=i==lb.hover||i==lb.press;
+            BOOL selected=i==active,hot=i==lb.hover||i==lb.press||(i==LB_SETTINGS&&optionsVisible());
             COLORREF ink=shot.ink,button=i==LB_MOVE?bg:rest;
             if(selected||hot){
                 COLORREF fill=i==LB_CANCEL?RGB(198,51,47):selected?shot.accent:mix(bg,ink,13);
                 if(i==LB_CANCEL)ink=RGB(255,255,255);
                 else if(selected)ink=(GetRValue(fill)*299+GetGValue(fill)*587+GetBValue(fill)*114>150000)?RGB(20,24,31):RGB(250,251,252);
                 button=fill;
-                if(selected&&lb.raised){
+                BOOL outlined=selected&&(lb.raised||(ip.editor==0&&!noOutline()));
+                if(outlined){
                     fill=mix(bg,shot.accent,19);ink=abs(cdLum(shot.accent)-cdLum(fill))>78?shot.accent:shot.ink;
                     button=fill;
                 }
-                barButton(dc,k,lb.radius,fill,selected&&lb.raised?shot.accent:fill,i==lb.press);
+                barButton(dc,k,lb.radius,fill,outlined?shot.accent:fill,i==lb.press);
             }else if(i==LB_OK)ink=shot.mark.review?shot.accent:mix(bg,ink,32);
             barContrast(dc,i,k,ink,button);barSymbol(dc,i,k,ink);
         }
@@ -420,7 +428,12 @@ static void barResume(int phase){
 static void studioChoose(HWND w,int id);
 static BOOL inStudio(void);
 static void undoMark(HWND w,BOOL redo);
+static void boOpen(HWND w,POINT p);
 static void barChoose(HWND w,int i){
+    if(i==LB_SETTINGS&&inStudio()){
+        RECT key=lb.key[i];barResume(lb.prior);
+        boOpen(w,(POINT){(key.left+key.right)/2,key.bottom});return;
+    }
     if(i==LB_UNDO||i==LB_REDO){barResume(lb.prior);if(historyAvailable(i))undoMark(w,i==LB_REDO);barRedraw(w,lb.key[i]);return;}
     if(i==LB_SCALE&&inStudio()){barResume(lb.prior);scaleOpen(w);return;}
     if(i==LB_CANCEL){cancelEarly();return;}
@@ -435,11 +448,11 @@ static void barChoose(HWND w,int i){
 static BOOL barKey(HWND w,WPARAM key){
     if(!lb.visible||lb.hidden||lb.press)return FALSE;
     if(key==VK_RETURN&&inProject()&&!lb.hover){saveDocument(w,TRUE);return TRUE;}
-    if(key==VK_RETURN&&shot.review){dragDone();return TRUE;}
+    if(key==VK_RETURN&&shot.review&&lb.hover!=LB_SETTINGS){dragDone();return TRUE;}
     if(key==VK_TAB){
         int buttons[LB_BODY],count=0,pos=-1;
         for(int i=0;i<lb.count;i++)buttons[count++]=lb.order[i];
-        int extra[]={LB_SCALE,LB_UNDO,LB_REDO,LB_OK,LB_CANCEL};
+        int extra[]={LB_SCALE,LB_UNDO,LB_REDO,LB_OK,LB_CANCEL,LB_SETTINGS};
         for(unsigned i=0;i<ARRAYSIZE(extra);i++)if(!IsRectEmpty(&lb.key[extra[i]]))buttons[count++]=extra[i];
         if(!count)return FALSE;
         for(int i=0;i<count;i++)if(buttons[i]==lb.hover)pos=i;
