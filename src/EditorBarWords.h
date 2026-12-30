@@ -26,7 +26,7 @@ static LPCWSTR editorBarWord(int id){
         {L"Проект…", L"Project…", L"Projekt…", L"Proyecto…", L"Projet…", L"项目…"},
         {L"Готово", L"Done", L"Fertig", L"Listo", L"Terminé", L"完成"},
         {L"Отменить", L"Undo", L"Rückgängig", L"Deshacer", L"Annuler", L"撤销"},
-        {L"Повторить", L"Retry", L"Erneut", L"Reintentar", L"Réessayer", L"重试"},
+        {L"Повторить", L"Redo", L"Wiederholen", L"Rehacer", L"Rétablir", L"重做"},
         {L"Закрыть", L"Close", L"Schließen", L"Cerrar", L"Fermer", L"关闭"},
         {L"Распознать текст…", L"Recognize text…", L"Text erkennen…", L"Reconocer texto…", L"Reconnaître le texte…", L"识别文字…"},
         {L"Разметка", L"Annotate", L"Markieren", L"Anotar", L"Annoter", L"标注"},

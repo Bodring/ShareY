@@ -59,7 +59,8 @@ static void barTip(HWND w){
     RECT stack=barStack();
     int below=lb.work.bottom-stack.bottom-lb.gap,above=stack.top-lb.work.top-lb.gap;
     BOOL tool=i>0&&i<=LB_TOOLS&&shot.decision;
-    LPCWSTR key=tool?toolKey(i):L"";
+    LPCWSTR key=tool?toolKey(i):i==LB_UNDO?L"Ctrl + Z":i==LB_REDO?L"Ctrl + Y":
+        i==LB_OK?L"Enter":i==LB_CANCEL?L"Esc":L"";
     StringCchPrintfW(lb.heading,ARRAYSIZE(lb.heading),L"%s%s%s",barLabel(i),*key?L"    ·    ":L"",key);
     SIZE size={0};GetTextExtentPoint32W(dc,lb.heading,lstrlenW(lb.heading),&size);
     if(size.cx+2*g>space&&*key){

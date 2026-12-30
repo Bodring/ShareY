@@ -80,6 +80,7 @@ static MarkPick makePick(const BYTE *mask){
 static void layoutForPick(HWND w){
     Mark *m=focusedMark();
     markBarLayout(w,m?m->tool:ed.pick.count?4:studioTool(),activeStyle()->pointer!=0);
+    refreshSelectionTag(w);
 }
 static void setPick(HWND w,MarkPick p){
     ed.repeatKey=0;ed.hexEdit=FALSE;dirtyPick();ed.pick=p;dirtyPick();

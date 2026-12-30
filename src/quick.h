@@ -301,13 +301,40 @@ static RECT tagMonitor(RECT r){
     }
     return bounds;
 }
+static RECT tagObstacle(void);
 static RECT scaledSelectionTag(RECT r,RECT bounds,LONG width){
     width=min(width,bounds.right-bounds.left);
     LONG height=min(MulDiv(26,shot.tagScale,100),bounds.bottom-bounds.top);
-    LONG left=max(bounds.left,min(r.left,bounds.right-width));
-    LONG top=r.bottom+MulDiv(8,shot.tagScale,100);
-    if(top+height>bounds.bottom)top=max(bounds.top,r.top-height);
-    return (RECT){left,top,left+width,top+height};
+    int gap=max(shot.review?14:2,MulDiv(8,shot.tagScale,100));
+    RECT bar=tagObstacle(),overlap,best={0};
+    if(!IsRectEmpty(&bar))InflateRect(&bar,3,3);
+    // Try the two horizontal edges first, then the sides. For full-screen
+    // crops keep the tag inside the frame, clear of grips and the toolbar.
+    LONG xs[]={r.left,r.left,r.right+gap,r.left-width-gap,r.left+gap,r.left+gap,
+               r.left,r.left,bar.right,bar.left-width,bounds.left,bounds.right-width};
+    LONG ys[]={r.bottom+gap,r.top-height-gap,r.top,r.top,r.top+gap,r.bottom-height-gap,
+               bar.bottom,bar.top-height,r.top,r.top,bounds.bottom-height,bounds.top};
+    int bestCost=INT_MAX;
+    for(unsigned i=0;i<ARRAYSIZE(xs);i++){
+        LONG x=max(bounds.left,min(xs[i],bounds.right-width));
+        LONG y=max(bounds.top,min(ys[i],bounds.bottom-height));
+        RECT next={x,y,x+width,y+height};
+        int cost=IntersectRect(&overlap,&bar,&next)?100:0;
+        if(IntersectRect(&overlap,&r,&next)){
+            BOOL inset=x>=r.left+gap&&y>=r.top+gap&&next.right<=r.right-gap&&next.bottom<=r.bottom-gap;
+            cost+=inset?1:2;
+        }
+        if(cost<bestCost){best=next;bestCost=cost;if(!cost)break;}
+    }
+    return best;
+}
+static void refreshSelectionTag(HWND w){
+    if(!shot.mark.active||IsRectEmpty(&shot.mark.tag)||inProject()||viewScale()!=1)return;
+    RECT old=shot.mark.tag;
+    shot.mark.tag=scaledSelectionTag(shot.mark.area,tagMonitor(shot.mark.area),old.right-old.left);
+    if(w&&!EqualRect(&old,&shot.mark.tag)){
+        InvalidateRect(w,&old,FALSE);InvalidateRect(w,&shot.mark.tag,FALSE);
+    }
 }
 static SelectionMark selectionMark(void){
     SelectionMark m={0};
@@ -317,7 +344,7 @@ static SelectionMark selectionMark(void){
     m.area=r;m.active=TRUE;m.review=shot.review;
     int percent=currentPercent();
     LONG width=r.right-r.left,height=r.bottom-r.top;
-    StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"X: %ld Y: %ld W: %ld H: %ld",
+    StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"X: %ld   Y: %ld    ·    %ld × %ld",
         shot.ctl->left+r.left,shot.ctl->top+r.top,width,height);
     if(renderSource)StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"%s   %ld × %ld",scaleOrigin(),width,height);
     else if(percent>100||nativeDensity())StringCchPrintfW(m.label,ARRAYSIZE(m.label),L"%s   X: %ld Y: %ld   %ld × %ld",
@@ -752,7 +779,7 @@ static void displayFrame(void){
     }
     if(shot.source)SelectObject(shot.source,GetStockObject(DEFAULT_GUI_FONT));
     shot.mark=selectionMark();
-    if(nativeFrame())beginLaunchBar();
+    if(nativeFrame()){beginLaunchBar();refreshSelectionTag(shot.early);}
     if(nativeDensity())studioNotice(scaleTip());
     else if((s->afterOptions&AF_DENSE_REQUEST)&&!(s->afterOptions&AF_DENSE_READY))
         studioNotice(currentLanguage?L"HiDPI unavailable · original 1:1":L"HiDPI недоступен · исходный кадр 1:1");

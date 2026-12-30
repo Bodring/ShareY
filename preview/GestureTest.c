@@ -86,6 +86,39 @@ static void checkPanelGaps(void){
     endLaunchBar();shot.decision=decision;
     printf("Panel: %d layouts, hit targets, dividers, custom order, drag and constrained review OK\n",layouts);
 }
+static void selectionPlates(void){
+    scene();
+    Session before=fixture;Settings prefs=cfg;int language=currentLanguage;
+    fixture.cmd=SY_REGION;fixture.tool=1;fixture.left=-1920;fixture.top=-200;
+    cfg.v[FRAME_BUTTONS]=3;cfg.autoBar=TRUE;shot.down=shot.review=TRUE;
+    const int sizes[][2]={{960,540},{1366,768},{1920,1080},{3840,2160}};
+    int cases=0;
+    for(int lang=0;lang<LANG_COUNT;lang++)for(unsigned j=0;j<ARRAYSIZE(sizes);j++)
+    for(int scale=75;scale<=200;scale+=25)for(int compact=0;compact<2;compact++){
+        currentLanguage=lang;cfg.v[COMPACT]=compact;endLaunchBar();
+        int w=fixture.width=sizes[j][0],h=fixture.height=sizes[j][1];
+        lb.desktop=shot.monitor=(RECT){0,0,w,h};shot.tagScale=scale;
+        for(int id=1;id<=LB_TOOLS;id++)lb.order[lb.count++]=id;
+        arrangeLaunchBar(lb.work=lb.desktop,scale);
+        CHECK(lb.visible&&*barLabel(LB_UNDO)&&*barLabel(LB_REDO)&&*barLabel(LB_OK)&&*barLabel(LB_CANCEL));
+        shot.start=(POINT){w/4,10};shot.last=(POINT){w*3/4,h/3};shot.mark=selectionMark();
+        RECT area=shot.mark.area,part;
+        redrawBarConfirm(NULL);
+        CHECK(!IntersectRect(&part,&lb.box,&area)&&!IntersectRect(&part,&lb.box,&shot.mark.tag));
+        CHECK(!IntersectRect(&part,&area,&shot.mark.tag));
+        CHECK(IntersectRect(&part,&shot.mark.tag,&lb.desktop)&&EqualRect(&part,&shot.mark.tag));
+        CHECK(EqualRect(&area,&shot.mark.area)&&wcsstr(shot.mark.label,L"×"));
+        barMove(NULL,(POINT){lb.box.left,0});refreshSelectionTag(NULL);
+        CHECK(!IntersectRect(&part,&lb.box,&shot.mark.tag));
+        shot.start=(POINT){0,0};shot.last=(POINT){w,h};shot.mark=selectionMark();
+        CHECK(!IntersectRect(&part,&lb.box,&shot.mark.tag));
+        CHECK(IntersectRect(&part,&shot.mark.tag,&lb.desktop)&&EqualRect(&part,&shot.mark.tag));
+        cases++;
+    }
+    currentLanguage=language;cfg=prefs;fixture=before;shot.down=shot.review=FALSE;
+    shot.mark=(SelectionMark){0};shot.monitor=(RECT){0};shot.tagScale=100;endLaunchBar();
+    printf("Selection plates: %d automatic, manual and full-frame cases OK\n",cases);
+}
 static void propertyMenus(void){
     scene();fixture.cmd=SY_REGION;fixture.tool=1;cfg.v[FRAME_BUTTONS]=3;
     int language=currentLanguage,total=0;
@@ -283,7 +316,7 @@ static void panCanvas(void){
 int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
-    releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();
+    releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();selectionPlates();
     studioEnd();dropScratch(&result);dropScratch(&other);
     return 0;
 }

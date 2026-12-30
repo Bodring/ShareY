@@ -54,12 +54,23 @@ static void dimOutside(HDC dc,RECT clip){
         AlphaBlend(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,shot.stamp,26,0,1,1,dim);
     }
 }
+static void barFitCaption(HDC,RECT,LPCWSTR,UINT);
 static void infoPlate(HDC dc,RECT r,LPCWSTR line){
     if(IsRectEmpty(&r)||!RectVisible(dc,&r))return;
     HFONT old=SelectObject(dc,shot.tagFont?(HGDIOBJ)shot.tagFont:GetStockObject(DEFAULT_GUI_FONT));
-    smoothBoxStep(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,MulDiv(5,shot.tagScale,100),RGB(39,39,39),RGB(31,31,31),MulDiv(pixelStep,shot.tagScale,100));
-    SetTextColor(dc,RGB(216,218,219));SetBkMode(dc,TRANSPARENT);
-    DrawTextW(dc,line,-1,&r,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
+    BOOL metric=line==shot.mark.label||line==shot.pointerLabel;
+    COLORREF bg=RGB(39,39,39),edge=RGB(31,31,31),ink=RGB(216,218,219);
+    if(metric&&shot.ink!=shot.paper){
+        bg=mix(shot.paper,shot.ink,3);ink=shot.ink;
+        if(abs(cdLum(bg)-cdLum(ink))<96)ink=cdInk(bg);
+        edge=mix(bg,ink,26);
+    }
+    smoothBoxStep(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,MulDiv(5,shot.tagScale,100),bg,edge,MulDiv(pixelStep,shot.tagScale,100));
+    SetTextColor(dc,ink);SetBkMode(dc,TRANSPARENT);
+    if(metric){
+        int pad=min((r.right-r.left)/8,MulDiv(6,shot.tagScale,100));
+        InflateRect(&r,-pad,0);barFitCaption(dc,r,line,DT_CENTER);
+    }else DrawTextW(dc,line,-1,&r,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
     SelectObject(dc,old);
 }
 static void setPointerPlate(HWND w,POINT pt,BOOL visible){

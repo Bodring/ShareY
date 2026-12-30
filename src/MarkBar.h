@@ -142,6 +142,9 @@ static RECT barStack(void){
     UnionRect(&bounds,&lb.box,&mbp.box);
     return bounds;
 }
+static RECT tagObstacle(void){
+    return lb.visible&&!lb.hidden&&!inProject()&&viewScale()==1?barStack():(RECT){0};
+}
 static void mbClose(HWND w){
     sliderReset(SL_MARK);
     mbClearHelp(w);mbRefresh(w);

@@ -145,15 +145,18 @@ static RECT editorBandPosition(RECT work,int width,int height){
         InflateRect(&area,pad,pad);
     }
     int start=(work.left+work.right-width)/2;
+    RECT tag=shot.mark.active&&!inProject()&&viewScale()==1?shot.mark.tag:(RECT){0};
+    if(!IsRectEmpty(&tag))InflateRect(&tag,pad/2,pad/2);
     int x[]={start,work.left+pad,work.right-width-pad,area.left-width,area.right};
     int y[]={work.bottom-ebDip(14)-height,area.top-height,area.bottom,lb.box.top-height-pad,
-        lb.box.bottom+pad,mbp.box.top-height-pad,mbp.box.bottom+pad,work.top+pad};
+        lb.box.bottom+pad,mbp.box.top-height-pad,mbp.box.bottom+pad,work.top+pad,
+        tag.top-height,tag.bottom};
     INT64 bestCost=INT64_MAX;
     for(unsigned j=0;j<ARRAYSIZE(y);j++)for(unsigned i=0;i<ARRAYSIZE(x);i++){
         int l=max(work.left,min(x[i],work.right-width)),t=max(work.top,min(y[j],work.bottom-height));
         RECT next={l,t,l+width,t+height};
         INT64 controls=ebCovered(next,lb.box)+ebCovered(next,mbp.box);
-        INT64 cost=ebCovered(next,area)+controls*32;
+        INT64 cost=ebCovered(next,area)+controls*32+ebCovered(next,tag)*16;
         if(cost<bestCost){bestCost=cost;best=next;if(!cost)return best;}
     }
     return best;
@@ -170,6 +173,10 @@ static void editorBandLayout(EditorBand *band){
     if(plain){
         int width=min(space,ebDip(456)),bottom=b.bottom-ebDip(18);
         band->area=(RECT){cx-width/2,bottom-ebDip(34),cx+(width+1)/2,bottom};
+        if(ebCovered(band->area,lb.box)||ebCovered(band->area,mbp.box)||
+           (shot.mark.active&&ebCovered(band->area,shot.mark.tag))){
+            band->area=editorBandPosition(b,width,ebDip(34));bottom=band->area.bottom;
+        }
         band->hint=band->area;
         if(!shot.down){
             band->hint.left+=ebDip(6);band->hint.right-=ebDip(36);
@@ -217,7 +224,7 @@ static void ebText(HDC dc,RECT r,LPCWSTR value,COLORREF color,HFONT font,UINT fo
     if(IsRectEmpty(&r))return;
     HGDIOBJ old=SelectObject(dc,font);
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);
-    DrawTextW(dc,value,-1,&r,format|DT_SINGLELINE|DT_NOPREFIX|DT_VCENTER|DT_END_ELLIPSIS);
+    barFitCaption(dc,r,value,format);
     SelectObject(dc,old);
 }
 static COLORREF ebSurface(void){return surfaceStyle(&cfg).fill;}

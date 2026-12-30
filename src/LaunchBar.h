@@ -1,4 +1,5 @@
 #pragma once
+#include "EditorBarWords.h"
 static struct {
     RECT box,key[LB_BODY],tip,desktop,work;
     int radius,step,gap,icon,hover,press,prior,tipScale;
@@ -195,18 +196,27 @@ static void redrawBarConfirm(HWND w){
     }
     if(shot.review&&cfg.autoBar&&!lb.manual&&!inProject()&&lb.visible){
         RECT area=selectionRect(),overlap;
-        InflateRect(&area,lb.gap,lb.gap);
+        int clearance=max(14,MulDiv(8,shot.tagScale,100));
+        InflateRect(&area,clearance,clearance);
         if(IntersectRect(&overlap,&lb.box,&area)){
-            int h=lb.box.bottom-lb.box.top;
-            int top=area.bottom+h<=lb.work.bottom?area.bottom:area.top-h;
-            if(top>=lb.work.top&&top+h<=lb.work.bottom){
-                int dy=top-lb.box.top;
-                barRedraw(w,lb.box);OffsetRect(&lb.box,0,dy);
-                for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],0,dy);
+            int h=lb.box.bottom-lb.box.top,width=lb.box.right-lb.box.left;
+            int reserve=shot.mark.active?shot.mark.tag.bottom-shot.mark.tag.top+lb.gap:0;
+            int below=lb.work.bottom-area.bottom,above=area.top-lb.work.top;
+            int dx=0,dy=0;
+            // Keep the dimensions next to the crop, then the tools. A tall
+            // crop can leave space at the side even when neither end fits.
+            if(below>=h)dy=area.bottom+(below>=h+reserve?reserve:0)-lb.box.top;
+            else if(above>=h)dy=area.top-(above>=h+reserve?reserve:0)-lb.box.bottom;
+            else if(area.right+width<=lb.work.right)dx=area.right-lb.box.left;
+            else if(area.left-width>=lb.work.left)dx=area.left-lb.box.right;
+            if(dx||dy){
+                barRedraw(w,lb.box);OffsetRect(&lb.box,dx,dy);
+                for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],dx,dy);
                 barRedraw(w,lb.box);
             }
         }
     }
+    refreshSelectionTag(w);
     barRedraw(w,lb.key[LB_OK]);
 }
 static void barProximity(HWND w,POINT p,BOOL moving){
@@ -230,8 +240,8 @@ static BOOL barCursor(void){
 static LPCWSTR scaleTip(void);
 static LPCWSTR barLabel(int id){
     if(id==LB_SCALE)return scaleTip();
-    if(id==LB_UNDO)return L"Ctrl + Z";
-    if(id==LB_REDO)return L"Ctrl + Y";
+    if(id==LB_UNDO)return editorBarWord(EH_UNDO);
+    if(id==LB_REDO)return editorBarWord(EH_REDO);
     if(id>0&&id<=LB_TOOLS)return roleText(35+id);
     if(id==LB_MOVE&&shot.ctl&&shot.ctl->cmd==SCROLL_REGION)return captureLabel(PLAIN_SCROLL);
     if(id==LB_MOVE){
@@ -239,8 +249,8 @@ static LPCWSTR barLabel(int id){
             L"Rechtsklick zum Anpassen",L"Clic derecho para personalizar",L"Clic droit pour personnaliser",L"右键自定义工具栏"};
         return labels[currentLanguage];
     }
-    if(id==LB_OK)return L"Enter";
-    if(id==LB_CANCEL)return L"Esc";
+    if(id==LB_OK)return editorBarWord(EH_DONE);
+    if(id==LB_CANCEL)return boLabel(BO_CANCEL);
     return L"";
 }
 static void barBox(HDC,RECT,int,COLORREF,COLORREF);
