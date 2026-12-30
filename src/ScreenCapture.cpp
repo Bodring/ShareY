@@ -187,6 +187,16 @@ static bool matchesRedraw(const uint32_t *base,const uint32_t *dense,int w,int h
     }
     return miss*20<samples&&details>8;
 }
+// Normalize the otherwise undefined high bytes and reject flat captures.
+static bool opaqueWindow(uint32_t *p,int count){
+    const uint32_t first=p[0]|0xff000000u;
+    uint32_t different=0;
+    for(int i=0;i<count;i++){
+        p[i]|=0xff000000u;
+        different|=p[i]^first;
+    }
+    return different!=0;
+}
 API int windowRedraw(HWND window,const Box *request,int scale,const uint32_t *base,Frame *out){
     if(!out)return Invalid;
     *out={};
@@ -214,17 +224,21 @@ API int windowRedraw(HWND window,const Box *request,int scale,const uint32_t *ba
     if(!PrintWindow(window,target.dc,2)||!GdiFlush())return Unavailable;
     RECT now{};
     if(!GetWindowRect(window,&now)||!EqualRect(&r,&now))return Changed;
-    int untouched=0;
-    bool painted=false;
-    for(int i=0;i<area.w*area.h;i++){
-        if(scale==2&&p[i]==sentinel){
-            if(++untouched>area.w*area.h/100)return Unavailable;
-            p[i]=base[(i/area.w/2)*a.w+(i%area.w)/2];
+    if(scale==1){
+        if(!opaqueWindow(p,area.w*area.h))return Unavailable;
+    }else{
+        int untouched=0;
+        bool painted=false;
+        for(int i=0;i<area.w*area.h;i++){
+            if(p[i]==sentinel){
+                if(++untouched>area.w*area.h/100)return Unavailable;
+                p[i]=base[(i/area.w/2)*a.w+(i%area.w)/2];
+            }
+            p[i]|=0xff000000u;
+            if(p[i]!=p[0])painted=true;
         }
-        p[i]|=0xff000000u;
-        if(p[i]!=p[0])painted=true;
+        if(!painted||!matchesRedraw(base,p,a.w,a.h))return Unavailable;
     }
-    if(!painted||(scale==2&&!matchesRedraw(base,p,a.w,a.h)))return Unavailable;
     out->pixels=p;out->bitmap=target.dib;target.dib=nullptr;
     return Ok;
 }

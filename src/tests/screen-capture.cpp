@@ -2,6 +2,7 @@
 #include "../ScreenCapture.cpp"
 #include <cassert>
 #include <cstdio>
+#include <vector>
 
 static void policy(){
     DISPLAYCONFIG_PATH_INFO p[2]{};
@@ -117,7 +118,53 @@ static void hdrPixels(){
     puts("FP16, PQ, white level, SDR preservation, rotation, crop and short rows OK");
 }
 
+// Exercise all half encodings, padded rows and a non-zero destination origin.
+// The scalar path is also the fallback for rotated and very small captures.
+static void checkFastPixels(){
+    constexpr int w=257,h=256,stride=w+2;
+    constexpr unsigned pitch=w*8+11;
+    std::vector<uint8_t> raw(size_t(h-1)*pitch+w*8);
+    std::vector<uint32_t> image(stride*(h+2));
+    hdr::Source src{raw.data(),raw.size(),pitch,w,h,8,0};
+    auto base=[](unsigned i){return 0x684a71cu*i+0x12345678u;};
+    for(int channel=0;channel<3;channel++){
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            uint16_t v[]={0x2800,0x3800,0x3c00,0};
+            v[channel]=uint16_t(y*w+x);
+            std::memcpy(raw.data()+size_t(y)*pitch+8*x,v,sizeof(v));
+        }
+        for(float white:{1.f,1.001f,2.f,5.25f,125.f}){
+            hdr::Mapper scalar(white,800,false);
+            for(unsigned i=0;i<image.size();i++)image[i]=base(i);
+            assert(hdr::convert(src,image.data(),stride,h+2,{1,1,w,h},white,800));
+            for(int y=0;y<h+2;y++)for(int x=0;x<stride;x++){
+                unsigned i=y*stride+x;
+                auto expected=base(i);
+                if(x>=1&&x<=w&&y>=1&&y<=h)
+                    expected=scalar.fp16(raw.data()+size_t(y-1)*pitch+8*(x-1),expected);
+                assert(image[i]==expected);
+            }
+        }
+    }
+    // Same RGB with different upper bytes is still a flat window.
+    for(int n=1;n<=69;n++){
+        uint32_t window[70];
+        for(int i=0;i<n;i++)window[i]=uint32_t(i)<<24|0x112233;
+        window[n]=0x87654321;
+        assert(!opaqueWindow(window,n));
+        for(int i=0;i<n;i++)assert(window[i]==0xff112233);
+        if(n>1){
+            window[n-1]=0x00223344;
+            assert(opaqueWindow(window,n)&&window[n-1]==0xff223344);
+        }
+        assert(window[n]==0x87654321);
+    }
+    puts("FP16 table, all channel encodings, SDR fallback, padded rows and opaque windows OK");
+}
+
+
 int main(){
+    checkFastPixels();
     uint32_t base[64],hi[256];
     for(auto &p:base)p=0xff808080;
     for(auto &p:hi)p=0xff808080;

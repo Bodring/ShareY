@@ -1,11 +1,29 @@
 #pragma once
+// Keep cursor, undo/redo and image reachability in chronological order
+// without moving every surviving delta when the oldest one expires.
+static MarkDelta *historyAt(int index){
+    return ed.changes+(ed.oldest+index)%MARK_HISTORY;
+}
+static SavedPick savePick(const MarkPick *p){
+    SavedPick saved={.count=p->count,.focus=p->focus,.frame=p->frame,.angle=p->angle};
+    // A single layer is encoded by focus, a full selection by its count.
+    if(p->count>1&&p->count<ed.n)for(int i=0;i<ed.n;i++)if(p->mask[i])saved.mask[i/8]|=1u<<(i%8);
+    return saved;
+}
+static MarkPick restorePick(const SavedPick *saved){
+    MarkPick p={.count=saved->count,.focus=saved->focus,.frame=saved->frame,.angle=saved->angle};
+    if(p.focus>0&&p.focus<=ed.n)p.mask[p.focus-1]=1;
+    else if(p.count==ed.n)memset(p.mask,1,ed.n);
+    else if(p.count>1)for(int i=0;i<ed.n;i++)p.mask[i]=(saved->mask[i/8]>>(i%8))&1;
+    return p;
+}
 // Imported bitmaps can be shared by duplicates, saved checkpoints and several
 // history entries. Project-owned images never enter ed.images.
 static BOOL imageInUse(void *image,int history){
     for(int i=0;i<ed.n;i++)if(ed.list[i].image==image)return TRUE;
     for(int i=0;i<checkpoint.count;i++)if(checkpoint.layers[i].image==image)return TRUE;
     for(int i=0;i<history;i++){
-        const MarkDelta *d=ed.changes+i;
+        const MarkDelta *d=historyAt(i);
         for(int j=0;j<d->count;j++)if(d->items[j].m.image==image)return TRUE;
     }
     return FALSE;
@@ -72,11 +90,14 @@ static void setFocusMark(HWND w,int pos){
     if(pos>0&&pos<=ed.n)mask[pos-1]=1;
     setPick(w,makePick(mask));
 }
-static MarkDelta *lastChange(void){return ed.cursor?ed.changes+ed.cursor-1:NULL;}
-static void finishChange(void){if(ed.cursor)lastChange()->after=ed.pick;}
+static MarkDelta *lastChange(void){return ed.cursor?historyAt(ed.cursor-1):NULL;}
+static void finishChange(void){if(ed.cursor)lastChange()->after=savePick(&ed.pick);}
 static void trimRedo(void){
     BOOL images=FALSE;
-    while(ed.used>ed.cursor)images|=freeDelta(ed.changes+--ed.used);
+    while(ed.used>ed.cursor){
+        MarkDelta *d=historyAt(--ed.used);
+        ed.historyCost-=d->cost;images|=freeDelta(d);
+    }
     if(images)releaseUnusedImages();
 }
 static size_t markBytes(const Mark *m){
@@ -92,25 +113,23 @@ static void repaintHistory(HWND w){
 }
 static void pushDelta(MarkDelta d){
     ed.modified=TRUE;ed.repeatKey=0;trimRedo();
-    size_t cost=d.cost;
-    for(int i=0;i<ed.used;i++)cost+=ed.changes[i].cost;
     BOOL images=FALSE;
-    while(ed.used&&(ed.used>=MARK_HISTORY||cost>64u*1024*1024)){
-        cost-=ed.changes[0].cost;images|=freeDelta(ed.changes);
-        memmove(ed.changes,ed.changes+1,(--ed.used)*sizeof(d));
+    while(ed.used&&(ed.used>=MARK_HISTORY||ed.historyCost+d.cost>64u*1024*1024)){
+        MarkDelta *first=historyAt(0);
+        ed.historyCost-=first->cost;images|=freeDelta(first);
+        ed.oldest=(ed.oldest+1)%MARK_HISTORY;ed.used--;
     }
     if(images)releaseUnusedImages();
-    d.before=d.after=ed.pick;
-    ed.changes[ed.used++]=d;ed.cursor=ed.used;repaintHistory(shot.early);
+    d.before=d.after=savePick(&ed.pick);
+    *historyAt(ed.used++)=d;ed.historyCost+=d.cost;
+    ed.cursor=ed.used;repaintHistory(shot.early);
 }
-static BOOL recordBatch(const BYTE *mask,BOOL add,BOOL remove){
-    if(add&&remove)return FALSE;
-    int n=0;
-    for(int i=0;i<MAX_MARKS;i++)if(mask[i])n++;
-    if(!n||!ed.changes)return FALSE;
+static BOOL recordEntries(const int *indices,int n,BOOL add,BOOL remove){
+    if(!n||!ed.changes||(add&&remove))return FALSE;
     MarkDelta d={.add=add,.remove=remove,.items=calloc(n,sizeof(MarkEntry))};
     if(!d.items)return FALSE;
-    for(int i=0;i<MAX_MARKS;i++)if(mask[i]){
+    for(int k=0;k<n;k++){
+        int i=indices[k];
         MarkEntry *e=d.items+d.count++;e->pos=i;
         // A removal moves the original into the reserved slot after the
         // whole batch is validated. Only an in-place edit needs a copy.
@@ -119,9 +138,14 @@ static BOOL recordBatch(const BYTE *mask,BOOL add,BOOL remove){
     }
     pushDelta(d);return TRUE;
 }
+static BOOL recordBatch(const BYTE *mask,BOOL add,BOOL remove){
+    int indices[MAX_MARKS],n=0;
+    for(int i=0;i<MAX_MARKS;i++)if(mask[i])indices[n++]=i;
+    return recordEntries(indices,n,add,remove);
+}
 static BOOL recordDelta(int index,BOOL added,BOOL removed){
     if((unsigned)index>=MAX_MARKS)return FALSE;
-    BYTE mask[MAX_MARKS]={0};mask[index]=1;return recordBatch(mask,added,removed);
+    return recordEntries(&index,1,added,removed);
 }
 static void popMark(int pos,Mark *out){
     *out=ed.list[pos];dirtyMark(out);
@@ -139,14 +163,15 @@ static void applyOrder(const int *order,BOOL inverse){
 static void undoMark(HWND w,BOOL redo){
     if(redo?ed.cursor==ed.used:!ed.cursor)return;
     ed.modified=TRUE;setFocusMark(w,0);
-    MarkDelta *d=&ed.changes[redo?ed.cursor++:--ed.cursor];
+    MarkDelta *d=historyAt(redo?ed.cursor++:--ed.cursor);
     if(d->order)applyOrder(d->order,!redo);
     else if(redo?d->remove:d->add){
-        d->cost=0;
+        ed.historyCost-=d->cost;d->cost=0;
         for(int k=d->count-1;k>=0;k--){
             MarkEntry *e=d->items+k;
             popMark(e->pos,&e->m);d->cost+=markBytes(&e->m);
         }
+        ed.historyCost+=d->cost;
     }else for(int k=0;k<d->count;k++){
         MarkEntry *e=d->items+k;int i=e->pos;
         if(d->add||d->remove){
@@ -156,5 +181,5 @@ static void undoMark(HWND w,BOOL redo){
         Mark tmp=ed.list[i];dirtyMark(&tmp);ed.list[i]=e->m;e->m=tmp;
         dirtyMark(ed.list+i);
     }
-    setPick(w,redo?d->after:d->before);repaintHistory(w);
+    setPick(w,restorePick(redo?&d->after:&d->before));repaintHistory(w);
 }

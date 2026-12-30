@@ -166,32 +166,62 @@ struct Column {
     void gain(Column c){r+=c.r;g+=c.g;b+=c.b;}
     void lose(Column c){r-=c.r;g-=c.g;b-=c.b;}
 };
-static void blur(const MarkCanvas &s,RECT box,RECT dst,int radius){
+static void blur(const MarkCanvas &s,RECT box,RECT dst,int radius,bool inPlace){
+    // For a single unrotated rendered blur the original pixels are only
+    // needed until their row leaves the running sum. Retain just those rows.
     const int left=hi(box.left,dst.left-radius),right=lo(box.right,dst.right+radius);
     Column *col=(Column*)calloc(size_t(right-left),sizeof(Column));
     // If resources run out, redact with a solid colour instead of leaking content.
     if(!col){fillBlock(s,dst,mean(s,box));return;}
+    const int rows=radius+1;
+    const size_t stride=right-left;
+    DWORD *history=nullptr;
+    if(inPlace&&dst.bottom-dst.top>rows){
+        history=(DWORD*)malloc(stride*rows*sizeof(DWORD));
+        if(!history){free(col);fillBlock(s,dst,mean(s,box));return;}
+    }
     int start=hi(box.top,dst.top-radius),end=start;
     for(int y=dst.top;y<dst.bottom;++y){
         while(start<y-radius){
-            const DWORD *p=sample(s,left,start++);
+            const DWORD *p=history?history+(start%rows)*stride:sample(s,left,start);
+            ++start;
             for(int i=0;i<right-left;++i)col[i].lose(p[i]);
         }
         while(end<=y+radius&&end<box.bottom){
             const DWORD *p=sample(s,left,end++);
             for(int i=0;i<right-left;++i)col[i].gain(p[i]);
         }
+        if(history&&y+rows<dst.bottom)
+            memcpy(history+(y%rows)*stride,sample(s,left,y),stride*sizeof(DWORD));
         Column sum={};
         int l=left,r=left;
         DWORD *d=pixel(s,dst.left,y);
-        for(int x=dst.left;x<dst.right;++x){
-            while(l<x-radius)sum.lose(col[(l++)-left]);
-            while(r<=x+radius&&r<right)sum.gain(col[(r++)-left]);
-            int n=(end-start)*(r-l);
-            *d++=rgb((sum.r+n/2)/n,(sum.g+n/2)/n,(sum.b+n/2)/n);
+        int x=dst.left;
+        auto edge=[&](int stop){
+            for(;x<stop;++x){
+                while(l<x-radius)sum.lose(col[(l++)-left]);
+                while(r<=x+radius&&r<right)sum.gain(col[(r++)-left]);
+                int n=(end-start)*(r-l);
+                *d++=rgb((sum.r+n/2)/n,(sum.g+n/2)/n,(sum.b+n/2)/n);
+            }
+        };
+        edge(lo(dst.right,left+radius+1));
+        // The inner columns share a divisor. A rounded-up reciprocal is
+        // exact for these integer quotients: 256*n*n < 2^48 for n<=801^2,
+        // so the excess is smaller than 1/n even just below an integer.
+        int stop=lo(dst.right,right-radius);
+        if(x<stop){
+            const int n=(end-start)*(2*radius+1);
+            const uint64_t scale=((uint64_t(1)<<48)+n-1)/n;
+            auto channel=[&](int v){return unsigned(((v+n/2)*scale)>>48);};
+            for(;x<stop;++x){
+                sum.lose(col[(l++)-left]);sum.gain(col[(r++)-left]);
+                *d++=rgb(channel(sum.r),channel(sum.g),channel(sum.b));
+            }
         }
+        edge(dst.right);
     }
-    free(col);
+    free(history);free(col);
 }
 static void magnify(const MarkCanvas &s,RECT r,RECT b,int amount){
     // Centre-aligned bilinear sampling. Interpolate in 8-bit fixed point.
@@ -240,7 +270,7 @@ static bool effect(const MarkCanvas &s,const Mark &m,RECT r,RECT bounds,bool ren
     }else if(m.tool==18){
         return repair(s,box,d);
     }else if(m.tool==19){
-        blur(s,box,d,amount);
+        blur(s,box,d,amount,rendered&&s.source==s.pixels);
     }else if(m.tool==20){
         int step=hi(2,amount);
         // Anchor tiles to the object so dragging or repainting a narrow strip
@@ -907,7 +937,8 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
     MarkCanvas s=out;
     s.x=s.y=0;s.source=out.pixels;s.sourceW=w;s.sourceH=h;
     DWORD *copy=nullptr;
-    if(!IsRectEmpty(&samples)&&!independentMosaics(marks,dst,count)){
+    const bool singleBlur=count==1&&marks[0].tool==19&&!marks[0].angle;
+    if(!IsRectEmpty(&samples)&&!singleBlur&&!independentMosaics(marks,dst,count)){
         s.x=-samples.left;s.y=-samples.top;
         s.sourceW=samples.right-samples.left;s.sourceH=samples.bottom-samples.top;
         size_t row=size_t(s.sourceW)*sizeof(DWORD);

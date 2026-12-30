@@ -8,7 +8,9 @@
 #include "../shared/Tools.h"
 typedef struct { BYTE mask[MAX_MARKS]; int count,focus; RECT frame; double angle; } MarkPick;
 typedef struct { Mark m; int pos; } MarkEntry;
-typedef struct { MarkPick before,after; MarkEntry *items;int count,*order;size_t cost;BOOL add,remove; } MarkDelta;
+// Live tools still use byte masks; a history entry only needs one bit per layer.
+typedef struct { BYTE mask[(MAX_MARKS+7)/8]; int count,focus; RECT frame; double angle; } SavedPick;
+typedef struct { SavedPick before,after; MarkEntry *items;int count,*order;size_t cost;BOOL add,remove; } MarkDelta;
 typedef struct {MarkCanvas c; HBITMAP bmp; HGDIOBJ prev;} Scratch;
 static struct {
     HMODULE dll,projectDLL;
@@ -36,7 +38,7 @@ static struct {
     MarkStyle sample,favorites[23];unsigned savedStyles,changedStyles;
     HCURSOR rotateCursor;
     int zoom,wheel;POINT pan,mouse;BOOL mouseKnown;
-    MarkDelta *changes; int used,cursor;
+    MarkDelta *changes; int used,cursor,oldest; size_t historyCost;
     MarkStyle hexOriginal,style[23]; unsigned dirty;
     BOOL ready,modal,text,clone,stylus,consumedEsc,moveRecorded;
     int kind,scale,penCap;
@@ -175,7 +177,7 @@ static void studioEnd(void){
         }
     }
     for(int i=0;i<ed.n;i++)releaseMark(&ed.list[i]);
-    for(int i=0;i<ed.used;i++)freeDelta(ed.changes+i);
+    for(int i=0;i<ed.used;i++)freeDelta(historyAt(i));
     for(int i=0;i<ed.imageN;i++)ed.freeImage(ed.images[i]);
     free(ed.list);free(ed.changes);free(ed.buffer);free(ed.path);free(ed.shape);
     dropScratch(&ed.temp);

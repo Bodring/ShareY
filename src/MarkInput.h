@@ -23,19 +23,31 @@ static void studioRegionChange(HWND w,RECT prior,RECT next){
 static void dimCut(HDC dc){
     if(ed.kind<=1||!shot.mark.active||!shot.stamp)return;
     RECT r=shot.mark.area;
+    RECT clip,visible;
+    if(GetClipBox(dc,&clip)==ERROR)clip=r;
+    if(!IntersectRect(&visible,&r,&clip))return;
     HRGN mask=NULL;
     if(ed.kind==2)mask=CreateEllipticRgn(r.left,r.top,r.right,r.bottom);
     else if(ed.shapeN>2){
         mask=CreatePolygonRgn(ed.shape,ed.shapeN,ALTERNATE);if(mask)OffsetRgn(mask,r.left,r.top);
     }
     if(!mask)return;
+    // FrameRgn processes the source region even outside the DC clip.
+    // Keep one extra pixel on each edge so the temporary tile boundary
+    // cannot become a visible part of the 1 px selection outline.
+    InflateRect(&clip,1,1);
+    HRGN tile=CreateRectRgnIndirect(&clip);
+    if(tile){
+        if(CombineRgn(tile,mask,tile,RGN_AND)!=ERROR){DeleteObject(mask);mask=tile;}
+        else DeleteObject(tile);
+    }
     // Clip regions take device coordinates. FrameRgn below uses logical ones.
     POINT origin={0};LPtoDP(dc,&origin,1);
     OffsetRgn(mask,origin.x,origin.y);
     int prior=SaveDC(dc);ExtSelectClipRgn(dc,mask,RGN_DIFF);
     OffsetRgn(mask,-origin.x,-origin.y);
     BLENDFUNCTION dim={AC_SRC_OVER,0,(BYTE)MulDiv(cfg.dimPercent,255,100),0};
-    AlphaBlend(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,shot.stamp,26,0,1,1,dim);
+    AlphaBlend(dc,visible.left,visible.top,visible.right-visible.left,visible.bottom-visible.top,shot.stamp,26,0,1,1,dim);
     RestoreDC(dc,prior);
     SetDCBrushColor(dc,RGB(9,170,255));FrameRgn(dc,mask,GetStockObject(DC_BRUSH),1,1);
     DeleteObject(mask);

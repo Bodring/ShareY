@@ -60,6 +60,19 @@ static void paintView(HDC dc,RECT r){
     RECT src={a.x,a.y,min(shot.ctl->width,b.x),min(shot.ctl->height,b.y)};
     int width=src.right-src.left,height=src.bottom-src.top;
     if(width<=0||height<=0)return;
+    // At 100% the existing presentation buffer is already at source
+    // resolution. Retain the caller's viewport and clip on all exits.
+    if(z==1){
+        int saved=SaveDC(dc);
+        if(saved){
+            if(OffsetViewportOrgEx(dc,-ed.pan.x,-ed.pan.y,NULL)&&
+               IntersectClipRect(dc,src.left,src.top,src.right,src.bottom)!=ERROR){
+                paintEarly(dc,src);
+                RestoreDC(dc,saved);return;
+            }
+            RestoreDC(dc,saved);
+        }
+    }
     HDC tile=CreateCompatibleDC(dc);
     HBITMAP bmp=tile?CreateCompatibleBitmap(dc,width,height):NULL;
     if(bmp){

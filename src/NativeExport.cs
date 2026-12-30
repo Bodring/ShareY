@@ -107,7 +107,11 @@ internal static class NativeExport {
     internal static string Publish(SKBitmap image,Settings settings,string dir,string stem,SKData cached){
         using var converted=Normalize(image);
         var source=converted??image;
-        var path=new StringBuilder(32768);
+        // ImageExport::publish appends at most a separator, " (9999)",
+        // a four-character extension and the terminating NUL. Lengths
+        // use UTF-16 code units on both sides of the Windows ABI.
+        int capacity=(int)Math.Min(32768L,(long)dir.Length+stem.Length+13);
+        var path=new StringBuilder(capacity);
         int status=imagePublish(new Pixels(source),settings,dir,stem,path,path.Capacity,
             cached?.Data??IntPtr.Zero,checked((int)(cached?.Size??0)));
         GC.KeepAlive(cached);

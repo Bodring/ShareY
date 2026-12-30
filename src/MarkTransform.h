@@ -7,7 +7,7 @@ static BOOL beginTransform(HWND w){
     if(ed.duplicate){
         if(!duplicatePick(w,0,0))return FALSE;
     }else if(!recordBatch(ed.pick.mask,FALSE,FALSE))return FALSE;
-    lastChange()->before=ed.downPick;ed.moveRecorded=TRUE;
+    lastChange()->before=savePick(&ed.downPick);ed.moveRecorded=TRUE;
     return TRUE;
 }
 static void startMove(HWND w,int index,int grip,POINT p,BOOL alt){

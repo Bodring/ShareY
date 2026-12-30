@@ -52,6 +52,11 @@ struct Mapper {
         float t=std::min(1.f,(y-.75f)/(peak-.75f)),k=4*(peak-.75f);
         return .75f+.25f*k*t/(1+(k-1)*t);
     }
+    static uint32_t pack(int red,int green,int blue,uint32_t base,bool reference){
+        if(reference&&std::abs(red-int((base>>16)&255))<=4&&std::abs(green-int((base>>8)&255))<=4&&
+           std::abs(blue-int(base&255))<=4)return base|0xff000000u;
+        return 0xff000000u|(red<<16)|(green<<8)|blue;
+    }
     uint32_t map(float r,float g,float b,uint32_t base)const{
         bool reference=r>=0&&g>=0&&b>=0&&r<=1&&g<=1&&b<=1;
         if(!reference){
@@ -70,10 +75,7 @@ struct Mapper {
                 }
             }
         }
-        int red=code(r),green=code(g),blue=code(b);
-        if(reference&&std::abs(red-int((base>>16)&255))<=4&&std::abs(green-int((base>>8)&255))<=4&&
-           std::abs(blue-int(base&255))<=4)return base|0xff000000u;
-        return 0xff000000u|(red<<16)|(green<<8)|blue;
+        return pack(code(r),code(g),code(b),base,reference);
     }
     uint32_t fp16(const uint8_t *src,uint32_t base)const{
         uint16_t v[3];std::memcpy(v,src,sizeof(v));
@@ -119,6 +121,37 @@ inline bool convert(Source src,uint32_t *dst,int width,int height,Region target,
     if(src.pitch<row||uint64_t(src.height-1)*src.pitch+row>src.bytes||
        target.w!=(src.turn%2?src.height:src.width)||target.h!=(src.turn%2?src.width:src.height))return false;
     Mapper colors(white,peak,src.bpp==4);
+    if(src.turn==0&&src.bpp==4){
+        for(int y=0;y<target.h;y++){
+            auto p=src.data+size_t(y)*src.pitch;
+            auto line=dst+size_t(y+target.y)*width+target.x;
+            for(int x=0;x<target.w;x++)line[x]=colors.hdr10(p+4*x,line[x]);
+        }
+        return true;
+    }
+    if(src.bpp==8&&src.turn==0&&target.w*target.h>=65536){
+        // Nonnegative binary16 values below 128 are ordered by their bits.
+        // Map the SDR range with exactly the same rounding as Mapper::map.
+        // Negative, HDR and nonfinite channels use the full pixel path.
+        uint8_t codes[0x5800];
+        unsigned end=0;
+        for(;end<sizeof(codes);end++){
+            float value=halfValue(uint16_t(end))/colors.white;
+            if(value>1)break;
+            codes[end]=colors.code(value);
+        }
+        for(int y=0;y<target.h;y++){
+            auto p=src.data+size_t(y)*src.pitch;
+            auto line=dst+size_t(y+target.y)*width+target.x;
+            for(int x=0;x<target.w;x++,p+=8){
+                uint16_t v[3];std::memcpy(v,p,sizeof(v));
+                if(v[0]<end&&v[1]<end&&v[2]<end)
+                    line[x]=Mapper::pack(codes[v[0]],codes[v[1]],codes[v[2]],line[x],true);
+                else line[x]=colors.fp16(p,line[x]);
+            }
+        }
+        return true;
+    }
     for(int y=0;y<target.h;y++){
         auto line=dst+size_t(y+target.y)*width+target.x;
         for(int x=0;x<target.w;x++){
