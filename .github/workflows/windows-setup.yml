@@ -1,0 +1,54 @@
+name: ShareY 1.0.0 Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-setup-1.0.0, main]
+    paths:
+      - .github/workflows/windows-setup.yml
+      - preview/setup/**
+      - src/ShareY.ico
+      - Browser/Chromium/icon.png
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the compiler and build from the published ZIP
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $compiler = "$env:RUNNER_TEMP\is-7.1.1.exe"
+          $tools = "$env:RUNNER_TEMP\inno7"
+          $zip = "$env:RUNNER_TEMP\ShareY-1.0.0-win-x64.zip"
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $compiler
+          if ((Get-FileHash -LiteralPath $compiler).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') {
+            throw 'Compiler archive mismatch.'
+          }
+          $sig = Get-AuthenticodeSignature -LiteralPath $compiler
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.') {
+            throw "Unexpected compiler signature ($($sig.Status))."
+          }
+          $argsIS = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',('/DIR="{0}"' -f $tools))
+          $result = Start-Process -FilePath $compiler -ArgumentList $argsIS -WindowStyle Hidden -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Compiler setup failed ($($result.ExitCode))." }
+          Invoke-WebRequest 'https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-win-x64.zip' -OutFile $zip
+          ./preview/setup/build.ps1 -Archive $zip -Work "$env:RUNNER_TEMP\sharey-build" -ISCC "$tools\ISCC.exe"
+      - name: Check installation, repair, launch, shortcuts and removal
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./preview/setup/test-installed.ps1 -Work "$env:RUNNER_TEMP\sharey-build"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ShareY-1.0.0-Setup-x64
+          path: ${{ runner.temp }}/sharey-build/out/ShareY-1.0.0-Setup-x64.exe*
+          if-no-files-found: error
+          compression-level: 0
