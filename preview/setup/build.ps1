@@ -42,7 +42,7 @@ $null = [IO.Directory]::CreateDirectory($out)
 & $compiler '/Q' "/DSourceRoot=$source" "/O$out" "$PSScriptRoot\ShareY.iss"
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installer compilation failed.' }
 $check = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-if ("$($check.FileMajorPart).$($check.FileMinorPart).$($check.FileBuildPart)" -ne '1.0.0' -or $check.ProductName -ne 'ShareY') {
+if ("$($check.FileMajorPart).$($check.FileMinorPart).$($check.FileBuildPart)" -ne '1.0.0' -or $check.ProductName.Trim() -cne 'ShareY') {
     throw "Incorrect installer version or product name ($($check.FileVersion), $($check.ProductName))."
 }
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
