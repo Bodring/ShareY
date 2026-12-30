@@ -100,6 +100,75 @@ namespace ShareYPreview {
             if(!changed||again.Count!=n||again[0].Path!=path)throw new Exception("New row lost");
         }finally{File.SetAttributes(path,attrs);}
     }
+    static void CheckColdReads(Catalog c,string root,string index,int n){
+        // A forced refresh gives a serial reference over the same file IDs.
+        c.ChangeFolder(root,null,true);
+        c.Touch();
+        var reference=c.Scan(root,c.Revision,out _,null);
+        var bytes=File.ReadAllBytes(index);
+        int blocks=0,pages=0;
+        try{
+            c.ChangeFolder(root,null,true);
+            c.TestColdBlock=()=>blocks++;
+            var full=c.Scan(root,c.Revision,out _,part=>{
+                if(blocks!=0||part.Count!=Catalog.RecentLimit||c.Find(part[0].Id)!=part[0])
+                    throw new Exception("First page delayed or unpublished");
+                pages++;
+            });
+            if(blocks==0||pages!=1||full==null||full.Count!=n||
+               !reference.Select(f=>f.Id).SequenceEqual(full.Select(f=>f.Id))||!File.ReadAllBytes(index).SequenceEqual(bytes))
+                throw new Exception("Concurrent inspection changed the index");
+            blocks=0;
+            c.ChangeFolder(root);
+            var fromDisk=c.Scan(root,c.Revision,out _,null);
+            c.Scan(root,c.Revision,out _,null,visible:fromDisk);
+            if(blocks!=0)throw new Exception("Cached gallery started a reader");
+
+            c.ChangeFolder(root,null,true);
+            c.TestColdBlock=()=>{blocks++;c.Suspend();};
+            int generation=c.Revision;
+            if(c.Scan(root,generation,out _,null)!=null||blocks!=1||generation==c.Revision||File.Exists(index))
+                throw new Exception("Cancelled block published a result");
+            blocks=0;
+            c.TestColdBlock=()=>{if(++blocks==1)c.Touch(reference[n/2].Path);};
+            var recovered=c.Scan(root,c.Revision,out _,null);
+            var after=c.Scan(root,c.Revision,out bool changed,null,visible:recovered);
+            if(blocks==0||!changed||after[n/2]==recovered[n/2]||!File.ReadAllBytes(index).SequenceEqual(bytes))
+                throw new Exception("Lost an edit while inspecting files");
+        }finally{c.TestColdBlock=null;}
+    }
+    static void CheckColdBounds(Catalog c,string root,byte[] png){
+        string dir=Directory.CreateDirectory(Path.Combine(root,"Bounds")).FullName;
+        var owned=new List<string>();
+        int limit=Catalog.ProbeLimit,blocks=0;
+        var stamp=new DateTime(2020,1,1,12,0,0,DateTimeKind.Utc);
+        void Add(int i,bool damaged){
+            var file=Path.Combine(dir,"QA-"+i.ToString("D4")+".png");
+            using(var s=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                owned.Add(file);
+                s.Write(png,0,damaged?4:png.Length);
+            }
+            File.SetLastWriteTimeUtc(file,stamp.AddSeconds(i));
+        }
+        try{
+            c.TestColdBlock=()=>blocks++;
+            for(int i=0;i<limit;i++)Add(i,false);
+            c.ChangeFolder(dir,null,true);
+            var recent=c.Scan(dir,c.Revision,out _,null,Array.Empty<string>());
+            if(blocks!=0||recent.Count!=limit||c.RecentOnly)throw new Exception("Probe started a reader");
+            // Leave just one open slot after row 64 of the overflow page.
+            for(int i=0;i<limit;i++)Add(i+limit,i<65);
+            c.TestLimit=limit;
+            c.ChangeFolder(dir,null,true);
+            var page=c.Scan(dir,c.Revision,out _,null);
+            if(blocks!=0||page.Count!=limit||!c.Limited||page.Last().Path!=owned[limit-65])
+                throw new Exception("Read beyond the overflow page");
+        }finally{
+            c.TestLimit=Catalog.MaxFiles;c.TestColdBlock=null;
+            foreach(var file in owned)File.Delete(file);
+            Directory.Delete(dir);
+        }
+    }
     static void Main(string[] args){
         var n=int.Parse(args[0]);
         var folder=Path.Combine(Profile,"Media-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -124,6 +193,8 @@ namespace ShareYPreview {
                 Run("cold",c,folder,n,3,()=>c.ChangeFolder(folder,null,true));
                 Run("disk",c,folder,n,3,()=>c.ChangeFolder(folder));
                 Run("warm",c,folder,n,3,()=>{});
+                CheckColdReads(c,folder,index,n);
+                CheckColdBounds(c,folder,png);
                 CheckJournal(c,folder,owned,n);
                 CheckExpansion(c,folder);
                 CheckReopen(c,folder,n);

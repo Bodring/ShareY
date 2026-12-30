@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -252,6 +253,51 @@ namespace ShareYPreview {
         f.Id=Identity(data,path,hash,key);
         return f;
     }
+#if PREVIEW_TEST
+    internal Action TestColdBlock {get;set;}
+#endif
+    [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll")] private static extern bool GetThreadTimes(IntPtr thread,out long created,out long exit,out long kernel,out long user);
+    private static long CpuTicks(){
+        return GetThreadTimes(GetCurrentThread(),out _,out _,out long kernel,out long user)?kernel+user:-1;
+    }
+    // Sample the page after the recent list, which is often already cached.
+    // Require at least 1 ms per row and a majority of time off the CPU.
+    // A slow parser by itself is no reason to start a second reader.
+    private bool SlowLocalReads(string root,long start,long cpu){
+#if PREVIEW_TEST
+        if(Program.Quiet&&TestColdBlock!=null)return true;
+#endif
+        long elapsed=Stopwatch.GetTimestamp()-start;
+        if(cpu<0||elapsed<Stopwatch.Frequency*RecentLimit/1000||Environment.ProcessorCount<2)return false;
+        long end=CpuTicks();
+        if(end<cpu||(end-cpu)*2.0>=elapsed*(double)TimeSpan.TicksPerSecond/Stopwatch.Frequency)return false;
+        // This is only a hint. A failed drive query must not skip a file.
+        try{return new DriveInfo(root.Substring(0,3)).DriveType==DriveType.Fixed;}
+        catch(Exception e)when(e is IOException||e is UnauthorizedAccessException||e is ArgumentException||e is System.Security.SecurityException){return false;}
+    }
+    // At most one extra reader. Each slot has one writer, with its own
+    // stream, hash and scratch buffer. Join before merging in catalogue order.
+    private void InspectBlock(List<Candidate> rows,int first,MediaFile[] block,int generation){
+        int cursor=-1,count=Math.Min(block.Length,rows.Count-first);
+        void ReadFiles(){
+            using(var hash=SHA256.Create()){
+                var key=new byte[KeySize];
+                while(!disposed&&Revision==generation){
+                    int i=Interlocked.Increment(ref cursor);
+                    if(i>=count)break;
+                    MediaFile file=null;
+                    try{file=Inspect(rows[first+i],hash,key);}
+                    catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(ExternalException){}
+                    block[i]=file;
+                }
+            }
+        }
+        System.Threading.Tasks.Parallel.Invoke(ReadFiles,ReadFiles);
+#if PREVIEW_TEST
+        if(Program.Quiet)TestColdBlock?.Invoke();
+#endif
+    }
     // Opening the capture page needs recent results and the last movie only.
     // Probe with bounded storage before loading the index. The partial set
     // must never replace the full on-disk index or remove hidden selections.
@@ -410,15 +456,32 @@ namespace ShareYPreview {
                 map=new Dictionary<long,MediaFile>(capacity);
                 next=new Dictionary<string,MediaFile>(capacity,StringComparer.OrdinalIgnoreCase);
             }
-            foreach(var entry in page.rows){
+            // Keep recent, cached, multi-root, watcher and overflow scans serial.
+            bool cold=initial&&recent==null&&current.Count==0&&touched==null&&!force&&
+                after.path==null&&!page.more&&page.rows.Count>=ProbeLimit&&safe.Length==1&&blocked.Count==0;
+            long start=0,cpu=-1;
+            MediaFile[] block=null;
+            int first=-1;
+            for(int row=0;row<page.rows.Count;row++){
+                var entry=page.rows[row];
                 if(disposed||Revision!=generation)return null;
                 if(result.Count>=limit){limited=true;break;}
+                if(cold&&row==RecentLimit){start=Stopwatch.GetTimestamp();cpu=CpuTicks();}
+                if(cold&&row==2*RecentLimit&&result.Count>=RecentLimit&&SlowLocalReads(root,start,cpu))
+                    block=new MediaFile[64];
                 string path=entry.path;
                 if(next.ContainsKey(path))continue;
                 try{
                     if(force||(touched!=null&&touched.Contains(path))||!current.TryGetValue(path,out var f)||f.Path!=path||
                         f.Length!=entry.size||f.Version!=entry.written||f.Created!=entry.created||(!initial&&f.Root!=entry.root)){
-                        f=Inspect(entry,hash,key);
+                        if(block!=null){
+                            if(first<0||row-first>=block.Length){
+                                first=row;
+                                InspectBlock(page.rows,first,block,generation);
+                                if(disposed||Revision!=generation)return null;
+                            }
+                            f=block[row-first];
+                        }else f=Inspect(entry,hash,key);
                         if(f==null)continue;
                         changed=true;
                     }else if(initial)f.Root=entry.root;
