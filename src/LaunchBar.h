@@ -35,6 +35,9 @@ static int barSurfaceRadius(int scale,int limit){
     if(lb.customRadius)return min(limit,MulDiv(lb.radius,scale,max(1,lb.tipScale)));
     return captureRadius(scale,limit);
 }
+static int barControlRadius(int scale,int limit){
+    return lb.customRadius?barSurfaceRadius(scale,limit):captureControlRadius(scale,limit);
+}
 // Selection, drawing, labels, inserts, effects, scale/settings, history, confirmation.
 static int barGroup(int id){
     if(id==LB_MOVE)return 0;

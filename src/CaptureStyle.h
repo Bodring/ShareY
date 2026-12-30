@@ -46,7 +46,60 @@ static int captureRadius(int scale,int limit){
 #endif
     return min(limit,MulDiv(radius,scale,10000));
 }
-static COLORREF capturePaper(void){return mix(shot.paper,shot.ink,3);}
+#ifdef SY_M1_METRICS
+#include "PreviewPanelPalette.h"
+#endif
+static COLORREF captureSurface(BOOL card){
+    COLORREF paper=mix(shot.paper,shot.ink,3),fill=mix(shot.paper,shot.ink,6);
+#ifdef SY_M1_METRICS
+    if(!shot.contrastFrame&&pvStyle.values[pvUI_text]){
+        BOOL light=GetRValue(shot.paper)>GetRValue(shot.ink);
+        DWORD custom=cfg.theme.side[light].surface;
+        if(custom)return card?(COLORREF)(custom-1):paper;
+        PvPanelColors p=pvPanelColors(shot.paper,shot.ink,automaticSurface(shot.paper,shot.ink,light),shot.accent,pvStyle.values[pvUI_lift]);
+        if(p.paper!=shot.paper)return card?p.card:p.paper;
+        fill=mix(paper,shot.ink,MulDiv(4,pvStyle.values[pvUI_lift],10000));
+    }
+#endif
+    return card?fill:paper;
+}
+static COLORREF capturePaper(void){return captureSurface(FALSE);}
+static int captureControlRadius(int scale,int limit){
+#ifdef SY_M1_METRICS
+    if(pvStyle.values[pvUI_text])
+        return min(limit,MulDiv(pvStyle.values[pvUI_corner],scale*pvStyle.values[pvUI_radius],10000*pvRules[pvUI_radius].base));
+#endif
+    return captureRadius(scale,limit);
+}
+// Native equivalent of OrderEditor.PaintSwitch. The enclosing row is the hit target.
+static void captureSwitch(HDC dc,RECT row,int scale,BOOL on,BOOL hot,COLORREF bg,COLORREF ink){
+    int size=32;
+#ifdef SY_M1_METRICS
+    if(pvStyle.values[pvUI_text])size=MulDiv(pvStyle.values[pvUI_toggle],1,100);
+#endif
+    int w=MulDiv(size,scale,100),h=MulDiv(2*min(11,MulDiv(size,9,32)),scale,100);
+    int x=row.right-w,y=(row.top+row.bottom-h)/2,d=max(2,h-2*MulDiv(4,scale,100));
+    COLORREF fill=on?shot.accent:mix(bg,ink,14);
+    if(hot)fill=mix(fill,ink,15);
+    COLORREF dot=on?cdInk(fill):mix(bg,ink,74);
+    smoothBoxStep(dc,x,y,w,h,h/2,fill,on||noOutline()?fill:mix(bg,ink,34),1);
+    smoothBoxStep(dc,x+(on?w-h:0)+(h-d)/2,y+(h-d)/2,d,d,d/2,dot,dot,1);
+}
+// SettingRange geometry, retaining the native slider's input and motion model.
+static void captureSlider(HDC dc,int left,int right,int cy,int scale,int value,int limit,
+                          COLORREF bg,COLORREF ink,COLORREF accent,BOOL hot,int slot){
+    if(right<=left||limit<=0)return;
+    int r=max(3,MulDiv(7,scale,100)),core=max(1,MulDiv(3,scale,100)),h=max(2,MulDiv(4,scale,100));
+    RECT clip={left-r,cy-r,right+r+1,cy+r+1};
+    double pos=max(0,min(limit,value))/(double)limit,light=hot?1.:0.;
+    sliderState(slot,shot.early,clip,&pos,&light);
+    int x=left+(int)((right-left)*pos+.5);
+    COLORREF track=mix(bg,ink,22),fill=mix(accent,ink,(int)(light*12));
+    smoothBoxStep(dc,left,cy-h/2,right-left,h,h/2,track,track,1);
+    if(x>left)smoothBoxStep(dc,left,cy-h/2,x-left,h,h/2,fill,fill,1);
+    smoothBoxStep(dc,x-r,cy-r,2*r,2*r,r,fill,fill,1);
+    smoothBoxStep(dc,x-core,cy-core,2*core,2*core,core,bg,bg,1);
+}
 static COLORREF captureEdge(COLORREF paper){
     int contrast=10000;
 #ifdef SY_M1_METRICS

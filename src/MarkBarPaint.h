@@ -20,7 +20,7 @@ static void mbTextAt(HDC dc,int x,int y,int width,int height,LPCWSTR label,COLOR
     mbStr(dc,r,label,mbp.body,color,align);
 }
 static void mbPill(HDC dc,RECT r,COLORREF fill,COLORREF edge){
-    barBox(dc,r,min(lb.radius,(r.bottom-r.top)/2),fill,edge);
+    barBox(dc,r,barControlRadius(mbp.scale,(r.bottom-r.top)/2),fill,edge);
 }
 static void mbMark(HDC dc,COLORREF c,int x,int y,int width,int height){
     SetDCBrushColor(dc,c);aaBar(dc,x,y,width,height);
@@ -126,7 +126,7 @@ static void mbDrawColors(HDC dc,MarkStyle *s,COLORREF bg,COLORREF fg,COLORREF ac
     for(int i=MBP_HEX;i<=MBP_SAMPLE;i++){
         BOOL active=i==mbp.hover||(i==MBP_SAMPLE&&mbp.sampler)||(i==MBP_HEX&&mbp.focus==i);
         if(i==MBP_HEX)mbPill(dc,mbp.key[i],mix(bg,fg,active?10:4),active?accent:edge);
-        else barButton(dc,mbp.key[i],lb.radius,mix(bg,fg,active?10:4),active?accent:edge,mbp.pressed&&mbp.hover==i);
+        else barButton(dc,mbp.key[i],barControlRadius(mbp.scale,mbPx(12)),mix(bg,fg,active?10:4),active?accent:edge,mbp.pressed&&mbp.hover==i);
     }
     WCHAR code[16];
     if(mbp.focus==MBP_HEX)StringCchPrintfW(code,16,L"#%s|",mbp.input);
@@ -162,7 +162,7 @@ static void mbNumeric(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
     for(int i=MBP_LESS;i<=MBP_VALUE;i++){
         BOOL hot=i==mbp.hover||i==mbp.focus;
         if(i==MBP_VALUE)mbPill(dc,mbp.key[i],mix(bg,ink,hot?10:4),hot?accent:mix(bg,ink,17));
-        else barButton(dc,mbp.key[i],lb.radius,mix(bg,ink,hot?10:4),hot?accent:mix(bg,ink,17),mbp.pressed&&mbp.hover==i);
+        else barButton(dc,mbp.key[i],barControlRadius(mbp.scale,mbPx(12)),mix(bg,ink,hot?10:4),hot?accent:mix(bg,ink,17),mbp.pressed&&mbp.hover==i);
     }
     WCHAR txt[32];mbValueLabel(txt,m,v,TRUE);
     if(mbp.focus==MBP_VALUE)StringCchPrintfW(txt,32,L"%s|",mbp.input);
@@ -170,8 +170,8 @@ static void mbNumeric(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
     mbStr(dc,mbp.key[MBP_LESS],L"−",mbp.body,ink,DT_CENTER);
     mbStr(dc,mbp.key[MBP_MORE],L"+",mbp.body,ink,DT_CENTER);
     RECT r=mbp.key[MBP_SLIDER];
-    sliderTrack(dc,r.left+mbPx(5),r.right-mbPx(5)-1,(r.bottom+r.top)/2,mbp.scale,lb.radius,
-        mbClamp(v,lo,hi)-lo,hi-lo,bg,ink,accent,mbp.hover==MBP_SLIDER,shot.early,SL_MARK);
+    captureSlider(dc,r.left+mbPx(5),r.right-mbPx(5)-1,(r.bottom+r.top)/2,mbp.scale,
+        mbClamp(v,lo,hi)-lo,hi-lo,bg,ink,accent,mbp.hover==MBP_SLIDER,SL_MARK);
     StringCchPrintfW(txt,32,L"%d – %d     ·     ←   →",lo,hi);
     mbTextAt(dc,10,66,202,22,txt,mix(bg,ink,70),DT_CENTER);
 }
@@ -180,7 +180,7 @@ static void mbChoices(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
     if(menu==MBP_FACE){
         mbTextAt(dc,13,7,159,24,mbp.input[0]?mbp.input:mbLabel(menu),ink,DT_LEFT);
         for(int i=MBP_PREV;i<=MBP_NEXT;i++){
-            if(lb.raised||mbp.hover==i)barButton(dc,mbp.key[i],lb.radius,mix(bg,ink,mbp.hover==i?8:4),mix(bg,ink,8),mbp.pressed&&mbp.hover==i);
+            if(lb.raised||mbp.hover==i)barButton(dc,mbp.key[i],barControlRadius(mbp.scale,mbPx(12)),mix(bg,ink,mbp.hover==i?8:4),mix(bg,ink,8),mbp.pressed&&mbp.hover==i);
             mbStr(dc,mbp.key[i],i==MBP_PREV?L"↑":L"↓",mbp.body,ink,DT_CENTER);
         }
         if(mbp.total>MBP_ROWS){
@@ -194,7 +194,7 @@ static void mbChoices(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
         if(menu==MBP_FACE&&i+mbp.scroll>=mbp.total)break;
         BOOL active=menu==MBP_DASH?s->dash==i:menu==MBP_SYMBOL?(mbp.tool==16?s->pointer==i:!lstrcmpW(s->emoji,mbSymbols[i])):i+mbp.scroll==mbp.focus;
         BOOL hot=mbp.hover==MBP_ITEM+i;
-        if(active||hot)barButton(dc,r,lb.radius,mix(bg,active?accent:ink,active?19:10),active?accent:mix(bg,ink,10),hot&&mbp.pressed);
+        if(active||hot)barButton(dc,r,barControlRadius(mbp.scale,mbPx(12)),mix(bg,active?accent:ink,active?19:10),active?accent:mix(bg,ink,10),hot&&mbp.pressed);
         if(menu==MBP_DASH){InflateRect(&r,-mbPx(11),0);mbDash(dc,r,i,ink);}
         else if(menu==MBP_SYMBOL&&mbp.tool==16)mbPointer(dc,r,i,ink);
         else if(menu==MBP_SYMBOL)mbStr(dc,r,mbSymbols[i],mbp.symbol,ink,DT_CENTER);

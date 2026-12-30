@@ -307,7 +307,7 @@ static void scalePaint(HDC dc,RECT clip){
         BOOL active=scaleOption(i)==currentPercent(),hot=focus==i+1;
         COLORREF bg=active?(lb.raised?mix(paper,shot.accent,19):shot.accent):mix(paper,fg,hot?14:6);
         COLORREF ink=active&&!lb.raised?cdInk(bg):fg;
-        barButton(dc,r,min(lb.radius,(r.bottom-r.top)/2),bg,hot||(active&&lb.raised)?shot.accent:active?bg:mix(bg,fg,10),zoomPick.pressed==i+1);
+        barButton(dc,r,barControlRadius(zoomPick.unit,(r.bottom-r.top)/2),bg,hot||(active&&lb.raised)?shot.accent:active?bg:mix(bg,fg,10),zoomPick.pressed==i+1);
         WCHAR name[16];scaleName(name,scaleOption(i));
         scaleText(dc,r,zoomPick.unit<lb.tipScale?zoomPick.small:zoomPick.font,ink,name,DT_CENTER);
     }

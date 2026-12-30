@@ -3,7 +3,8 @@
 // independently of document geometry, and committed only by Apply or Enter.
 static struct {
     RECT box,key[BO_KEYS],track,thumb;
-    HFONT body,heading,arrows;
+    HFONT body,heading,action,arrows;
+    int width,pitch,top,pad,tab;
     int scale,scroll,rows,focus,hover,down,warning,wheel,grab,shift;
     BarPrefs p;
     WPARAM consume;
@@ -15,6 +16,7 @@ static void optionsReset(void){
     sliderReset(SL_BAR);
     if(bo.body)DeleteObject(bo.body);
     if(bo.heading)DeleteObject(bo.heading);
+    if(bo.action)DeleteObject(bo.action);
     if(bo.arrows)DeleteObject(bo.arrows);
     ZeroMemory(&bo,sizeof(bo));
 }
@@ -23,34 +25,42 @@ static RECT boRect(int x,int y,int w,int h){
     return (RECT){bo.box.left+boPx(x),bo.box.top+boPx(y),bo.box.left+boPx(x+w),bo.box.top+boPx(y+h)};
 }
 static void boRows(void){
-    int end=74+bo.rows*29;
+    int w=bo.width,end=bo.top+bo.rows*bo.pitch;
     ZeroMemory(bo.key+BO_ROW,(BO_KEYS-BO_ROW)*sizeof(RECT));
     for(int i=0;i<bo.rows;i++){
-        int id=BO_ROW+3*(bo.scroll+i),y=74+i*29;
-        bo.key[id]=boRect(10,y,249,28);
-        bo.key[id+1]=boRect(260,y,28,28);
-        bo.key[id+2]=boRect(289,y,28,28);
+        int id=BO_ROW+3*(bo.scroll+i),y=bo.top+i*bo.pitch;
+        bo.key[id]=boRect(14,y,w-98,bo.pitch-1);
+        bo.key[id+1]=boRect(w-83,y,30,bo.pitch-1);
+        bo.key[id+2]=boRect(w-52,y,30,bo.pitch-1);
     }
-    bo.key[BO_SCROLL]=boRect(318,74,14,bo.rows*29);
-    bo.track=boRect(322,76,5,bo.rows*29-5);
+    bo.key[BO_SCROLL]=boRect(w-22,bo.top,12,bo.rows*bo.pitch);
+    bo.track=boRect(w-19,bo.top+2,4,bo.rows*bo.pitch-5);
     int h=bo.track.bottom-bo.track.top,t=max(boPx(12),MulDiv(h,bo.rows,LB_TOOLS));
-    int y=bo.track.top+MulDiv(bo.scroll,h-t,LB_TOOLS-bo.rows);
-    bo.thumb=(RECT){bo.track.left,y,bo.track.right,y+t};
-    bo.key[BO_CONTRAST]=boRect(10,end+10,318,28);
-    bo.key[BO_LINK]=boRect(10,end+39,318,28);
-    bo.key[BO_RADIUS]=boRect(128,end+68,132,28);
-    bo.key[BO_NUMBER]=boRect(268,end+68,56,28);
-    bo.key[BO_CANCEL]=boRect(105,end+105,105,31);
-    bo.key[BO_APPLY]=boRect(216,end+105,109,31);
+    int thumbY=bo.track.top+MulDiv(bo.scroll,h-t,LB_TOOLS-bo.rows);
+    bo.thumb=(RECT){bo.track.left,thumbY,bo.track.right,thumbY+t};
+    int y=end+10+bo.pad,step=29+bo.pad;
+    bo.key[BO_CONTRAST]=boRect(12,y,w-24,step);
+    bo.key[BO_LINK]=boRect(12,y+step,w-24,step);
+    bo.key[BO_RADIUS]=boRect(128,y+2*step,w-208,step);
+    bo.key[BO_NUMBER]=boRect(w-76,y+2*step,56,step);
+    int action=31+bo.pad,span=min(120,(w-34)/2);
+    bo.key[BO_CANCEL]=boRect(w-22-2*span,end+105+5*bo.pad,span,action);
+    bo.key[BO_APPLY]=boRect(w-14-span,end+105+5*bo.pad,span,action);
 }
+static int boHeight(void){return bo.top+bo.rows*bo.pitch+147+6*bo.pad;}
 // Use the same rounded pixel coordinates as boRows. Prefer fewer visible
 // rows to shrinking the text, and overlap the toolbar only as a last resort.
 static BOOL boFit(int width,int room,int minimum,BOOL separate){
     for(bo.scale=lb.tipScale;bo.scale>=minimum;--bo.scale){
         if(boPx(338)>width)continue;
         int available=room-(separate?boPx(4):0);
-        for(bo.rows=9;bo.rows>=(minimum<55?2:3);--bo.rows)
-            if(boPx(221+29*bo.rows)<=available)return TRUE;
+        bo.width=min(398,MulDiv(width,100,bo.scale));
+        if(boPx(bo.width)>width)bo.width--;
+        for(bo.pad=5;bo.pad>=0;bo.pad--){
+            bo.top=74+4*bo.pad;bo.pitch=29+bo.pad;
+            for(bo.rows=9;bo.rows>=(minimum<55?2:3);--bo.rows)
+                if(boPx(boHeight())<=available)return TRUE;
+        }
     }
     return FALSE;
 }
@@ -76,7 +86,7 @@ static void boOpen(HWND w,POINT p){
             stack=barStack();above=stack.top-lb.work.top-2;below=lb.work.bottom-stack.bottom-2;
         }
     }
-    int ww=boPx(338),hh=boPx(221+29*bo.rows);
+    int ww=boPx(bo.width),hh=boPx(boHeight());
     int x=max(lb.work.left+2,min(p.x-boPx(32),lb.work.right-ww-2));
     int y=stack.bottom+boPx(4);
     if(hh+boPx(4)>below&&above>below)y=stack.top-hh-boPx(4);
@@ -85,10 +95,14 @@ static void boOpen(HWND w,POINT p){
     barRead(&bo.p);
     for(int i=0;i<LB_TOOLS;i++)if(bo.p.order[i]==studioTool())bo.focus=i;
     bo.scroll=max(0,min(bo.focus-bo.rows/2,LB_TOOLS-bo.rows));
-    for(int j=0;j<3;j++)bo.key[BO_ALL+j]=boRect(12+106*j,37,102,29);
+    for(int j=0;j<3;j++){
+        int x=14+j*(bo.width-22)/3;
+        bo.key[BO_ALL+j]=boRect(x,37+2*bo.pad,14+(j+1)*(bo.width-22)/3-x-6,29+bo.pad);
+    }
     boRows();mbClose(w);hoverBar(w,0);assistMove(w,p,FALSE,FALSE);
     bo.body=captureFont(boPx(13),CAP_POPUP);
-    bo.heading=headingFontPx(&cfg,boPx(14));
+    bo.action=captureFont(boPx(14),CAP_ACTION);
+    bo.heading=headingFontPx(&cfg,boPx(16));
     bo.arrows=CreateFontW(-boPx(11),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe MDL2 Assets");
     barRedraw(w,lb.key[LB_SETTINGS]);barRedraw(w,bo.box);
@@ -170,7 +184,9 @@ static void boChange(HWND w,int key){
             }
         }
         boFocus(i);
-    }else if(key==BO_LINK)bo.p.link=!bo.p.link;
+    }else if(key==BO_LINK){
+        bo.p.link=!bo.p.link;sliderReset(SL_BAR);
+    }
     else if(key==BO_CONTRAST)bo.p.contrast=!bo.p.contrast;
     else if(key>=BO_ALL&&key<=BO_RESET){
         barPreset(&bo.p,key);if(key==BO_RESET)bo.resetPosition=TRUE;
@@ -184,6 +200,7 @@ static void boAdjust(HWND w,POINT p){
         boScroll(MulDiv(p.y-bo.track.top-bo.grab,LB_TOOLS-bo.rows,max(1,span)));
     }else if(bo.down==BO_RADIUS&&!bo.p.link){
         RECT r=bo.key[BO_RADIUS];
+        InflateRect(&r,-boPx(8),0);
         bo.p.radius=sliderPoint(SL_BAR,p.x-r.left,r.right-r.left-1,bo.p.radius,20,boPx(8));
     }
     barRedraw(w,bo.box);
@@ -220,6 +237,7 @@ static BOOL optionsMouse(HWND w,UINT msg,POINT p,int wheel){
         bo.hover=boHit(p);barRedraw(w,bo.box);return TRUE;
     }
     if(msg==WM_LBUTTONDOWN){
+        bo.tab=0;
         if(bo.editing&&!boFinishNumber(key!=BO_CANCEL&&key!=BO_RESET&&key!=BO_LINK))return TRUE;
         if(key==BO_NUMBER&&!bo.p.link){bo.editing=TRUE;barRedraw(w,bo.box);return TRUE;}
         bo.down=key;if(lb.raised)barRedraw(w,bo.box);
@@ -238,6 +256,17 @@ static BOOL optionsMouse(HWND w,UINT msg,POINT p,int wheel){
     }
     return TRUE;
 }
+// The list is one Tab stop. Arrows navigate and reorder its rows.
+static void boNext(HWND w,BOOL back){
+    static const int order[]={BO_ROW,BO_CONTRAST,BO_LINK,BO_RADIUS,BO_NUMBER,BO_CANCEL,BO_APPLY,BO_ALL,BO_BASIC,BO_RESET};
+    int n=ARRAYSIZE(order),i=0;
+    while(i<n&&order[i]!=bo.tab)i++;
+    if(i==n)i=0;
+    do{i=(i+(back?n-1:1))%n;}while(bo.p.link&&(order[i]==BO_RADIUS||order[i]==BO_NUMBER));
+    bo.tab=order[i];bo.hover=0;
+    if(bo.tab==BO_ROW)boFocus(bo.focus);
+    barRedraw(w,bo.box);
+}
 static BOOL optionsKey(HWND w,UINT msg,WPARAM key){
     if(bo.consume){
         if(msg==WM_CHAR&&key==bo.consume)return TRUE;
@@ -246,6 +275,10 @@ static BOOL optionsKey(HWND w,UINT msg,WPARAM key){
         if(msg==WM_KEYDOWN||msg==WM_SYSKEYDOWN)bo.consume=0;
     }
     if(!optionsVisible())return FALSE;
+    if(msg==WM_KEYDOWN&&key==VK_TAB){
+        if(!bo.editing||boFinishNumber(TRUE))boNext(w,GetKeyState(VK_SHIFT)<0);
+        return TRUE;
+    }
     if(bo.editing){
         if(msg==WM_CHAR){
             int n=lstrlenW(bo.number);
@@ -261,6 +294,18 @@ static BOOL optionsKey(HWND w,UINT msg,WPARAM key){
         barRedraw(w,bo.box);return TRUE;
     }
     if(msg!=WM_KEYDOWN&&msg!=WM_SYSKEYDOWN)return TRUE;
+    if(bo.tab&&bo.tab!=BO_ROW&&key!=VK_ESCAPE){
+        if(bo.tab==BO_RADIUS||bo.tab==BO_NUMBER){
+            if(key==VK_RETURN||key==VK_SPACE){bo.tab=BO_NUMBER;bo.editing=TRUE;}
+            else if(key==VK_HOME||key==VK_END)bo.p.radius=key==VK_HOME?0:20;
+            else if(key==VK_RIGHT||key==VK_UP)bo.p.radius=min(20,bo.p.radius+1);
+            else if(key==VK_LEFT||key==VK_DOWN)bo.p.radius=max(0,bo.p.radius-1);
+        }else if(key==VK_SPACE||key==VK_RETURN){
+            boChange(w,bo.tab);bo.consume=key;
+        }
+        if(optionsVisible())barRedraw(w,bo.box);
+        return TRUE;
+    }
     if(key==VK_RETURN||key==VK_ESCAPE){
         boChange(w,key==VK_RETURN?BO_APPLY:BO_CANCEL);
         if(!optionsVisible())bo.consume=key;
@@ -285,21 +330,6 @@ static COLORREF boInk(void){
     COLORREF c=shot.accent;
     return GetRValue(c)*299+GetGValue(c)*587+GetBValue(c)*114>150000?RGB(18,19,20):RGB(250,251,252);
 }
-static void boCheck(HDC dc,RECT r,BOOL on){
-    int d=boPx(16),x=r.left+boPx(6),y=(r.top+r.bottom-d)/2;
-    COLORREF fill=on?shot.accent:shot.paper,ink=on?boInk():shot.ink;
-    smoothBoxStep(dc,x,y,d,d,min(boPx(5),lb.radius),fill,on?fill:mix(fill,ink,34),boPx(pixelStep));
-    if(on&&!packDraw(dc,L"common/check",x+boPx(1),y+boPx(1),d-2*boPx(1),boInk())){
-        // The fallback glyph's line height can exceed the checkbox even
-        // at the minimum font size. Draw inside the square without a font.
-        HPEN pen=CreatePen(PS_SOLID,max(1,d/8),ink);
-        if(pen){
-            HGDIOBJ prior=SelectObject(dc,pen);
-            POINT path[]={{x+d/5,y+d/2},{x+2*d/5,y+3*d/4},{x+4*d/5,y+d/4}};
-            Polyline(dc,path,ARRAYSIZE(path));SelectObject(dc,prior);DeleteObject(pen);
-        }
-    }
-}
 // The M1 type scale has an 8 px floor. On the smallest surfaces
 // compact labels preserve that floor and keep the entire action visible.
 static LPCWSTR boCaption(int key){
@@ -323,27 +353,35 @@ static void optionsPaint(HDC dc,RECT clip){
     int saved=SaveDC(dc);if(!saved)return;
     SetBkMode(dc,TRANSPARENT);
     COLORREF bg=capturePaper(),line=mix(bg,shot.ink,16),muted=mix(bg,shot.ink,68);
-    int radius=min(boPx(14),lb.radius),end=74+29*bo.rows;
+    int radius=barControlRadius(bo.scale,boPx(14));
+    int w=bo.width,end=bo.top+bo.pitch*bo.rows;
+    COLORREF card=captureSurface(TRUE),border=mix(card,shot.ink,8);
     barBox(dc,bo.box,barSurfaceRadius(bo.scale,boPx(14)),bg,captureEdge(bg));
-    int counter=bo.scale<55?267:275;
-    boText(dc,boRect(14,5,counter-15,29),bo.warning?boCaption(bo.warning):T(154),
+    int counter=w-(bo.scale<55?71:64);
+    int group=barSurfaceRadius(bo.scale,boPx(12));
+    barBox(dc,boRect(10,bo.top-4,w-20,end-bo.top+8),group,card,border);
+    barBox(dc,boRect(10,end+8+bo.pad,w-20,91+3*bo.pad),group,card,border);
+    boText(dc,boRect(14,5+bo.pad,counter-15,29),bo.warning?boCaption(bo.warning):T(154),
         bo.warning?shot.accent:shot.ink,DT_LEFT,TRUE);
     WCHAR n[24];int count=0;
     for(int i=1;i<=LB_TOOLS;i++)if(bo.p.on[i])count++;
     StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%d/%d":L"%d / %d",count,LB_TOOLS);
-    boText(dc,boRect(counter,5,324-counter,29),n,muted,DT_RIGHT,FALSE);
+    boText(dc,boRect(counter,5+bo.pad,w-14-counter,29),n,muted,DT_RIGHT,FALSE);
     for(int k=BO_ALL;k<=BO_APPLY;k++){
         RECT b=bo.key[k];BOOL hot=bo.hover==k||bo.down==k;
         if(k==BO_CONTRAST||k==BO_LINK){
             if(hot)barBox(dc,b,radius,line,line);
-            boCheck(dc,b,k==BO_LINK?bo.p.link:bo.p.contrast);b.left+=boPx(30);
+            b.right-=boPx(8);b.left+=boPx(8);
+            captureSwitch(dc,b,bo.scale,k==BO_LINK?bo.p.link:bo.p.contrast,hot,card,shot.ink);
+            b.right-=boPx(48);
             boText(dc,b,boCaption(k),shot.ink,DT_LEFT,FALSE);
         }else if(k==BO_RADIUS){
             int val=bo.p.link?buttonRadius(&cfg):bo.p.radius;
             int cy=(b.top+b.bottom)/2;
             COLORREF active=bo.p.link?muted:shot.accent;
-            boText(dc,boRect(16,end+68,108,28),boCaption(k),bo.p.link?muted:shot.ink,DT_LEFT,FALSE);
-            sliderTrack(dc,b.left,b.right-1,cy,bo.scale,boPx(val),val,20,bg,shot.ink,active,hot&&!bo.p.link,shot.early,SL_BAR);
+            boText(dc,boRect(20,end+68+3*bo.pad,106,29+bo.pad),boCaption(k),bo.p.link?muted:shot.ink,DT_LEFT,FALSE);
+            InflateRect(&b,-boPx(8),0);
+            captureSlider(dc,b.left,b.right-1,cy,bo.scale,val,20,card,shot.ink,active,hot&&!bo.p.link,SL_BAR);
         }else if(k==BO_NUMBER){
             if(bo.editing)StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%s|%%":L"%s| %%",bo.number);
             else StringCchPrintfW(n,ARRAYSIZE(n),L"%d %%",radiusPercent(bo.p.link?buttonRadius(&cfg):bo.p.radius));
@@ -353,23 +391,28 @@ static void optionsPaint(HDC dc,RECT clip){
             BOOL apply=k==BO_APPLY;
             COLORREF fill=apply?(hot?mix(shot.accent,boInk(),9):shot.accent):mix(bg,shot.ink,hot?14:6);
             barButton(dc,b,radius,fill,apply?fill:line,bo.down==k);
-            boText(dc,b,boCaption(k),apply?boInk():shot.ink,DT_CENTER,FALSE);
+            SelectObject(dc,bo.action?bo.action:GetStockObject(DEFAULT_GUI_FONT));
+            SetTextColor(dc,apply?boInk():shot.ink);
+            barFitCaption(dc,b,boCaption(k),DT_CENTER);
         }
     }
     barBox(dc,bo.thumb,boPx(3),bo.hover==BO_SCROLL?muted:mix(bg,shot.ink,32),mix(bg,shot.ink,32));
-    SetDCBrushColor(dc,line);aaBar(dc,bo.box.left+boPx(14),bo.box.top+boPx(end+4),boPx(310),max(1,boPx(1)));
+
     for(int i=bo.scroll;i<bo.scroll+bo.rows;i++){
         int id=bo.p.order[i],key=BO_ROW+3*i;
         RECT r=bo.key[key];
-        if(bo.hover==key||i==bo.focus){
-            COLORREF fill=i==bo.focus?mix(bg,shot.accent,17):mix(bg,shot.ink,10);
-            barBox(dc,r,min(radius,boPx(6)),fill,fill);
+        BOOL focus=i==bo.focus&&(!bo.tab||bo.tab==BO_ROW);
+        if((bo.hover>=key&&bo.hover<=key+2)||focus){
+            COLORREF fill=focus?mix(bg,shot.accent,17):mix(bg,shot.ink,10);
+            RECT row=r;row.right=bo.key[key+2].right;
+            barBox(dc,row,min(radius,boPx(6)),fill,fill);
         }
-        boCheck(dc,r,bo.p.on[id]);
-        int ic=boPx(16),x=r.left+boPx(31),y=(r.top+r.bottom-ic)/2;
-        if(!packBlit(dc,35+id,-1,x,y,ic,shot.ink,bo.p.on[id]?255:148))
+        r.right-=boPx(4);
+        captureSwitch(dc,r,bo.scale,bo.p.on[id],bo.hover==key,card,shot.ink);
+        int ic=captureIcon(bo.scale,boPx(20)),x=r.left+boPx(16)-ic/2,y=(r.top+r.bottom-ic)/2;
+        if(!packBlit(dc,35+id,ip.editor,x,y,ic,shot.ink,bo.p.on[id]?255:148))
             packBlit(dc,35+id,1,x,y,ic,shot.ink,bo.p.on[id]?255:148);
-        r.left+=boPx(55);r.right-=boPx(3);
+        r.left+=boPx(34);r.right-=boPx(48);
         boText(dc,r,bo.scale<55&&id==3&&!currentLanguage?L"Область от руки":barLabel(id),bo.p.on[id]?shot.ink:muted,DT_LEFT,FALSE);
         for(int j=1;j<=2;j++){
             BOOL enabled=j==1?i>0:i<LB_TOOLS-1;
@@ -380,6 +423,13 @@ static void optionsPaint(HDC dc,RECT clip){
                 DrawTextW(dc,j==1?L"\xE70E":L"\xE70D",-1,&a,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
             }else boText(dc,a,j==1?L"↑":L"↓",enabled?shot.ink:line,DT_CENTER,FALSE);
         }
+    }
+    if(bo.tab&&bo.tab!=BO_ROW){
+        RECT r=bo.key[bo.tab];
+        InflateRect(&r,-1,-1);
+        COLORREF ink=bo.tab==BO_APPLY?boInk():shot.accent;
+        SetDCBrushColor(dc,ink);
+        aaBar(dc,r.left+boPx(8),r.bottom-max(2,boPx(3)),r.right-r.left-2*boPx(8),max(1,boPx(2)));
     }
     RestoreDC(dc,saved);
 }

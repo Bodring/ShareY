@@ -99,7 +99,31 @@ static void checkPanelGaps(void){
             CHECK(optionsVisible()&&!scaleVisible());boClose(NULL);
             hoverBar(NULL,LB_SCALE);
             CHECK(barKey(NULL,VK_TAB)&&lb.hover==LB_SETTINGS);
-            CHECK(barKey(NULL,VK_RETURN)&&optionsVisible());boClose(NULL);
+            CHECK(barKey(NULL,VK_RETURN)&&optionsVisible());
+            for(int a=BO_ALL;a<BO_KEYS;a++){
+                RECT r=bo.key[a],overlap;
+                if(IsRectEmpty(&r))continue;
+                CHECK(IntersectRect(&overlap,&r,&bo.box)&&EqualRect(&overlap,&r));
+                for(int b=BO_ALL;b<a;b++)CHECK(!IntersectRect(&overlap,&r,&bo.key[b]));
+            }
+            bo.p.link=TRUE;
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_TAB)&&bo.tab==BO_CONTRAST);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_TAB)&&bo.tab==BO_LINK);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_TAB)&&bo.tab==BO_CANCEL);
+            boNext(NULL,TRUE);CHECK(bo.tab==BO_LINK);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_SPACE)&&!bo.p.link);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_TAB)&&bo.tab==BO_RADIUS);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_END)&&bo.p.radius==20);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_LEFT)&&bo.p.radius==19);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_TAB)&&bo.tab==BO_NUMBER);
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_RETURN)&&bo.editing);
+            optionsKey(NULL,WM_CHAR,'5');optionsKey(NULL,WM_CHAR,'0');
+            CHECK(optionsKey(NULL,WM_KEYDOWN,VK_TAB)&&bo.p.radius==10&&!bo.editing);
+            RECT slider=bo.key[BO_RADIUS];
+            POINT start={slider.left,slider.top},finish={slider.right-1,slider.top};
+            optionsMouse(NULL,WM_LBUTTONDOWN,start,0);CHECK(bo.p.radius==0);
+            optionsMouse(NULL,WM_LBUTTONUP,finish,0);CHECK(bo.p.radius==20);
+            boClose(NULL);CHECK(fixture.phase==phase&&fixture.tool==1);
         }
         layouts++;
     }
