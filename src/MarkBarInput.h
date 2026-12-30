@@ -42,9 +42,10 @@ static BOOL mbCommitInput(MarkStyle *s){
         int n=lstrlenW(mbp.input);COLORREF color;
         if(!n)return TRUE;
         if(n==8){
+            if(!iswxdigit(mbp.input[6])||!iswxdigit(mbp.input[7]))return FALSE;
             int alpha=(int)wcstol(mbp.input+6,NULL,16);
-            mbp.input[6]=0;
-            if(!cdParse(mbp.input,&color))return FALSE;
+            WCHAR rgb[7];StringCchCopyNW(rgb,7,mbp.input,6);
+            if(!cdParse(rgb,&color))return FALSE;
             *mbInteger(s,mbp.menu)=alpha;
         }else{
             if(!cdParse(mbp.input,&color))return FALSE;
@@ -113,8 +114,7 @@ static BOOL markBarKey(HWND w,UINT msg,WPARAM key,MarkStyle *s){
         mbp.input[n]=0;
     }
     if(mbp.focus==MBP_HEX&&(n==3||n==6||n==8)){
-        WCHAR pending[9];StringCchCopyW(pending,9,mbp.input);
-        mbCommitInput(s);StringCchCopyW(mbp.input,LF_FACESIZE,pending);
+        mbCommitInput(s);
     }
     if(m==MBP_FACE&&n>0)for(int i=0;i<mbp.total;i++){
         if(lstrlenW(mbp.faces[i])<n)continue;

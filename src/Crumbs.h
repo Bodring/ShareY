@@ -3,6 +3,7 @@
 // already the Settings directory; every root link opens that directory.
 static BOOL atSettingsRoot(void);
 static int crumbParentPage(int page){
+    if(workspacePage(page))return 0;
     if(page==STORAGE_PAGE)return 3;
     if(page==BAR_PAGE)return 1;
     if(page==LOOK_THEMES)return 9;
@@ -29,7 +30,7 @@ static void drawCrumbLine(HDC d,int x,int right,int y,int bottom,HFONT parentFon
     if(appearanceChild(ui.tab))route[last++]=7;
     if(ui.tab==LOOK_THEMES)route[last++]=9;
     route[last]=ui.tab;
-    if(atSettingsRoot())last=0;
+    if(atSettingsRoot()||workspacePage(ui.tab))last=0;
     if(interactive)ui.crumb.count=0;
     int left=u(x),end=u(right);
     if(end-left<u(48))return;
@@ -43,7 +44,7 @@ static void drawCrumbLine(HDC d,int x,int right,int y,int bottom,HFONT parentFon
     int gap=last?min(u(26),(end-left)/(4*last)):0,room=end-left-gap*last,total=0;
     int widths[4]={0};LPCWSTR labels[4];
     for(int i=0;i<=last;i++){
-        SIZE extent={0};labels[i]=i?pages[route[i]]:T(138);
+        SIZE extent={0};labels[i]=workspacePage(ui.tab)?pages[ui.tab]:i?pages[route[i]]:T(138);
         SelectObject(d,i==last?currentFont:parentFont);
         GetTextExtentPoint32W(d,labels[i],lstrlenW(labels[i]),&extent);
         widths[i]=extent.cx+u(2);total+=widths[i];

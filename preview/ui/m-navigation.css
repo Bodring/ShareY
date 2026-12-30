@@ -1,0 +1,131 @@
+/* M3. Only the navigation floats above the page. */
+#desk #app[data-view=M][data-frame=panes],#desk #app[data-view=M][data-frame=island]{
+ --bar-size:58px;--rim:12px;--nav:222px;--round:18px;--narrow:64px;
+ --island:color-mix(in srgb,var(--m-page),var(--text) 6%);
+ --nav-hit:color-mix(in srgb,var(--accent) 22%,var(--island));
+ --nav-ink:color-mix(in srgb,var(--text) 87%,var(--accent));
+ --nav-glass:linear-gradient(147deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 45%),
+   linear-gradient(185deg,transparent 65%,color-mix(in srgb,var(--accent) 4%,transparent)),var(--island);
+ --nav-shadow:inset 0 1px 0 #ffffff0a,inset 0 0 0 1px color-mix(in srgb,var(--text) 9%,transparent),0 2px 6px #090b1714,0 8px 26px #0405101a;
+ --nav-side:12px;--nav-head:57px;--nav-row:39px;--nav-pad:12px;
+ background:radial-gradient(ellipse 54% 90% at 0 12%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 92%),var(--m-page)
+}
+#desk.light #app[data-view=M]:is([data-frame=panes],[data-frame=island]){
+ --island:color-mix(in srgb,var(--m-frame) 68%,white);
+ --nav-glass:linear-gradient(162deg,color-mix(in srgb,var(--accent) 5.5%,transparent),transparent 50%),var(--island);
+ --nav-shadow:inset 0 1px #ffffffb8,inset 0 0 0 1px color-mix(in srgb,var(--text) 7%,transparent),0 1px 3px #15203b0c,0 6px 28px #1f305914;
+ --nav-hit:color-mix(in srgb,var(--accent) 16%,var(--island));--nav-ink:var(--text)
+}
+#desk #app:is([data-frame=panes],[data-frame=island]) .titlebar{height:var(--bar-size);background:transparent;border-bottom:0}
+#desk #app:is([data-frame=panes],[data-frame=island]) .root{overflow:visible;margin:0;padding:0 0 var(--rim) var(--rim);gap:0}
+#desk #app:is([data-frame=panes],[data-frame=island]) .stage{
+ background:none;box-shadow:none;border:0;border-radius:0;margin:0 0 calc(-1 * var(--rim));
+}
+#desk #app:is([data-frame=panes],[data-frame=island]) .railHost{
+ position:relative;display:flex;flex-direction:column;
+ border-radius:var(--round);box-shadow:var(--nav-shadow);background:var(--nav-glass);
+ min-height:0;isolation:isolate
+}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail{
+ flex:1;min-height:0;height:auto;padding:var(--nav-pad) var(--nav-side) var(--nav-side);
+ background:none;border:0;box-shadow:none
+}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail .quicklinks,#desk #app:is([data-frame=panes],[data-frame=island]) .rail .navend{gap:3px}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail button{height:var(--nav-row);gap:11px;padding-inline:calc(var(--narrow) / 2 - var(--nav-side) - 8px);border-radius:10px;color:var(--ink)}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail .active::before{display:none}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail .active{background:var(--nav-hit);color:var(--nav-ink);font-weight:600;box-shadow:inset 0 1px #ffffff09}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail button:not(.active):hover{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text)}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail .active:hover{background:color-mix(in srgb,var(--accent) 28%,var(--island))}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail .badge:not(:empty){display:block;font-size:11px;line-height:19px;min-width:20px;padding:0 5px;border-radius:7px;color:var(--m-label);background:color-mix(in srgb,var(--text) 6%,transparent)}
+#desk #app:is([data-frame=panes],[data-frame=island]).slim .rail :is(.badge,.sub){display:none}
+#desk #app:is([data-frame=panes],[data-frame=island]) .rail .navend{border-color:var(--m-stroke);padding-top:10px}
+#desk #app:is([data-frame=panes],[data-frame=island]).slim .rail button{padding:0;gap:0}
+#desk #app[data-view=M]:is([data-frame=panes],[data-frame=island]):is(.slim,.over){--current-nav:var(--narrow)}
+#desk #app:is([data-frame=panes],[data-frame=island]).over .railHost{z-index:8}
+#desk #app:is([data-frame=panes],[data-frame=island]).over .railHost::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--nav);z-index:-1;background:var(--nav-glass);box-shadow:var(--nav-shadow),0 12px 36px #02051449;border-radius:inherit}
+#desk #app:is([data-frame=panes],[data-frame=island]).over .railHost>:is(.nav-top,.rail){width:var(--nav);position:relative}
+#desk #app:is([data-frame=panes],[data-frame=island]) .j-main{padding-top:calc(var(--nav-pad) + (var(--nav-row) - 35px)/2)}
+#desk #app:is([data-frame=panes],[data-frame=island]) .j-head .profile{border-radius:10px}
+
+/* M3a · The common header is part of the window, not part of the sidebar. */
+#desk #app[data-frame=panes] .titlebar{padding-left:calc(var(--rim) + var(--narrow)/2 - 16px);gap:12px}
+#desk #app[data-frame=panes] .titlebar .finder{
+ width:clamp(296px,32cqw,432px);height:33px;padding-inline:12px 7px;
+ background:color-mix(in srgb,var(--text) 4.2%,transparent);border-color:var(--m-stroke);
+ border-radius:10px;color:var(--m-hint)
+}
+#desk #app[data-frame=panes] .titlebar .finder:hover{background:var(--m-control);border-color:var(--outline)}
+
+/* M3b · Search is part of the main list, above the lower utilities. */
+#desk #app[data-view=M][data-frame=island]{--bar-size:46px}
+#desk #app[data-frame=island] .railHost{margin-top:calc(var(--rim) - var(--bar-size))}
+#desk #app[data-frame=island] .nav-top{
+ display:flex;align-items:center;flex-shrink:0;height:var(--nav-head);color:var(--m-label);
+ padding-left:calc(var(--narrow)/2 - 16px);gap:12px
+}
+#desk #app[data-frame=island] .nav-top .brand{font-size:15px;gap:9px;letter-spacing:-.4px}
+#desk #app[data-frame=island].slim .nav-top .brand{display:none}
+#desk #app[data-frame=island] .nav-top button{border-radius:8px}
+#desk #app[data-frame=island] .nav-top button:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#desk #app[data-frame=island] .j-main{
+ padding-top:calc(var(--rim) + var(--nav-head) + var(--nav-pad) + (var(--nav-row) - 35px)/2 - var(--bar-size))
+}
+/* One settings label. The same sections remain available in a narrow rail. */
+#desk #app .rail.unified-settings :is(.nav-header,.rule){display:none}
+#desk #app .rail.unified-settings .navscroll{
+ margin:12px 0 10px;padding:9px 0 0;border-top:1px solid var(--m-stroke);gap:2px;
+ scrollbar-gutter:auto
+}
+#desk #app .rail.unified-settings .navscroll button{font-size:13px;height:34px;min-height:34px;letter-spacing:-.13px;color:var(--m-label)}
+#desk #app .rail.unified-settings .navscroll button:hover{color:var(--text)}
+#desk #app .rail.unified-settings .navend .sub{transition:transform .18s ease;transform:rotate(90deg)}
+#desk #app .rail.unified-settings.section-open .navend [data-act=custom]{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text)}
+#desk #app .rail.unified-settings.section-open .navend .sub{transform:rotate(-90deg)}
+#desk #app .rail.unified-settings:not(.section-open) .navscroll{display:none}
+#desk #app .rail.unified-settings.section-open .navscroll{animation:show-list .18s cubic-bezier(.2,.6,.2,1) both}
+#desk #app.slim .rail.unified-settings [data-act=custom][aria-expanded=true]{background:var(--sel)}
+#desk .pop.rail-menu button{gap:11px}
+@keyframes show-list{from{transform:translateY(-4px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#desk #app .rail.unified-settings.section-open .navscroll{animation:none}}
+@container shell (width<1080px) or (height<710px){
+ #desk #app[data-view=M]:is([data-frame=panes],[data-frame=island]){
+  --rim:9px;--round:16px;--nav:210px;--nav-head:48px;--bar-size:52px;--nav-side:10px;--nav-row:36px;--nav-pad:10px
+ }
+ #desk #app[data-view=M][data-frame=island]{--bar-size:40px}
+}
+@container shell (width<800px){
+ #desk #app[data-frame=panes] .titlebar .finder{min-width:0;width:33cqw}
+ #desk #app[data-frame=panes] .finder .keys{display:none}
+}
+@container shell (width<700px){
+ #desk #app[data-view=M]:is([data-frame=panes],[data-frame=island]){--narrow:54px;--nav-side:7px;--rim:7px}
+ #desk #app[data-frame=panes] .titlebar{gap:8px}
+ #desk #app[data-frame=panes] .titlebar .finder{width:25cqw;justify-content:flex-start}
+ #desk #app[data-frame=panes] .finder .trim{display:none}
+ #desk #app[data-frame=panes] .finder .short-search{display:inline}
+}
+@container shell (width<590px){
+ #desk #app[data-frame=panes] .titlebar .finder{position:static;transform:none;min-width:0;width:auto;padding-inline:8px;margin:0;border:0;background:none}
+ #desk #app[data-frame=panes] .titlebar .finder:hover{background:var(--m-control)}
+
+}
+@container shell (width<440px){
+ #desk #app:is([data-frame=panes],[data-frame=island]) .titlebar .finder .short-search{display:none}
+ #desk #app[data-frame=panes] .brand{font-size:14px;gap:6px}
+}
+@container shell (height<640px){
+ #desk #app[data-view=M]:is([data-frame=panes],[data-frame=island]){--nav-head:44px;--nav-row:34px;--nav-pad:9px}
+ #desk #app:is([data-frame=panes],[data-frame=island]) .rail .navend{padding-top:7px}
+}
+@container shell (height<520px){
+ #desk #app:is([data-frame=panes],[data-frame=island]) .rail.section-open .navscroll{flex:none;min-height:auto}
+ #desk #app:is([data-frame=panes],[data-frame=island]) .rail{overflow-y:auto}
+ #desk #app[data-view=M]:is([data-frame=panes],[data-frame=island]){--nav-head:42px;--nav-row:32px}
+ #desk #app:is([data-frame=panes],[data-frame=island]) .rail .navend{padding-top:4px}
+}
+
+#desk #app .rail .rail-search kbd{
+ margin-left:auto;font:400 11.5px Inter,"Segoe UI",sans-serif;letter-spacing:.04px;
+ color:var(--m-hint);background:none;border:0;padding:0;height:auto;box-shadow:none
+}
+#desk #app.slim .rail-search kbd{display:none}

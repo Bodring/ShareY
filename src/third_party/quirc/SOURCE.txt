@@ -1,0 +1,3 @@
+quirc, ISC license. See LICENSE in this directory.
+https://github.com/dlbeer/quirc/tree/92ebeb5430247769c13c7836e6855fd75b75c850
+Unmodified lib/*.c and lib/*.h. Compiled into GalleryWorker for local QR recognition.

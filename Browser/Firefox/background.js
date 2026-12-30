@@ -8,28 +8,10 @@ const TITLE = "ShareY Render · Alt+Shift+Y";
 const PIXELS = 24000000;
 const MAX_FRAME = 48 * 1024 * 1024;
 const api = browser;
-const ru = api.i18n.getUILanguage().startsWith("ru");
-const why = {
-    page: ru ? "Откройте обычную веб-страницу." : "Open a regular web page.",
-    host: ru ? "Нет связи с ShareY. Проверьте установку модуля связи с браузером." :
-               "Cannot reach ShareY. Check the native messaging installation.",
-    changed: ru ? "Вкладка или область просмотра изменилась. Выделите область заново." :
-                  "The tab or viewport changed. Select the area again.",
-    zoom: ru ? "Сбросьте увеличение жестом и повторите выделение." :
-               "Reset pinch zoom and select the area again.",
-    large: ru ? "Уменьшите область или масштаб снимка." :
-                "Select a smaller area or choose a lower scale.",
-    render: ru ? "Браузер не смог отрисовать область. Попробуйте другую область или масштаб." :
-                 "The browser could not render the area. Try a different region or scale.",
-    preview: ru ? "ShareY не удалось открыть снимок страницы." : "ShareY could not open the page preview.",
-    selection: ru ? "Проверьте размер области или выберите меньший масштаб." :
-                    "Check the selected area or choose a lower scale.",
-    annotations: ru ? "Разместите эффекты и их образцы внутри выделения." :
-                      "Keep effects and their source areas inside the selection.",
-    save: ru ? "ShareY не смог сохранить снимок." : "ShareY could not save the image.",
-    busy: ru ? "Закройте инструменты разработчика и повторите попытку." :
-               "Close Developer Tools and try again."
-};
+const why = Object.fromEntries([
+    "page", "capture", "host", "changed", "zoom", "large", "render",
+    "preview", "selection", "annotations", "save", "unconfirmed", "busy"
+].map(key => [key, api.i18n.getMessage("error_" + key)]));
 let current = null;
 
 function label(tabId, text, title) {
@@ -53,8 +35,7 @@ function stop(s, reason) {
         try { s.port.disconnect(); } catch { /* The native host already exited. */ }
     }
     label(s.id, reason ? "!" : "", reason ? why[reason] || why.render : "");
-    Promise.resolve(s.preparing).catch(() => {}).then(() => release(s))
-        .finally(() => { if (current === s) current = null; });
+    current = null;
 }
 function reject(s, error) {
     stop(s, Object.hasOwn(why, error?.message) ? error.message : s.reason);
@@ -95,7 +76,7 @@ function readSurface() {
         page: performance.timeOrigin, pinch: visualViewport?.scale ?? 1
     };
 }
-async function inspect(s, afterPreview = false) {
+async function inspect(s) {
     active(s);
     const [tab, zoom, results] = await Promise.all([
         api.tabs.get(s.id), api.tabs.getZoom(s.id),
@@ -108,21 +89,14 @@ async function inspect(s, afterPreview = false) {
           Number.isFinite(zoom) && zoom > 0 && v.width > 0 && v.height > 0, "page");
     check(Math.abs(v.pinch - 1) < 0.001, "zoom");
     const now = {...v, zoom, document: results[0].documentId};
-    if (s.surface) check(Object.keys(now).every(key =>
-        (afterPreview && key === "height") || now[key] === s.surface[key]), "changed");
+    if (s.surface) check(Object.keys(now).every(key => now[key] === s.surface[key]), "changed");
     return now;
 }
-async function preview(s, retry = false) {
-    s.reason = "page";
-    s.surface = await inspect(s);
+async function preview(s) {
+    s.reason = "capture";
     const data = pngData(await api.tabs.captureVisibleTab(s.windowId, {format: "png"}));
-    const after = await inspect(s, !retry && s.attached);
-    if (after.height !== s.surface.height) {
-        // The Chromium info bar finished opening between the first layout
-        // probe and preview. No selection exists yet. Retry only this case.
-        s.surface = after;
-        return preview(s, true);
-    }
+    s.reason = "changed";
+    await inspect(s);
     const {width, height, dpr} = s.surface;
     s.size = dimensions(data);
     check(Math.abs(s.size.width - width * dpr) <= Math.max(2, dpr) &&
@@ -151,8 +125,10 @@ async function reply(s, r) {
     s.reason = "save";
     s.state = "saving";
     clearTimeout(s.timer);
+    // The editor can consume nearly the entire selection timeout. Give the
+    // host a fresh deadline, even if it stops replying without closing.
+    s.timer = setTimeout(() => stop(s, "unconfirmed"), 5 * 60 * 1000);
     s.port.postMessage("render " + data);
-    await release(s);
 }
 async function start(tab) {
     if (current || !tab?.active || !Number.isInteger(tab.id)) return;
@@ -161,14 +137,17 @@ async function start(tab) {
     s.timer = setTimeout(() => stop(s, "changed"), 5 * 60 * 1000);
     try {
         watch(true);
+        // Restricted tabs cannot be captured. Check the page before opening
+        // a native host, and reuse the measured surface for the preview.
+        s.reason = "page";
+        s.surface = await inspect(s);
+        s.reason = "host";
         s.port = api.runtime.connectNative(HOST);
         s.port.onDisconnect.addListener(() => {
             void api.runtime.lastError;
             stop(s, s.reason === "save" ? "save" : "host");
         });
         s.port.onMessage.addListener(message => { reply(s, message).catch(e => reject(s, e)); });
-        s.preparing = prepare(s);
-        await s.preparing;
         active(s);
         await preview(s);
     } catch (e) { reject(s, e); }
@@ -193,9 +172,6 @@ function watch(on) {
     api.tabs.onDetached[method](changed);
     api.tabs.onRemoved[method](changed);
 }
-
-async function prepare() {}
-async function release() {}
 
 // Firefox paints an integer CSS rectangle and truncates the raster size.
 // Request the enclosing CSS pixels, then discard only excess border pixels.
@@ -229,10 +205,16 @@ async function render(s, r) {
     const left = v.x + r.x / v.dpr, top = v.y + r.y / v.dpr;
     const x = Math.floor(left), y = Math.floor(top);
     const dx = Math.round((left - x) * scale), dy = Math.round((top - y) * scale);
-    const rect = {x, y, width: Math.ceil((r.width + dx) / scale),
-                       height: Math.ceil((r.height + dy) / scale)};
+    const paintScale = scale / v.zoom;
+    function cover(pixels) {
+        const css = Math.ceil(pixels / scale);
+        // At 120% zoom, for example, 15 * (1.5 * 1.2) is just below
+        // 27. Allow for truncation after applying the browser's zoom.
+        return css * (paintScale * v.zoom) < pixels || css * paintScale * v.zoom < pixels ? css + 1 : css;
+    }
+    const rect = {x, y, width: cover(r.width + dx), height: cover(r.height + dy)};
     const data = pngData(await api.tabs.captureVisibleTab(s.windowId, {
-        format: "png", scale: scale / v.zoom, rect
+        format: "png", scale: paintScale, rect
     }));
     const size = dimensions(data, true);
     check(Math.abs(size.width - rect.width * scale) < 1.01 &&

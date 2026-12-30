@@ -47,9 +47,39 @@ int wmain(void){
 #endif
     HWND w=trayWnd=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,1,1,NULL,NULL,inst,NULL);
     assert(w);
+    static const WCHAR *values[]={L"#3B82F6",L"rgb(59, 130, 246)",L"hsl(217, 91%, 60%)"};
+    for(int k=0;k<3;k++){
+        testing=FALSE;
+        assert(copyFormattedColor(w,RGB(59,130,246),k));
+        testing=TRUE;checkContents(w,CF_UNICODETEXT,values[k],(wcslen(values[k])+1)*sizeof(WCHAR));
+    }
+    assert(OpenClipboard(w)&&EmptyClipboard()&&CloseClipboard());
+    WCHAR length[180];rulerValue((POINT){10,20},(POINT){40,60},length);
+    testing=FALSE;assert(copyNativeText(w,length));testing=TRUE;
+    checkContents(w,CF_UNICODETEXT,length,(wcslen(length)+1)*sizeof(WCHAR));
+    assert(OpenClipboard(w)&&EmptyClipboard()&&CloseClipboard());
+    puts("Measurement copied as Unicode text OK");
+    puts("Picker HEX, RGB, HSL copied to isolated Unicode clipboard");
     UINT format=RegisterClipboardFormatW(L"PNG");
     DWORD pixel=0xff000000;
     cfg.after=defaultAfter();cfg.v[COPY]=1;
+    // Pausing the thumbnail must not extend its original lifetime or disturb the clipboard.
+    ShotData mock={0};mock.size=1;
+    ShotCard card={.w=w,.data=&mock};
+    cardSchedule(&card);
+    assert(card.duration>=2000&&card.deadline);
+    for(int mode=0;mode<5;mode++){
+        card.deadline=GetTickCount64()+1200;
+        card.pinned=mode==0;card.over=mode==1;card.busy=mode==2;card.down=mode==3;card.moving=mode==4;
+        cardSchedule(&card);
+        assert(!card.deadline&&card.remaining>0&&card.remaining<=1200&&!shotClear.deadline);
+        ULONGLONG left=card.remaining;
+        cardSchedule(&card);assert(card.remaining==left);
+        card.pinned=card.over=card.busy=card.moving=FALSE;card.down=0;
+        ULONGLONG t=GetTickCount64();cardSchedule(&card);
+        assert(card.deadline>=t+left&&card.deadline<=GetTickCount64()+left);
+    }
+    KillTimer(w,CARD_DISMISS);puts("Thumbnail pause/resume, move, hover, drag, modal and pin OK");
     assert(armShotClear(1)&&!shotClear.deadline);
     cfg.after.clear=1;
     for(int i=0;i<5;i++){

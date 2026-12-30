@@ -14,8 +14,11 @@ internal static partial class LiteCapture {
     const string GeckoId="render@sharey.local";
     static bool SourceCommand(string[] args)=>args.Length>0&&(
         args[0]==ChromiumOrigin||(args.Length==2&&args[1]==GeckoId&&Path.IsPathFullyQualified(args[0]))||
+#if !PREVIEW_SHIPPING
         args[0]=="--web-test"||args[0]=="--web-test-mark"||args[0]=="--web-test-cancel"||
-        args[0]=="--pdf"||args[0]=="--pdf-test"||args[0]=="--browser-setup");
+        args[0]=="--pdf-test"||args[0]=="--browser-setup"||
+#endif
+        args[0]=="--pdf");
     [DllImport("kernel32.dll")] static extern bool DuplicateHandle(IntPtr from,IntPtr handle,IntPtr to,out IntPtr result,uint access,bool inherit,uint options);
     [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int index);
     [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h,uint mask,uint flags);
@@ -121,12 +124,16 @@ internal static partial class LiteCapture {
     static int SourceMain(string[] args){
         string command=args[0];
         bool ru=Pref("Language","ru")=="ru";
+#if PREVIEW_SHIPPING
+        bool browser=command!="--pdf";
+#else
         if(command=="--browser-setup"){
             try{return BrowserSetup.Run(ru);}catch(Exception ex){Fail(ex);return 1;}
         }
         bool browser=command!="--pdf"&&command!="--pdf-test";
         testing=command.StartsWith("--web-test",StringComparison.Ordinal)||command=="--pdf-test";
         if(testing)root=Path.GetFullPath("engine-test");
+#endif
         BinaryWriter toWeb=null;
         string stage="preview";
         try{
@@ -145,7 +152,10 @@ internal static partial class LiteCapture {
                 return RenderPixels.FromBitmap(page);
             }
             string editorPath=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","ShareY.exe"));
-            string mode=testing?command=="--web-test-mark"?"--render-mark":command=="--web-test-cancel"?"--render-cancel":"--render-fixture":
+            string mode=
+#if !PREVIEW_SHIPPING
+                 testing?command=="--web-test-mark"?"--render-mark":command=="--web-test-cancel"?"--render-cancel":"--render-fixture":
+#endif
                  browser?"--render-tab":"--render-page";
             using var editor=new Process{StartInfo=new ProcessStartInfo(editorPath,mode){
                 UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,
@@ -188,6 +198,7 @@ internal static partial class LiteCapture {
                 using var final=pixels.View();
                 string source=browser?(command==ChromiumOrigin?"chromium":"firefox"):"pdf";
                 // Both sources already return the requested pixel grid.
+#if !PREVIEW_SHIPPING
                 if(testing){
                     if(pdf!=null){
                         // Include dimensions that the Windows PDF renderer can
@@ -205,7 +216,9 @@ internal static partial class LiteCapture {
                     using var check=SKBitmap.Decode(name);
                     if(check==null||check.Width!=width||check.Height!=height)throw new IOException("output");
                     Trace($"Source render {pw}x{ph} -> crop {x},{y} {w}x{h} -> {width}x{height} ({percent}%) OK");
-                }else{
+                }else
+#endif
+                {
                     if(!Flag("Copy")&&!Flag("Save"))throw new InvalidOperationException("actions");
                     Finish(final,source,100,request[6]==1);
                     if(Flag("CaptureSound"))PlaySoundW(Path.Combine(AppContext.BaseDirectory,"sounds","CaptureSound.wav"),IntPtr.Zero,0x20002);

@@ -21,3 +21,28 @@ static LPCWSTR colorWord(int key){
     };
     return names[key][currentLanguage];
 }
+
+enum { ROLE_SURFACE=4200,ROLE_TINT,ROLE_MODE,ROLE_FIX,ROLE_HEADER };
+static BOOL roleButton(int id){return id>=ROLE_SURFACE&&id<=ROLE_MODE;}
+enum {
+    RW_SURFACE, RW_TINT, RW_MODE, RW_TEXT, RW_MUTED,
+    RW_ACCENT, RW_OWN, RW_FIX, RW_UNDO, RW_HEADER,
+    RW_AUTO, RW_AA
+};
+static LPCWSTR roleWord(int id){
+    static const LPCWSTR labels[][LANG_COUNT]={
+        {L"Поверхность", L"Surface", L"Fläche", L"Superficie", L"Surface", L"表面"},
+        {L"Линии значков", L"Icon strokes", L"Symbolfarbe", L"Trazo de iconos", L"Trait des icônes", L"图标描边"},
+        {L"Цвет значков", L"Icon tint", L"Symbolton", L"Color de iconos", L"Teinte des icônes", L"图标颜色"},
+        {L"Как текст", L"Match text", L"Wie Text", L"Como el texto", L"Comme le texte", L"跟随文本"},
+        {L"Приглушённый", L"Muted", L"Gedämpft", L"Atenuado", L"Atténué", L"柔和"},
+        {L"Акцент", L"Accent", L"Akzent", L"Acento", L"Accent", L"强调色"},
+        {L"Свой", L"Custom", L"Eigene Farbe", L"Personalizado", L"Personnalisé", L"自定义"},
+        {L"Поправить", L"Fix contrast", L"Korrigieren", L"Corregir", L"Corriger", L"修正"},
+        {L"Отменить", L"Undo", L"Rückgängig", L"Deshacer", L"Annuler", L"撤销"},
+        {L"Единый фон окна и шапки", L"Match title bar to window", L"Einheitlicher Hintergrund", L"Unificar fondo y título", L"Fond du titre identique", L"标题栏与窗口同色"},
+        {L"Авто", L"Auto", L"Auto", L"Auto", L"Auto", L"自动"},
+        {L"Контраст", L"Contrast", L"Kontrast", L"Contraste", L"Contraste", L"对比度"}
+    };
+    return labels[id][currentLanguage];
+}

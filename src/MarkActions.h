@@ -47,7 +47,7 @@ static void lassoPoint(HWND w,POINT p,BOOL final){
         }else if(finishOnRelease()){
             fitLasso(ed.shapeBase);dragDone();return;
         }else{
-            if(cfg.v[QUICK]&&!renderSource&&nativeFrame())guideUses=2;
+            if(autoCompleteShot()&&!renderSource&&nativeFrame())guideUses=2;
             shot.review=TRUE;
         }
     }
@@ -71,6 +71,12 @@ static void movingMark(HWND w,UINT msg,POINT p){
     dirtyMark(m);
     if(m->tool==9){
         POINT*pts=(POINT*)m->points;pushPoint(&pts,&m->count,&ed.penCap,p);m->points=pts;
+        // Undo owns the finished path when the stroke is removed. Drop
+        // the growth reserve now so its stored size tracks the point count.
+        if(up&&m->count>0&&ed.penCap>m->count){
+            POINT *trimmed=realloc(pts,(size_t)m->count*sizeof(POINT));
+            if(trimmed){m->points=trimmed;ed.penCap=m->count;}
+        }
     }else if(shift)p=lineMark(m)?angleStep(ed.start,p):fitRatio(ed.start,p,1);
     m->b=p;
     if(up){
@@ -147,12 +153,24 @@ static BOOL studioKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
     MarkStyle before=*activeStyle();
     if(!ed.action&&markBarKey(w,msg,key,activeStyle())){
         if(key==VK_ESCAPE)ed.consumedEsc=TRUE;
-        BOOL changed=memcmp(&before,activeStyle(),sizeof(before))!=0;
-        styleApplied(before);
-        ed.hexEdit=mbp.menu&&mbp.focus==MBP_HEX&&(ed.hexEdit||changed);
-        return TRUE;
+        // Preview a valid partial HEX value without consuming an undo slot
+        // or discarding the redo branch. Commit only on acceptance.
+        if(mbp.menu&&mbp.focus==MBP_HEX){
+            if(!ed.hexEdit)ed.hexOriginal=before;
+            ed.hexEdit=TRUE;
+            if(!*mbp.input)*activeStyle()=ed.hexOriginal;
+            dirtyMark(focusedMark());return TRUE;
+        }
+        if(ed.hexEdit){
+            ed.hexEdit=FALSE;
+            if(key==VK_ESCAPE){
+                *activeStyle()=ed.hexOriginal;dirtyMark(focusedMark());return TRUE;
+            }
+            before=ed.hexOriginal;
+        }
+        styleApplied(before);return TRUE;
     }
-    ed.hexEdit=FALSE;
+    if(ed.hexEdit){ed.hexEdit=FALSE;styleApplied(ed.hexOriginal);}
     if(msg==WM_KEYDOWN&&GetKeyState(VK_CONTROL)<0&&(key=='S'||(key=='E'&&inProject()))){
         if(!(flags&(1L<<30))&&!ed.action&&!shot.grip&&!lb.press&&(!shot.down||shot.review)){
             leaveText(w,FALSE);saveDocument(w,key=='E');
@@ -175,9 +193,6 @@ static BOOL studioKey(HWND w,UINT msg,WPARAM key,LPARAM flags){
     if(key==VK_RETURN&&(flags&(1L<<30)))return TRUE;
     BOOL ctrl=GetKeyState(VK_CONTROL)<0,shift=GetKeyState(VK_SHIFT)<0;
     int t=studioTool();BOOL alt=GetKeyState(VK_MENU)<0;
-    if(ctrl&&!alt&&key=='T'&&!inProject()&&!renderSource&&shot.review&&shot.ctl->cmd==SY_REGION){
-        shot.ctl->afterOptions|=AF_TEXT_ONLY;dragDone();return TRUE;
-    }
     if(ctrl&&alt&&(key=='C'||key=='V')){editCommand(w,key=='C'?MC_SAMPLE:MC_PASTE);return TRUE;}
     if(ctrl&&key=='V'){
         POINT p=ed.mouseKnown?viewPoint(ed.mouse):shot.start;imageAt(w,p,TRUE);return TRUE;

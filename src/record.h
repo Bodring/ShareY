@@ -23,6 +23,8 @@ static void restoreAfterRecording(void){
 #pragma once
 #define REC_CLASS L"ShareXLite_RegionRecord_01"
 #define REC_CLEAR RGB(1,2,3)
+#include "RecSurface.h"
+#include "CaptureProcess.h"
 enum { REC_PICK, REC_WAIT, REC_LIVE, REC_SAVING };
 typedef struct {
     SurfaceStyle style;
@@ -39,7 +41,10 @@ static struct {
     RecLayout layout;
     HWND panel;
     HANDLE process, input, job, lock;
-    RECT area, desktop, hint;
+    RECT area, desktop, hint, pickScreen;
+    CaptureDisplay target;
+    RecSurface picker;
+    RECT priorHole,priorFrame,priorTag;
     POINT start;
     BOOL gif, dragging, cancelled, keyEsc, keyEnter, ownsStage;
     int pressed, hot;
@@ -47,7 +52,7 @@ static struct {
     int parts,failure;
     ULONGLONG elapsed;
     VideoPrefs options;
-    BOOL cursor;
+    BOOL cursor,clickRings,hasOptions;
     SurfaceStyle pick;
     WCHAR stage[MAX_PATH], stagingDir[MAX_PATH];
     int state, scale, countdown;
@@ -57,6 +62,7 @@ static struct {
     HFONT font;
 } rec;
 static void recFreePanel(void);
+static BOOL recPresentPicker(HWND panel);
 static LPCWSTR recWord(int n);
 static BOOL recordActive(void){return rec.panel!=NULL;}
 static int recPx(int n){return MulDiv(n,rec.scale,96);}
@@ -64,6 +70,7 @@ static RECT recBounds(POINT p,POINT q){
     return (RECT){min(p.x,q.x),min(p.y,q.y),max(p.x,q.x),max(p.y,q.y)};
 }
 #include "RecBounds.h"
+#include "RecClicks.h"
 enum { REC_KEY_ESC=731,REC_KEY_ENTER=732,REC_KEY_PAUSE=733,REC_SAVE_ACTION=1,REC_DISCARD_ACTION=2,REC_PAUSE_ACTION=3 };
 static BOOL recKeyEvent(const MSG *msg){
     if(msg->message!=WM_HOTKEY||!rec.panel||msg->hwnd!=rec.panel)return FALSE;
@@ -82,7 +89,7 @@ static void recDrop(HANDLE *h){
 }
 #include "RecAudio.h"
 static void recSendStop(void){
-    if(recAudio)SetEvent(recAudio->stop);
+    if(recAudio)raStop(recAudio);
     if(rec.input){
         DWORD written;
         WriteFile(rec.input,"q\n",2,&written,NULL);
@@ -144,8 +151,21 @@ static BOOL recCleanStage(void){
     RemoveDirectoryW(rec.stagingDir);
     return TRUE;
 }
+static void recNotify(void){
+    if(mainWnd)PostMessageW(mainWnd,WM_APP+136,0,0);
+}
+static void recSnapshot(void){
+    rec.options=cfg.video;rec.cursor=videoPointer(&rec.options,cfg.v[CURSOR]);
+    rec.clickRings=cfg.clickRings;rec.hasOptions=TRUE;
+}
+static BOOL liveRecordingPrefs(VideoSummary *session){
+    if(!rec.hasOptions||!recordActive())return FALSE;
+    *session=(VideoSummary){rec.options,rec.gif,rec.cursor,rec.clickRings};
+    return TRUE;
+}
 static void recRelease(void){
-    recUnbindKeys();recHideBounds();recFreePanel();
+    recClicksStop();recUnbindKeys();recHideBounds();recFreePanel();
+    recDropSurface(&rec.picker);
     recDrop(&rec.input);recDrop(&rec.job);
     if(rec.process)WaitForSingleObject(rec.process,1500);
     recDrop(&rec.process);raClose();recDrop(&rec.lock);
@@ -153,7 +173,7 @@ static void recRelease(void){
     recStatus(FALSE);
     if(rec.liveIcon)DestroyIcon(rec.liveIcon);
     if(rec.font)DeleteObject(rec.font);
-    ZeroMemory(&rec,sizeof(rec));restoreAfterRecording();
+    ZeroMemory(&rec,sizeof(rec));restoreAfterRecording();recNotify();
 }
 static BOOL recFilePath(void){
     SYSTEMTIME now;GetLocalTime(&now);
@@ -183,8 +203,8 @@ static BOOL recEncodeArgs(WCHAR *codec,size_t cap,BOOL gif,const VideoPrefs *opt
     // Keep gdigrab and the red border in the original selection's coordinates.
     // Downsample before palette generation. Only pad odd H.264 dimensions,
     // never enlarge a small source or cut off its last pixel.
+    if(!syScreenRectBytes(rec.area.left,rec.area.top,rec.area.right,rec.area.bottom))return FALSE;
     int width=rec.area.right-rec.area.left,height=rec.area.bottom-rec.area.top;
-    if(width<=0||height<=0)return FALSE;
     int limit=videoValue(options,gif?VID_GIF_WIDTH:VID_MP4_WIDTH);
     WCHAR scale[96]=L"";
     if(limit&&width>limit){
@@ -231,15 +251,25 @@ static BOOL recMakeList(WCHAR path[MAX_PATH]){
     if(fclose(f))ok=FALSE;
     return ok;
 }
+static LPCWSTR recIssue(int issue,int fallback){
+    if(issue==DISPLAY_CHANGED)return captureLabel(DISPLAY_CHANGED);
+    return issue?videoLabel(issue):T(fallback);
+}
 static BOOL recLaunch(void){
     WCHAR exe[MAX_PATH],args[2100],source[320],codec[480],part[MAX_PATH];
+    // A monitor can vanish during the countdown or while a recording is paused.
+    // Never start another take over the same coordinates on a different display.
+    if(!rec.joining&&(!syScreenRectBytes(rec.area.left,rec.area.top,rec.area.right,rec.area.bottom)||
+       (rec.target.handle&&!displayMatches(&rec.target)))){
+        rec.failure=DISPLAY_CHANGED;return FALSE;
+    }
     if(FAILED(StringCchCopyW(exe,MAX_PATH,engine))||!PathRemoveFileSpecW(exe)||
         !PathAppendW(exe,L"ffmpeg.exe")||!fileExists(exe))return FALSE;
     if(!rec.ownsStage){
         if(!recFilePath())return FALSE;
-        rec.options=cfg.video;rec.cursor=videoPointer(&rec.options,cfg.v[CURSOR]);
+        if(!rec.hasOptions)recSnapshot();
     }
-    if(!recOwnsFile()||rec.parts>=10000)return FALSE;
+    if(!recOwnsFile()||(!rec.joining&&rec.parts>=10000))return FALSE;
     if(!recSpace()){rec.failure=44;return FALSE;}
     BOOL mic=!rec.gif&&!rec.joining&&videoValue(&rec.options,VID_MIC);
     BOOL sound=!rec.gif&&!rec.joining&&videoValue(&rec.options,VID_SOUND);
@@ -261,8 +291,10 @@ static BOOL recLaunch(void){
             rec.cursor,rate,rec.area.left,rec.area.top,width,height)))return FALSE;
 #endif
         if(!recEncodeArgs(codec,ARRAYSIZE(codec),rec.gif,&rec.options)||!recPartPath(part,rec.parts))return FALSE;
+        // Keep PCM input options valid on both bundled FFmpeg generations.
+        // 9.1 only accepts thread_queue_size as an output option.
         LPCWSTR audio=mic||sound?
-            L"-thread_queue_size 64 -f s16le -ar 48000 -ac 2 -probesize 32 -analyzeduration 0 -i pipe:0 -map 0:v -map 1:a -c:a aac -b:a 160k -shortest":L"-an";
+            L"-f s16le -ar 48000 -ac 2 -probesize 32 -analyzeduration 0 -i pipe:0 -map 0:v -map 1:a -c:a aac -b:a 160k -shortest":L"-an";
         if(FAILED(StringCchPrintfW(args,ARRAYSIZE(args),
             L"\"%s\" -hide_banner -loglevel error -n %s -filter_threads 2 %s %s %s \"%s\"",
             exe,mic||sound?L"-nostdin":L"-stdin",source,audio,codec,rec.gif?rec.stage:part)))return FALSE;
@@ -281,7 +313,8 @@ static BOOL recLaunch(void){
     if(sink==INVALID_HANDLE_VALUE)goto done;
     si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES|STARTF_USESHOWWINDOW;
     si.wShowWindow=SW_HIDE;si.hStdInput=childInput;si.hStdOutput=si.hStdError=sink;
-    if(!CreateProcessW(exe,args,NULL,NULL,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED,NULL,NULL,&si,&pi))goto done;
+    HANDLE inherit[]={childInput,sink};
+    if(!startCaptureProcess(exe,args,CREATE_NO_WINDOW|CREATE_SUSPENDED,si,inherit,ARRAYSIZE(inherit),&pi))goto done;
     if(!AssignProcessToJobObject(rec.job,pi.hProcess)||ResumeThread(pi.hThread)==(DWORD)-1){
         // This process belongs to us and has not started executing.
         TerminateProcess(pi.hProcess,1);CloseHandle(pi.hProcess);
@@ -309,8 +342,12 @@ static BOOL recCompletePart(void){
     return ok&&recOwnsFile()&&GetFileAttributesExW(rec.gif||rec.joining?rec.stage:part,GetFileExInfoStandard,&data)&&
         !(data.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&(data.nFileSizeHigh||data.nFileSizeLow>128);
 }
-static ULONGLONG recTime(void){
-    return rec.elapsed+(rec.paused||rec.state!=REC_LIVE?0:GetTickCount64()-rec.began);
+static ULONGLONG recTimeAt(ULONGLONG now){
+    return rec.elapsed+(rec.paused||rec.state!=REC_LIVE||now<=rec.began?0:now-rec.began);
+}
+static ULONGLONG recTime(void){return recTimeAt(GetTickCount64());}
+static void recordingClock(ULONGLONG seconds,WCHAR text[40]){
+    StringCchPrintfW(text,40,L"%02llu:%02llu:%02llu",seconds/3600,seconds/60%60,seconds%60);
 }
 static void recFinish(BOOL shutdown){
     recUnbindKeys();recHideBounds();
@@ -351,7 +388,7 @@ static void recFinish(BOOL shutdown){
     }
     DestroyWindow(rec.panel);
     if(!shutdown){
-        if(!ok||issue)report(trayWnd,issue?videoLabel(issue):T(46));
+        if(!ok||issue)report(trayWnd,recIssue(issue,46));
         else if(!discarded){
 #ifdef LITE_RECORD_SYNTHETIC
             recordTestSounds++;
@@ -366,14 +403,15 @@ static void recPause(void){
     if(rec.paused){
         rec.failure=0;
         if(!recLaunch()){
-            report(trayWnd,rec.failure?videoLabel(rec.failure):T(47));rec.failure=0;return;
+            report(trayWnd,recIssue(rec.failure,47));rec.failure=0;return;
         }
-        rec.paused=FALSE;
+        rec.paused=FALSE;recClicksStart();
     }else{
+        recClicksStop();
         rec.elapsed=recTime();rec.paused=rec.pausing=TRUE;
         rec.stopAt=GetTickCount64();recSendStop();
     }
-    InvalidateRect(rec.panel,NULL,FALSE);
+    InvalidateRect(rec.panel,NULL,FALSE);recNotify();
 }
 static void recordShutdown(void){
     if(recordActive())recFinish(TRUE);
@@ -383,27 +421,50 @@ static void recEnd(BOOL discard){
     if(rec.state<=REC_WAIT){DestroyWindow(rec.panel);return;}
     if(rec.state==REC_LIVE){
         rec.elapsed=recTime();rec.cancelled=discard;
-        rec.state=REC_SAVING;rec.stopAt=GetTickCount64();
-        recUnbindKeys();recHideBounds();recSendStop();
+        rec.state=REC_SAVING;rec.stopAt=GetTickCount64();recNotify();
+        recClicksStop();recUnbindKeys();recHideBounds();recSendStop();
         InvalidateRect(rec.panel,NULL,FALSE);
     }
 }
 static void recStop(void){recEnd(FALSE);}
 static void recCancel(void){recEnd(TRUE);}
+// Keep the label on the display where the drag started. The virtual desktop
+// can contain large gaps next to a rotated or vertically offset monitor.
+static void recPickDisplay(RECT screen,RECT work,UINT dpi){
+    if(!rec.font||rec.scale!=(int)dpi){
+        if(rec.font)DeleteObject(rec.font);
+        rec.scale=(int)dpi;
+        rec.font=appFontPx(recPx(13),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+    }
+    rec.pickScreen=screen;
+    int width=min(work.right-work.left,recPx(600));
+    int left=work.left+(work.right-work.left-width)/2-rec.desktop.left;
+    int top=work.top-rec.desktop.top+recPx(24);
+    rec.hint=(RECT){left,top,left+width,top+recPx(60)};
+}
+static UINT recMonitorDpi(HMONITOR monitor){
+    UINT dx=96,dy=96;
+    return SUCCEEDED(GetDpiForMonitor(monitor,MDT_EFFECTIVE_DPI,&dx,&dy))&&dx?dx:96;
+}
+static BOOL recUseMonitor(HMONITOR monitor,MONITORINFO *mi){
+    if(!GetMonitorInfoW(monitor,mi))return FALSE;
+    recPickDisplay(mi->rcMonitor,mi->rcWork,recMonitorDpi(monitor));
+    return TRUE;
+}
 // Reuse the selection window during the countdown. The final hidden interval
 // lets DWM remove it before the first frame, also for a full-screen recording.
 static BOOL recPrepareDelay(void){
     if(testing)return TRUE;
     MONITORINFO mi={.cbSize=sizeof(mi)};
-    if(!GetMonitorInfoW(MonitorFromRect(&rec.area,MONITOR_DEFAULTTONEAREST),&mi))return FALSE;
+    if(!recUseMonitor(MonitorFromRect(&rec.area,MONITOR_DEFAULTTONEAREST),&mi))return FALSE;
     RECT r=mi.rcWork;
     int width=recPx(208),height=recPx(70);
     int x=max(r.left,min(r.right-width,(rec.area.left+rec.area.right-width)/2));
     int y=max(r.top,min(r.bottom-height,(rec.area.top+rec.area.bottom-height)/2));
     if(!SetWindowPos(rec.panel,HWND_TOPMOST,x,y,width,height,SWP_NOACTIVATE)||
-       !SetLayeredWindowAttributes(rec.panel,REC_CLEAR,255,LWA_COLORKEY))return FALSE;
+       !recPresentPicker(rec.panel))return FALSE;
     if(!recShowBounds())return FALSE;
-    return SetWindowPos(rec.panel,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+    return SetWindowPos(rec.panel,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
 }
 static void recDelayTick(ULONGLONG now){
     UINT wait=125;
@@ -415,19 +476,24 @@ static void recDelayTick(ULONGLONG now){
     }else{
         rec.countdown=0;
         ShowWindow(rec.panel,SW_HIDE);
+        recDropSurface(&rec.picker);
     }
     if(!SetTimer(rec.panel,1,wait,NULL)){DestroyWindow(rec.panel);report(trayWnd,T(47));}
 }
 static void recSelect(RECT area){
     area.left=max(area.left,rec.desktop.left);area.top=max(area.top,rec.desktop.top);
     area.right=min(area.right,rec.desktop.right);area.bottom=min(area.bottom,rec.desktop.bottom);
-    if(area.right-area.left<8||area.bottom-area.top<8){
+    if(!syScreenRectBytes(area.left,area.top,area.right,area.bottom)||area.right-area.left<8||area.bottom-area.top<8){
         rec.dragging=FALSE;InvalidateRect(rec.panel,NULL,FALSE);return;
     }
-    rec.area=area;rec.state=REC_WAIT;rec.dragging=FALSE;
+    rec.area=area;rec.state=REC_WAIT;rec.dragging=FALSE;recNotify();
+    ShowWindow(rec.panel,SW_HIDE);
+    recDropSurface(&rec.picker);
     if(!testing)rec.keyEsc=RegisterHotKey(rec.panel,REC_KEY_ESC,MOD_NOREPEAT,VK_ESCAPE);
-    rec.countdown=videoValue(&cfg.video,VID_DELAY);
-    if(rec.countdown&&!recPrepareDelay()){
+    rec.countdown=videoValue(rec.hasOptions?&rec.options:&cfg.video,VID_DELAY);
+    // The click indicator also uses recPx when both picker and countdown are skipped.
+    if(!rec.countdown)rec.scale=(int)recMonitorDpi(MonitorFromRect(&area,MONITOR_DEFAULTTONEAREST));
+    if(!(rec.countdown?recPrepareDelay():recShowBounds())){
         DestroyWindow(rec.panel);report(trayWnd,T(47));return;
     }
     ULONGLONG now=GetTickCount64();
@@ -441,9 +507,9 @@ static void recStart(void){
     if(!testing)rec.keyEnter=RegisterHotKey(panel,REC_KEY_ENTER,MOD_NOREPEAT,VK_RETURN);
     BOOL visible=recPlacePanel(TRUE);
     if((!recIndicators&&!recShowBounds())||(!visible&&(!rec.keyEsc||!rec.keyEnter))||!recLaunch()){
-        int issue=rec.failure;DestroyWindow(panel);report(trayWnd,issue?videoLabel(issue):T(47));return;
+        int issue=rec.failure;DestroyWindow(panel);report(trayWnd,recIssue(issue,47));return;
     }
-    rec.state=REC_LIVE;recStatus(TRUE);
+    rec.state=REC_LIVE;recClicksStart();recStatus(TRUE);recNotify();
     if(!SetTimer(panel,2,250,NULL)){recordShutdown();return;}
     if(visible&&!recReveal()&&(!rec.keyEsc||!rec.keyEnter)){recCancel();report(trayWnd,T(47));}
 }
@@ -468,55 +534,15 @@ static LPCWSTR recWord(int n){
     };
     return words[n][currentLanguage];
 }
-static void recPaint(HWND panel,HDC dc){
-    RECT client;GetClientRect(panel,&client);
-    int saved=SaveDC(dc);
-    SelectObject(dc,rec.font);
-    if(rec.state==REC_WAIT&&rec.countdown){
-        WCHAR line[96];
-        recFill(dc,client,REC_CLEAR);
-        smoothBoxStep(dc,0,0,client.right,client.bottom,recPx(min(rec.pick.radius,20)),rec.pick.bg,rec.pick.edge,recPx(pixelStep));
-        RECT top=client;top.top+=recPx(7);top.bottom=recPx(37);
-        RECT lower=client;lower.top=top.bottom;lower.bottom-=recPx(7);
-        StringCchPrintfW(line,ARRAYSIZE(line),recWord(5),rec.countdown);
-        recText(dc,top,line,rec.pick.fg);
-        StringCchPrintfW(line,ARRAYSIZE(line),L"%s%s",recWord(1),rec.keyEsc?L"   Esc":L"");
-        recText(dc,lower,line,rec.pick.accent);
-    }else if(rec.state==REC_PICK){
-        recFill(dc,client,RGB(29,30,33));
-        if(rec.dragging){
-            RECT r=rec.area;
-            OffsetRect(&r,-rec.desktop.left,-rec.desktop.top);
-            recFill(dc,r,REC_CLEAR);
-            RECT outline=r;InflateRect(&outline,1,1);
-            recPickEdges(dc,outline);
-            WCHAR sz[72];StringCchPrintfW(sz,72,L"%ld × %ld",r.right-r.left,r.bottom-r.top);
-            LONG x=max(0,min(client.right-recPx(136),r.left)),y=r.top-recPx(30);
-            if(y<0)y=min(client.bottom-recPx(26),r.bottom+recPx(4));
-            RECT size={x,y,x+recPx(136),y+recPx(26)};
-            smoothBoxStep(dc,size.left,size.top,size.right-size.left,size.bottom-size.top,
-                recPx(min(13,rec.pick.radius)),rec.pick.bg,rec.pick.edge,recPx(pixelStep));
-            recText(dc,size,sz,rec.pick.fg);
-        }else{
-            RECT box=rec.hint;
-            smoothBoxStep(dc,box.left,box.top,box.right-box.left,box.bottom-box.top,
-                recPx(rec.pick.radius),rec.pick.bg,rec.pick.edge,recPx(pixelStep));
-            RECT top=box;top.bottom-=recPx(26);
-            recText(dc,top,rec.gif?T(48):
-                T(49),rec.pick.fg);
-            box.top+=recPx(25);
-            recText(dc,box,recWord(4),rec.pick.fg);
-        }
-    }
-    RestoreDC(dc,saved);
-}
+#include "RecPicker.h"
 static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
     switch(msg){
     case WM_ERASEBKGND:return 1;
     case WM_SETCURSOR:{
-        POINT p;GetCursorPos(&p);ScreenToClient(w,&p);
+        POINT p={0};
+        BOOL known=GetCursorPos(&p)&&ScreenToClient(w,&p);
         SetCursor(LoadCursorW(NULL,rec.state==REC_PICK?IDC_CROSS:
-            ((rec.state==REC_LIVE&&recHit(w,p))||(rec.state==REC_WAIT&&rec.countdown))?IDC_HAND:IDC_ARROW));return TRUE;
+            ((known&&rec.state==REC_LIVE&&recHit(w,p))||(rec.state==REC_WAIT&&rec.countdown))?IDC_HAND:IDC_ARROW));return TRUE;
     }
     case WM_HOTKEY:
         if(a==REC_KEY_PAUSE&&rec.keyPause&&HIWORD(b)==VK_F9){recPause();return 0;}
@@ -530,10 +556,11 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
         if(rec.state==REC_LIVE)refreshRecordStyle();
         return 0;
     case WM_PAINT:{
-        PAINTSTRUCT ps;HDC d=BeginPaint(w,&ps);
-        if(rec.state==REC_PICK||(rec.state==REC_WAIT&&rec.countdown))recPaint(w,d);
-        EndPaint(w,&ps);
-        if(rec.state>=REC_LIVE&&IsWindowVisible(w))recPresentPanel();
+        ValidateRect(w,NULL);
+        if(!IsWindowVisible(w))return 0;
+        if(rec.state==REC_PICK||(rec.state==REC_WAIT&&rec.countdown)){
+            if(!recPresentPicker(w)){DestroyWindow(w);report(trayWnd,T(55));}
+        }else if(rec.state>=REC_LIVE)recPresentPanel();
         return 0;
     }
     case WM_KEYDOWN:
@@ -544,7 +571,8 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
             RECT area=rec.area;rec.dragging=FALSE;ReleaseCapture();recSelect(area);
         }
         else if(a==VK_SPACE&&rec.state==REC_PICK&&!rec.dragging){
-            POINT pt;GetCursorPos(&pt);MONITORINFO mi={0};mi.cbSize=sizeof(mi);
+            POINT pt;if(!GetCursorPos(&pt))return 0;
+            MONITORINFO mi={0};mi.cbSize=sizeof(mi);
             if(GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi))recSelect(mi.rcMonitor);
         }
         return 0;
@@ -554,11 +582,23 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
         if(rec.state==REC_WAIT&&rec.countdown){recCancel();return 0;}
         if(rec.state==REC_LIVE){
             rec.pressed=recHit(w,(POINT){(short)LOWORD(b),(short)HIWORD(b)});
-            if(rec.pressed){SetCapture(w);InvalidateRect(w,NULL,FALSE);}
+            if(rec.pressed){
+                SetCapture(w);
+                if(GetCapture()!=w)rec.pressed=0;
+                InvalidateRect(w,NULL,FALSE);
+            }
         }
         else if(rec.state==REC_PICK){
-            GetCursorPos(&rec.start);rec.area=recBounds(rec.start,rec.start);
-            rec.dragging=TRUE;SetCapture(w);InvalidateRect(w,NULL,FALSE);
+            if(!GetCursorPos(&rec.start))return 0;
+            SetCapture(w);
+            // The transparent hole cannot deliver mouse-up without capture.
+            if(GetCapture()!=w)return 0;
+            if(!PtInRect(&rec.pickScreen,rec.start)){
+                MONITORINFO mi={.cbSize=sizeof(mi)};
+                recUseMonitor(MonitorFromPoint(rec.start,MONITOR_DEFAULTTONEAREST),&mi);
+            }
+            rec.area=recBounds(rec.start,rec.start);
+            rec.dragging=TRUE;InvalidateRect(w,NULL,FALSE);
         }
         return 0;
     case WM_MOUSEMOVE:
@@ -568,9 +608,10 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
                 TRACKMOUSEEVENT event={sizeof(event),TME_LEAVE,w,0};TrackMouseEvent(&event);
                 rec.hot=hit;InvalidateRect(w,NULL,FALSE);
             }
-        }else if(rec.dragging){
-            POINT p;GetCursorPos(&p);rec.area=recBounds(rec.start,p);
-            InvalidateRect(w,NULL,FALSE);
+        }else if(rec.state==REC_PICK&&rec.dragging){
+            POINT p;if(!GetCursorPos(&p))return 0;
+            RECT next=recBounds(rec.start,p);
+            if(!EqualRect(&next,&rec.area)){rec.area=next;InvalidateRect(w,NULL,FALSE);}
         }
         return 0;
     case WM_LBUTTONUP:
@@ -580,13 +621,17 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
                 if(down==REC_PAUSE_ACTION)recPause();else if(down==REC_DISCARD_ACTION)recCancel();else recStop();
             }
         }else if(rec.dragging){
-            POINT p;GetCursorPos(&p);rec.dragging=FALSE;ReleaseCapture();
-            recSelect(recBounds(rec.start,p));
+            POINT p;
+            BOOL known=GetCursorPos(&p);
+            rec.dragging=FALSE;ReleaseCapture();
+            if(known)recSelect(recBounds(rec.start,p));
+            else InvalidateRect(w,NULL,FALSE);
         }
         return 0;
     case WM_CAPTURECHANGED:
         rec.dragging=FALSE;rec.pressed=0;InvalidateRect(w,NULL,FALSE);return 0;
     case WM_TIMER:
+        if(a==REC_CLICK_TIMER){recClickTick();return 0;}
         if(a==1&&rec.state==REC_WAIT){
             KillTimer(w,1);
             if(rec.countdown)recDelayTick(GetTickCount64());else recStart();
@@ -599,7 +644,7 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
             }else if(rec.pausing){
                 if(done){
                     if(!recCompletePart()){rec.pausing=FALSE;rec.paused=FALSE;recFinish(FALSE);return 0;}
-                    rec.pausing=FALSE;InvalidateRect(w,NULL,FALSE);
+                    rec.pausing=FALSE;recNotify();InvalidateRect(w,NULL,FALSE);
                 }else if(now-rec.stopAt>10000)recFinish(FALSE);
             }else if(!rec.paused){
                 if(done){recFinish(FALSE);return 0;}
@@ -614,31 +659,63 @@ static LRESULT CALLBACK recProc(HWND w,UINT msg,WPARAM a,LPARAM b){
     }
     return DefWindowProcW(w,msg,a,b);
 }
-static void recordCommand(UINT cmd){
+static BOOL recValidTarget(RECT desktop,RECT screen,RECT area){
+    RECT inDesktop,inScreen;
+    return syScreenRectBytes(area.left,area.top,area.right,area.bottom)&&
+        IntersectRect(&inDesktop,&desktop,&screen)&&EqualRect(&inDesktop,&screen)&&
+        IntersectRect(&inScreen,&screen,&area)&&EqualRect(&inScreen,&area)&&
+        area.right-area.left>=8&&area.bottom-area.top>=8;
+}
+// A preset needs only a hidden timer host. Do not allocate, display or focus
+// the full virtual-desktop picker while starting a known recording rectangle.
+static void recOpenWindow(RECT desktop,const RECT *preset){
+    rec.desktop=desktop;
+    RECT host=desktop;
+    if(!preset&&!syScreenRectBytes(host.left,host.top,host.right,host.bottom)){
+        static const LPCWSTR large[LANG_COUNT]={
+            L"Рабочий стол слишком велик для выделения области. Выберите один монитор для записи.",
+            L"The desktop is too large for area selection. Choose a single monitor to record.",
+            L"Der Desktop ist für die Bereichsauswahl zu groß. Wählen Sie einen Monitor für die Aufnahme.",
+            L"El escritorio es demasiado grande para seleccionar un área. Elija un solo monitor para grabar.",
+            L"Le bureau est trop grand pour sélectionner une zone. Choisissez un seul écran à enregistrer.",
+            L"桌面太大，无法选择区域。请选择单个显示器进行录制。"};
+        BOOL valid=!IsRectEmpty(&host);
+        recRelease();report(trayWnd,valid?large[currentLanguage]:captureLabel(DISPLAY_CHANGED));return;
+    }
+    if(preset)host=(RECT){preset->left,preset->top,preset->left+1,preset->top+1};
+    else{
+        POINT p={0};GetCursorPos(&p);
+        MONITORINFO mi={.cbSize=sizeof(mi)};
+        if(!recUseMonitor(MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST),&mi)){
+            recRelease();report(trayWnd,T(55));return;
+        }
+    }
+    rec.panel=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,REC_CLASS,T(54),
+        WS_POPUP,host.left,host.top,host.right-host.left,host.bottom-host.top,NULL,NULL,inst,NULL);
+    if(!rec.panel||(!preset&&!recPresentPicker(rec.panel))){
+        if(rec.panel)DestroyWindow(rec.panel);else recRelease();
+        report(trayWnd,T(55));return;
+    }
+    if(preset){recSelect(*preset);return;}
+    ShowWindow(rec.panel,SW_SHOW);SetForegroundWindow(rec.panel);SetFocus(rec.panel);recNotify();
+}
+static void recordCommandAt(UINT cmd,const CaptureDisplay *display,const RECT *preset){
     if(testing)return;
-    if(recordActive()){recStop();return;}
+    if(recordActive()){if(!preset)recStop();return;}
     if(cmd!=112&&cmd!=113)return;
+    RECT desktop=virtualDesktop();
+    if(preset&&(!display||!displayMatches(display)||!recValidTarget(desktop,display->info.rcMonitor,*preset))){
+        report(trayWnd,captureLabel(DISPLAY_CHANGED));return;
+    }
     WNDCLASSW wc={0};wc.hInstance=inst;wc.lpfnWndProc=recProc;wc.lpszClassName=REC_CLASS;
     if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS){
         report(trayWnd,T(53));return;
     }
     hideForRecording();
-    int x=GetSystemMetrics(SM_XVIRTUALSCREEN),y=GetSystemMetrics(SM_YVIRTUALSCREEN);
-    int width=GetSystemMetrics(SM_CXVIRTUALSCREEN),height=GetSystemMetrics(SM_CYVIRTUALSCREEN);
-    rec.desktop=(RECT){x,y,x+width,y+height};rec.gif=cmd==113;
-    POINT p;GetCursorPos(&p);HMONITOR monitor=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi={0};mi.cbSize=sizeof(mi);GetMonitorInfoW(monitor,&mi);
-    UINT dx=96,dy=96;GetDpiForMonitor(monitor,MDT_EFFECTIVE_DPI,&dx,&dy);rec.scale=(int)dx;
-    rec.pick=surfaceStyle(&cfg);
-    rec.font=appFontPx(recPx(13),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
-    int middle=(mi.rcWork.left+mi.rcWork.right)/2-x,top=mi.rcWork.top-y+recPx(24);
-    rec.hint=(RECT){middle-recPx(300),top,middle+recPx(300),top+recPx(60)};
-    rec.panel=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,REC_CLASS,T(54),
-        WS_POPUP,x,y,width,height,NULL,NULL,inst,NULL);
-    if(!rec.panel||!SetLayeredWindowAttributes(rec.panel,REC_CLEAR,167,LWA_COLORKEY|LWA_ALPHA)){
-        if(rec.panel)DestroyWindow(rec.panel);else recRelease();
-        report(trayWnd,T(55));return;
-    }
-    ShowWindow(rec.panel,SW_SHOW);SetForegroundWindow(rec.panel);SetFocus(rec.panel);
+    rec.gif=cmd==113;
+    if(preset)rec.target=*display;
+    recSnapshot();rec.pick=surfaceStyle(&cfg);
+    recOpenWindow(desktop,preset);
 }
+static void recordCommand(UINT cmd){recordCommandAt(cmd,NULL,NULL);}
 

@@ -1,0 +1,23 @@
+Профиль загружен|Profile loaded|Profil geladen|Perfil cargado|Profil chargé|配置已载入
+Профиль сохранён|Profile saved|Profil gespeichert|Perfil guardado|Profil enregistré|配置已保存
+PNG · файл и буфер|PNG · file and clipboard|PNG + Zwischenablage|PNG · archivo y portapapeles|PNG + presse-papiers|PNG · 文件和剪贴板
+Выделите область, чтобы открыть разметку.|Select a region to start annotating.|Bereich auswählen und bearbeiten.|Selecciona un área para anotarla.|Sélectionnez une zone pour l’annoter.|选择区域后打开标注工具。
+Состояние монитора|Display status|Bildschirmstatus|Estado del monitor|État de l’écran|显示器状态
+Для текста и интерфейсов|For text and interfaces|Für Text und Oberflächen|Para texto e interfaces|Pour le texte et les interfaces|适合文字和界面
+Для фотографий|For photos|Für Fotos|Para fotos|Pour les photos|适合照片
+Сжатие уменьшает размер файла без потери деталей. Чем оно сильнее, тем дольше сохраняется снимок.|Compression reduces file size without losing detail. Stronger compression takes longer to save.|Die Datei wird ohne Detailverlust kleiner. Stärkere Komprimierung verlängert das Speichern.|La compresión reduce el tamaño sin perder detalle. A mayor compresión, más tarda en guardarse la imagen.|La compression réduit la taille du fichier sans perte de détails. Plus elle est forte, plus l’enregistrement prend du temps.|压缩可以在保留细节的同时减小文件。压缩越强，保存所需的时间越长。
+Чем ниже качество, тем меньше файл. На мелких деталях и границах цветов могут появиться искажения.|Lower quality makes a smaller file. Fine details and edges may show artifacts.|Niedrigere Qualität spart Platz. Feine Details und Farbkanten können unscharf werden.|Al reducir la calidad, el archivo ocupa menos. Pueden aparecer defectos en los detalles y los bordes.|Une qualité plus basse réduit la taille du fichier. Les détails et les contours peuvent être altérés.|降低质量可以减小文件，但细节和边缘可能会出现失真。
+Не удалось подготовить пример сжатия.|Could not prepare the compression preview.|Komprimierungsvorschau nicht verfügbar.|No se pudo preparar la vista previa de compresión.|Impossible de préparer l’aperçu de compression.|无法生成压缩预览。
+Режим для монитора|Display mode|Bildschirmmodus|Modo del monitor|Mode de l’écran|此显示器的模式
+Для этого экрана действует общий режим.|This display uses the global setting.|Die globale Einstellung gilt für diesen Bildschirm.|Este monitor usa el ajuste general.|Le réglage global s’applique à cet écran.|此屏幕使用全局设置。
+Для экрана SDR коррекция не требуется.|This SDR display needs no correction.|Für diesen SDR-Bildschirm ist keine Korrektur nötig.|Este monitor SDR no necesita corrección.|Aucune correction requise pour cet écran SDR.|此 SDR 屏幕无需校正。
+ShareY скорректирует яркость снимков с этого экрана.|ShareY will adjust the brightness of screenshots from this display.|ShareY passt die Helligkeit der Aufnahmen dieses Bildschirms an.|ShareY ajustará el brillo de las capturas de este monitor.|ShareY ajustera la luminosité des captures de cet écran.|ShareY 将调整此屏幕截图的亮度。
+Выделите область. Для распознавания текста нажмите пробел.|Select a region. Press Space to read the text.|Bereich auswählen. Leertaste für Texterkennung.|Selecciona un área. Espacio para reconocer texto.|Sélectionnez une zone. Espace pour lire le texte.|选择区域。按空格识别文字。
+Выделите нужную часть экрана. Для разметки нажмите пробел.|Select part of the screen. Press Space to annotate.|Bereich auswählen. Leertaste zum Bearbeiten.|Selecciona un área. Pulsa Espacio para anotar.|Sélectionnez une zone. Espace pour l’annoter.|选择屏幕区域。按空格进行标注。
+После выделения|After selection|Nach der Auswahl|Después de seleccionar|Après la sélection|选择后
+С пробелом|With Space|Mit Leertaste|Con la barra espaciadora|Avec la touche Espace|按住空格键
+Дополнительно|Advanced|Erweitert|Avanzado|Options avancées|高级
+Из файла|From file|Aus Datei|Desde archivo|Depuis un fichier|从文件
+Страница PDF|PDF page|PDF-Seite|Página de PDF|Page PDF|PDF 页面
+Область в HiDPI|HiDPI region|HiDPI-Bereich|Área en HiDPI|Zone en HiDPI|高分辨率选区
+Свободное выделение|Free selection|Freie Auswahl|Selección libre|Sélection libre|自由选择

@@ -98,7 +98,7 @@ internal static partial class Upload {
         try{Atomic(Status,Encoding.ASCII.GetBytes(code.ToString(CultureInfo.InvariantCulture)));}catch{}
     }
     static int Error(Exception ex)=>ex is HttpRequestException he&&he.StatusCode.HasValue?(int)he.StatusCode.Value:
-        ex is TaskCanceledException?3:ex is UnauthorizedAccessException?4:ex is FileNotFoundException?5:
+        ex is OperationCanceledException?3:ex is UnauthorizedAccessException?4:ex is FileNotFoundException?5:
         ex is DirectoryNotFoundException?6:ex is InvalidDataException?7:ex is HttpRequestException?8:9;
     static FileStream Lease(){
         try{return new FileStream(Path.Combine(Jobs,"active.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
@@ -271,6 +271,7 @@ internal static partial class Upload {
         return Convert.ToHexString(SHA256.HashData(file));
     }
     static async Task SendRemote(Destination d,Stream input,string name,CancellationToken token){
+        token.ThrowIfCancellationRequested();
         if(BinaryId(d.User)!=d.Secret)throw new InvalidDataException();
         string remote=d.Address.TrimEnd('/');
         var start=new ProcessStartInfo(d.User){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
@@ -278,14 +279,27 @@ internal static partial class Upload {
         foreach(string arg in new[]{"rcat",remote+(remote.EndsWith(':')?"":"/")+name,
             "--size",input.Length.ToString(CultureInfo.InvariantCulture),"--buffer-size","1M","--ask-password=false","--retries","1"})
             start.ArgumentList.Add(arg);
-        using var child=Process.Start(start);
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
+        timeout.Token.ThrowIfCancellationRequested();
+        using var child=Process.Start(start)??throw new IOException("Cannot start remote transfer.");
+        void StopTransfer(){
+            try{if(!child.HasExited)child.Kill();}
+            catch(InvalidOperationException){}
+            catch(System.ComponentModel.Win32Exception){}
+        }
+        // Anonymous pipe writes can be synchronous, even under CopyToAsync.
+        // Closing the reader unblocks a write if the helper stops consuming data.
+        using var cancellation=timeout.Token.Register(StopTransfer);
         try{
-            await input.CopyToAsync(child.StandardInput.BaseStream,65536,timeout.Token);
-            child.StandardInput.Close();
+            using(var writer=child.StandardInput){
+                await input.CopyToAsync(writer.BaseStream,65536,timeout.Token);
+            }
             await child.WaitForExitAsync(timeout.Token);
+            timeout.Token.ThrowIfCancellationRequested();
             if(child.ExitCode!=0)throw new IOException("Remote transfer failed.");
-        }finally{if(!child.HasExited)child.Kill();}
+        }catch(IOException)when(timeout.IsCancellationRequested){
+            throw new OperationCanceledException(timeout.Token);
+        }finally{StopTransfer();}
     }
 }

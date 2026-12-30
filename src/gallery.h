@@ -1,4 +1,5 @@
 #pragma once
+#include "GalleryLabels.h"
 #include "GalleryWords.h"
 static int galleryTextWidth(HDC d,LPCWSTR s){
     SIZE size={0};GetTextExtentPoint32W(d,s,lstrlenW(s),&size);return size.cx;
@@ -21,7 +22,8 @@ typedef struct { RECT rect; int id,idx; } AlHit;
 enum {
     AH_ALL=1,AH_STAR,AH_SETS,AH_FILTER,AH_DATE,AH_PREV,AH_NEXT,AH_ZOOM,AH_CLEAR,
     AH_TILE,AH_FAV,AH_CHECK,AH_OCR,AH_ADD,AH_CANCEL,AH_SAVE,AH_COPY,AH_BAR,AH_MONTH,AH_YEAR,AH_X,
-    AH_ROOT,AH_SET,AH_MORE,AH_BOOK,AH_REFRESH,AH_RECENT,AH_SEND,AH_ACTIONS,AH_CAPTURE,AH_OPTIONS
+    AH_ROOT,AH_SET,AH_MORE,AH_BOOK,AH_REFRESH,AH_RECENT,AH_SEND,AH_ACTIONS,AH_CAPTURE,AH_OPTIONS,
+    AH_COMPARE,AH_VIEW,AH_EDIT,AH_EXPORT,AH_RESET,AH_SELECT_ALL,AH_QUICK,AH_TILE_EDIT,AH_TILE_COPY,AH_TILE_OCR,AH_TILE_PIN,AH_TRIM,AH_PIN,AH_PIXELS,AH_PREVIEW
 };
 typedef struct {
     HANDLE process,send,receive;
@@ -41,8 +43,9 @@ typedef struct {
     int hot,under,wheel,scrollBack,drag,hoverMonth,calendar,chooseYear,selected,selectedImages;
     int next,back,visible,visibleMonth,pending,waiting,findDate;
     int copied;
-    BOOL naming,dirty,indexed,stale,captureQueued,retarget,skipOpen;
-    WCHAR *bookTarget;
+    BOOL naming,dirty,indexed,stale,captureQueued,retarget,skipOpen,selecting;
+    int day,previousDay,pressedTile,selectionCursor;
+    WCHAR *bookTarget,*pressedKey;
     SYSTEMTIME captured;
     AlFile *focus,*anchor,*jump;
     AlHit hits[1024];int hitCount;
@@ -50,7 +53,7 @@ typedef struct {
     WCHAR query[96];
 } Album;
 static Album *al;
-enum { AL_COPY_NOTICE=6864 };
+enum { AL_COPY_NOTICE=6864, AL_DAY_TIMER=6886 };
 static void alClearCopy(void){
     if(al&&al->copied){KillTimer(mainWnd,AL_COPY_NOTICE);al->copied=0;}
 }
@@ -92,6 +95,7 @@ static void alRedraw(void){
     RECT r={u(ui.rail),u(ui.edit.v[HEAD_HEIGHT]),u(ui.cw),u(ui.ch)};
     InvalidateRect(mainWnd,&r,FALSE);
 }
+static BOOL alTileAction(int id){return id==AH_QUICK||id==AH_TILE_EDIT||id==AH_TILE_COPY||id==AH_TILE_OCR||id==AH_TILE_PIN;}
 static BOOL alDirtyTile(int idx){
     if(al->dirty||al->calendar||idx<0||idx>=al->n)return FALSE;
     for(int k=0;k<al->hitCount;k++){
@@ -106,7 +110,7 @@ static BOOL alDirtyTile(int idx){
 static void alHover(int id,int idx,int month){
     if(!id)idx=-1;
     if(al->hot==id&&al->under==idx&&al->hoverMonth==month)return;
-    BOOL tile=id==AH_TILE||id==AH_FAV||id==AH_CHECK,prior=al->hot==AH_TILE||al->hot==AH_FAV||al->hot==AH_CHECK;
+    BOOL tile=alTileAction(id)||id==AH_TILE||id==AH_FAV||id==AH_CHECK,prior=alTileAction(al->hot)||al->hot==AH_TILE||al->hot==AH_FAV||al->hot==AH_CHECK;
     BOOL local=(!id||tile)&&(!al->hot||prior)&&month<0&&al->hoverMonth<0;
     if(local&&prior)local=alDirtyTile(al->under);
     if(local&&tile)local=alDirtyTile(idx);
@@ -118,6 +122,7 @@ static AlFile *alByPath(WCHAR *key);
 #include "CaptureLedger.h"
 static void alClose(void){
     if(!al)return;
+    KillTimer(mainWnd,AL_DAY_TIMER);
     alClearCopy();alCancelJob(&al->lookup);alCancelJob(&al->copies);
     if((al->drag||al->pressed)&&GetCapture()==mainWnd)ReleaseCapture();
     AlWorker *w=al->w;
@@ -145,6 +150,27 @@ static void alPeriod(int index){
         al->period=0;al->stale=TRUE;
     }
 }
+static int alDayNumber(SYSTEMTIME date){
+    return date.wYear*10000+date.wMonth*100+date.wDay;
+}
+static int alDayBefore(SYSTEMTIME day){
+    FILETIME wall;day.wHour=day.wMinute=day.wSecond=day.wMilliseconds=0;
+    if(!SystemTimeToFileTime(&day,&wall))return -1;
+    ULARGE_INTEGER ticks={.LowPart=wall.dwLowDateTime,.HighPart=wall.dwHighDateTime};
+    if(ticks.QuadPart<AL_DAY)return -1;
+    ticks.QuadPart-=AL_DAY;wall.dwLowDateTime=ticks.LowPart;wall.dwHighDateTime=ticks.HighPart;
+    return FileTimeToSystemTime(&wall,&day)?alDayNumber(day):-1;
+}
+static BOOL alReadDay(void){
+    SYSTEMTIME day;GetLocalTime(&day);
+    if(al->day==alDayNumber(day))return FALSE;
+    al->day=alDayNumber(day);al->previousDay=alDayBefore(day);return TRUE;
+}
+static void alDayLabel(WCHAR *out,int cap,int date){
+    if(date==al->day||date==al->previousDay)
+        StringCchCopyW(out,cap,gl(date==al->day?GL_TODAY:GL_YESTERDAY));
+    else alDateLabel(out,cap,date,FALSE);
+}
 static void alReadQuery(void){
     GetDlgItemTextW(mainWnd,AL_FIND,al->query,ARRAYSIZE(al->query));
     if(!al->query[wcsspn(al->query,L" \t\r\n")])*al->query=0;
@@ -154,7 +180,7 @@ static void alEnter(void){
     if(!cfg.v[HISTORY_ON]||IsIconic(mainWnd))return;
     Album *a=calloc(1,sizeof(*a));if(!a)return;
     if(!(a->w=alStart(mainWnd))){free(a);return;}
-    al=a;a->version=1;a->album=-1;a->zoom=0;a->under=-1;a->hoverMonth=-1;a->next=-1;a->back=-1;
+    al=a;alReadDay();SetTimer(mainWnd,AL_DAY_TIMER,30000,NULL);a->version=1;a->album=-1;a->zoom=0;a->under=-1;a->hoverMonth=-1;a->next=-1;a->back=-1;
     a->tab=alResume.tab;a->filter=alResume.filter;
     if(a->tab==2&&alResume.album>=0&&*a->w->prefs.names[alResume.album])a->album=alResume.album;
     a->searchText=alResume.searchText;alPeriod(alResume.period);alReadQuery();
@@ -182,13 +208,19 @@ static int alWhich(int key){
     return -1;
 }
 static void alResetView(void){
-    alClearCopy();alResetSearch();
+    al->selecting=FALSE;alClearCopy();alResetSearch();
     alResume.month=0;*alResume.path=0;
     al->scrub=al->scroll=al->pad=al->scrollBack=0;al->dirty=TRUE;al->version++;al->focus=al->anchor=NULL;al->at=0;al->calendar=0;
     al->jump=NULL;al->findDate=0;al->hoverMonth=-1;al->chooseYear=FALSE;al->under=-1;alRedraw();
 }
 static void alSelectNone(void);
 static void alReset(void){alSelectNone();alResetView();}
+static void alDayTick(BOOL force){
+    if(!al||(!alReadDay()&&!force))return;
+    if(al->period){alPeriod(al->period);alReset();}
+    else alRedraw();
+}
+static BOOL alPair(void){return al&&al->selected==2&&al->selectedImages==2;}
 static void alGo(int i){
     if(i<0||i>=al->months)return;
     alResetView();al->at=i;al->findDate=al->w->months[i].key;
@@ -217,7 +249,7 @@ static int alZoomStops(int level,int *columns){
 }
 static int alZoomMax(void){return alZoomStops(0,NULL);}
 static void alReflow(void){
-    int width=alEnd()-alLeft(),bottom=ui.ch-(al->selected||al->naming?78:20);
+    int width=alEnd()-alLeft(),bottom=ui.ch-78;
     BOOL sameHeight=al->bottom==bottom;al->bottom=bottom;
     if(!al->dirty&&al->width==width&&sameHeight){al->scroll=alClamp(al->scroll);return;}
     int old=al->dirty?al->n:alFirst(),delta=0;AlFile *keep=NULL;
@@ -420,6 +452,30 @@ static BOOL alHasMarks(void){
         for(AlMark *m=p->marks[i];m;m=m->next)if(m->mask&mask)return TRUE;
     return FALSE;
 }
+static void alSelectAll(void){
+    if(al->naming||al->selecting)return;
+    alSelectNone();al->selecting=TRUE;al->selectionCursor=0;
+    alRedraw();alSchedule();
+}
+// Ctrl+A includes the complete filtered result, not only cached thumbnails.
+// Wait for lazy directory reads and OCR, then commit the selection once.
+static BOOL alCompleteSelection(void){
+    if(!al->selecting)return FALSE;
+    while(al->selectionCursor<al->months&&al->w->months[al->selectionCursor].loaded)al->selectionCursor++;
+    if(al->selectionCursor<al->months&&alHasMarks()){
+        alRead(al->selectionCursor);return TRUE;
+    }
+    alReflow();
+    if(al->lookup.done<al->lookup.count)return TRUE;
+    al->selecting=FALSE;
+    if(al->stale||al->lookup.errors){alRedraw();return FALSE;}
+    for(int j=0;j<al->n;j++){
+        AlFile *file=al->cells[j].file;file->selected=TRUE;
+        al->selected++;if(file->kind==1)al->selectedImages++;
+    }
+    if(al->n)al->anchor=al->focus=al->cells[0].file;
+    alRedraw();return FALSE;
+}
 static void alSchedule(void){
     AlWorker *w=al->w;
     if(w->busy||!al->indexed)return;
@@ -432,7 +488,7 @@ static void alSchedule(void){
         }
         return;
     }
-    if(!al->months)return;
+    if(alCompleteSelection()||!al->months)return;
     if(al->scrub){alRead(al->scrub-1);if(w->busy)return;}
     alRead(al->at);
     if(w->busy)return;

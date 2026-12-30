@@ -7,6 +7,17 @@ typedef struct {
     DWORD language,sequence;
     COLORREF background,foreground,field,accent,onAccent;
 } OcrRequest;
+enum { VIEW_LIGHTBOX=1, VIEW_COMPARE, VIEW_PIN, VIEW_COPY, VIEW_EDIT, VIEW_BASE64, VIEW_URI, VIEW_MARKDOWN };
+enum { VIEW_LIMIT=20, VIEW_FAILED, VIEW_CHANGED, VIEW_BUSY };
+enum { VIEW_MAX_BYTES=32*1024*1024 };
+typedef struct {
+    HANDLE paths;
+    DWORD bytes,count,index,mode;
+    OcrRequest style;
+    WCHAR face[LF_FACESIZE];
+    RECT host;
+} ViewerRequest;
+#include "ScanProtocol.h"
 // A duplicated read-only mapping in the child. Only the PNG subrange is decoded.
 typedef struct {HANDLE section;DWORD offset,bytes,sequence;} OcrPixels;
 enum { AL_MISS=0, AL_MATCH=1, AL_ERROR=2 };

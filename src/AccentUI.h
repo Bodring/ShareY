@@ -27,8 +27,8 @@ static COLORREF accentValue(int id){
 }
 static void accentControls(void){
     for(int id=ACCENT_FIRST;id<ACCENT_AUTO;id++)
-        item(9,id,accentChoices[id-ACCENT_FIRST].name[currentLanguage],586+(id-ACCENT_FIRST)*35,507,32,34,-1);
-    item(9,ACCENT_AUTO,T(133),876,509,100,30,-1);
+        item(9,id,accentChoices[id-ACCENT_FIRST].name[currentLanguage],586+(id-ACCENT_FIRST)*35,548,32,32,-1);
+    item(9,ACCENT_AUTO,T(133),876,549,100,30,-1);
 }
 static void accentHints(void){
     for(int id=ACCENT_FIRST;id<ACCENT_AUTO;id++){

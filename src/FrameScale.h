@@ -165,11 +165,8 @@ static BOOL scaleWheel(HWND w,POINT pt,int delta){
     if(scaleVisible())return TRUE;
     if(!PtInRect(&lb.key[LB_SCALE],pt)||GetKeyState(VK_MENU)>=0||GetKeyState(VK_CONTROL)<0||
        GetKeyState(VK_SHIFT)<0)return FALSE;
-    zoomPick.wheel+=delta;
-    while(abs(zoomPick.wheel)>=WHEEL_DELTA){
-        BOOL up=zoomPick.wheel>0;zoomPick.wheel+=up?-WHEEL_DELTA:WHEEL_DELTA;
-        scaleChoose(w,scaleStep(currentPercent(),up));
-    }
+    int steps=wheelTicks(&zoomPick.wheel,delta);
+    for(int i=0;i<abs(steps);i++)scaleChoose(w,scaleStep(currentPercent(),steps>0));
     return TRUE;
 }
 static int scaleHit(POINT p){
@@ -238,10 +235,10 @@ static void scalePaint(HDC dc,RECT clip){
     int focus=zoomPick.focus?zoomPick.focus:zoomPick.hover;
     int n=focus?scaleOption(focus-1):currentPercent();
     BOOL tooLarge=FALSE;WCHAR report[96];
-    if(shot.review&&shot.mark.active){
-        RECT area=selectionRect();LONG w=area.right-area.left,h=area.bottom-area.top;
+    if((shot.review&&shot.mark.active)||inProject()){
+        RECT area=shot.review?selectionRect():lb.desktop;LONG w=area.right-area.left,h=area.bottom-area.top;
         INT64 x=outputEdge(w,n),y=outputEdge(h,n);
-        tooLarge=renderSource?!renderFits(x,y):n>100&&(x>65535||y>65535||x*y>536870912ll||(!cfg.v[SAVE]&&x*y>33554432ll));
+        tooLarge=!exportFits(area,n);
         StringCchPrintfW(report,96,L"%ld × %ld  →  %lld × %lld",w,h,x,y);
     }else {
         LPCWSTR wheel=wcschr(scaleTip(),L'·');

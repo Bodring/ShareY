@@ -30,7 +30,7 @@ static const FormatLabels exportLabels[LANG_COUNT]={
 typedef struct {int first,threshold,details,quality,compression,sample,height,size,scale,filter,all;} FormatRows;
 static FormatRows formatRows(void){
     int mode=ui.edit.v[FMT];
-    FormatRows p={.first=137};
+    FormatRows p={.first=132};
 #ifdef SIDEBAR_FOLD
     if(titleInBar())p.first=ui.edit.v[HEAD_HEIGHT]+62;
 #endif
@@ -41,9 +41,9 @@ static FormatRows formatRows(void){
     // Reserve the visible rows below the comparison before fitting the photo.
     // Even at 728 logical pixels the expanded Auto page keeps its last hint.
     int tail=ui.edit.v[EXPORT_SCALE]>100?3*48+26:48;
-    p.sample=y+14;
-    p.height=max(92,min(144,ui.ch-p.sample-18-29-tail-10));
-    p.size=p.sample+p.height+18;p.scale=p.size+29;
+    p.sample=y+10;
+    p.height=max(82,min(144,ui.ch-p.sample-12-29-tail-46));
+    p.size=p.sample+p.height+42;p.scale=p.size+29;
     if(ui.edit.v[EXPORT_SCALE]>100){p.filter=p.scale+48;p.all=p.filter+48;}
     return p;
 }
@@ -101,6 +101,7 @@ static LRESULT CALLBACK formatSliderProc(HWND w,UINT m,WPARAM a,LPARAM b,UINT_PT
     return DefSubclassProc(w,m,a,b);
 }
 static void formatControls(void){
+    item(6,FORMAT_PICK,formWord(FR_PICKER),0,0,300,32,-1);
     formatExpanded=FALSE;formatInfo=0;
     item(6,OPT+FMT,T(226),0,0,64,28,-1);
     item(6,FMT_PNG,L"PNG",0,0,64,28,-1);
@@ -137,6 +138,7 @@ static int formatSliderWidth(void){
 static BOOL placeFormat(int id,int *x,int *y,int *width){
     FormatRows p=formatRows();int line;
     switch(id){
+    case FORMAT_PICK:*x=ui.left;*y=p.sample+p.height+6;*width=ui.right-ui.left;return TRUE;
     case FMT_COMPARE:*x=ui.left;*y=p.sample;*width=SAMPLE_W;return TRUE;
     case OPT+FMT:case FMT_PNG:case FMT_JPEG:
         *x=ui.right-200+(id==OPT+FMT?0:id==FMT_PNG?66:132);
@@ -191,7 +193,11 @@ static void paintFormat(HDC dc){
     const int r=ui.right,x=ui.left;
     FormatRows p=formatRows();
     section(dc,p.first-29,t->file);
-    row(dc,p.first,56,T(178),NULL,220);
+    WCHAR note[120];int format=ui.edit.v[FMT];
+    if(format==2)StringCchPrintfW(note,120,formWord(FR_AUTO),formatValue(THRESHOLD),formatValue(QUALITY));
+    else if(format==1)StringCchPrintfW(note,120,L"%s · %d%%",workspaceWord(WS_JPEG),formatValue(QUALITY));
+    else StringCchCopyW(note,120,workspaceWord(WS_PNG));
+    row(dc,p.first,56,T(178),note,220);
     formatTrack(dc,0,0);
     if(p.threshold){
         row(dc,p.threshold,48,t->threshold,NULL,134);
@@ -213,6 +219,16 @@ static void paintFormat(HDC dc){
     }
 }
 static BOOL drawFormat(HDC dc,int id,int w,int h,LPCWSTR title,BOOL hover){
+    if(id==FORMAT_PICK){
+        WCHAR current[PICKED_TEXT];int fmt=ui.edit.hdr.format;
+        pickedString(RGB(59,130,246),fmt,current);
+        buttonBox(dc,0,0,w,h,radiusFor(h),hover?ui.hi:ui.fill,hover?ui.activePage:ui.fill,FALSE);
+        box(dc,10,7,18,18,4,RGB(59,130,246),ui.edge);
+        textAt(dc,38,0,w/3,h,formWord(FR_PICKER),ui.body,ui.fg,0);
+        textAt(dc,w/3+40,0,w-w/3-137,h,current,ui.number,ui.fg,DT_RIGHT);
+        textAt(dc,w-91,0,58,h,fmt==2?L"HSL":fmt?L"RGB":L"HEX",ui.small,ui.activePage,DT_RIGHT);
+        textAt(dc,w-28,0,25,h,L"\xE70D",ui.symbol,ui.dim,DT_CENTER);return TRUE;
+    }
     if(id==FMT_COMPARE){
         const SampleOutput *s=sampleJob.preview;
         if(s)compareDraw(dc,FMT_COMPARE,w,h,s->image[0],s->image[1],SAMPLE_W,SAMPLE_H);
@@ -236,7 +252,7 @@ static BOOL drawFormat(HDC dc,int id,int w,int h,LPCWSTR title,BOOL hover){
         textAt(dc,0,0,w-195,h,title,ui.body,ui.fg,0);
         if(!formatExpanded){
             WCHAR detail[48];
-            StringCchPrintfW(detail,48,L"JPEG %d  ·  PNG %d",ui.edit.v[QUALITY],ui.edit.v[COMPRESSION]);
+            StringCchPrintfW(detail,48,L"JPEG %d%%  ·  PNG %d",ui.edit.v[QUALITY],ui.edit.v[COMPRESSION]);
             textAt(dc,w-184,0,156,h,detail,ui.small,ui.dim,DT_RIGHT);
         }
         textAt(dc,w-20,0,20,h,formatExpanded?L"\xE70E":L"\xE70D",ui.symbol,ui.dim,DT_CENTER);

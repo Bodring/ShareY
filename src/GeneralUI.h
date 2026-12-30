@@ -128,6 +128,9 @@ static LONG generalWrite(BOOL enable,BOOL window,BOOL replacement){
 // Timestamps are monotonic and process-local. The user's selection time is excluded.
 static struct {ULONGLONG start,confirmed,frame,clipboard,png,preview,saved;} recentTimes;
 static void generalControls(void){
+    for(int k=0;k<3;k++)item(12,SCENARIO+k,scenarioWord(SC_CHAT+k),0,0,200,92,-1);
+    item(12,GENERAL_DETAILS,scenarioWord(SC_DETAILS),0,0,200,34,-1);
+    item(12,GENERAL_TRANSFER,scenarioWord(SC_INI),0,0,200,34,-1);
     item(12,GENERAL_ENABLED,generalText(1),0,0,56,30,-1);
     item(12,GENERAL_TRAY,generalText(4),0,0,324,80,-1);
     item(12,GENERAL_WINDOW,generalText(5),0,0,324,80,-1);
@@ -144,6 +147,11 @@ static void generalEnter(void){
     WCHAR command[MAX_PATH];
     if(generalCurrent.status!=START_CURRENT&&!generalCommand(command,TRUE))generalCurrent.status=START_LONG;
     if(!mainWnd)return;
+    for(int k=0;k<3;k++)SetDlgItemTextW(mainWnd,SCENARIO+k,scenarioWord(SC_CHAT+k));
+    SetDlgItemTextW(mainWnd,GENERAL_DETAILS,scenarioWord(SC_DETAILS));
+    SetDlgItemTextW(mainWnd,GENERAL_TRANSFER,scenarioWord(SC_INI));
+    SetDlgItemTextW(mainWnd,SMART_GUIDES,scenarioWord(SC_GUIDES));
+    if(generalCurrent.status>=START_OTHER)generalDetails=TRUE;
     SetDlgItemTextW(mainWnd,GENERAL_ENABLED,generalText(1));
     SetDlgItemTextW(mainWnd,GENERAL_IMPORT,iniWord(INI_IMPORT));
     SetDlgItemTextW(mainWnd,GENERAL_EXPORT,iniWord(INI_EXPORT));
@@ -154,16 +162,27 @@ static void generalEnter(void){
     EnableWindow(GetDlgItem(mainWnd,GENERAL_TRAY),generalCurrent.status==START_CURRENT);
     EnableWindow(GetDlgItem(mainWnd,GENERAL_WINDOW),generalCurrent.status==START_CURRENT);
 }
+static int generalInset(void){return generalDetails?0:102;}
 static BOOL generalPlace(int id,int *x,int *y,int *width,int *height){
-    if(id==GENERAL_IMPORT||id==GENERAL_EXPORT){
-        *width=(ui.right-ui.left-12)/2;*height=34;*y=640;
-        *x=id==GENERAL_IMPORT?ui.left:ui.right-*width;return TRUE;
+    int span=ui.right-ui.left,delta=generalInset();
+    if(isScenario(id)){
+        int k=id-SCENARIO;
+        *x=ui.left+MulDiv(span+10,k,3);*width=ui.left+MulDiv(span+10,k+1,3)-10-*x;
+        *height=94;*y=144;return TRUE;
     }
-    if(id==GENERAL_TIPS){*width=56;*height=30;*x=ui.right-56;*y=538;return TRUE;}
-    if(id==GENERAL_ENABLED){*width=56;*height=30;*x=ui.right-56;*y=154;return TRUE;}
-    if(id==GENERAL_REFRESH){*width=116;*height=30;*x=ui.right-116;*y=350;return TRUE;}
+    if(id==GENERAL_DETAILS||id==GENERAL_TRANSFER){
+        *width=span-(id==GENERAL_DETAILS?128:0);*height=34;*x=ui.left;
+        *y=id==GENERAL_DETAILS?385:592-delta;return TRUE;
+    }
+    if(id==GENERAL_IMPORT||id==GENERAL_EXPORT){
+        *width=(span-12)/2;*height=34;*y=635-delta;
+        *x=id==GENERAL_IMPORT?ui.left:ui.right-*width;return transferDetails;
+    }
+    if(id==GENERAL_TIPS){*width=56;*height=30;*x=ui.right-56;*y=538-delta;return TRUE;}
+    if(id==GENERAL_ENABLED){*width=56;*height=30;*x=ui.right-56;*y=252;return TRUE;}
+    if(id==GENERAL_REFRESH){*width=116;*height=32;*x=ui.right-116;*y=386;return TRUE;}
     if(id!=GENERAL_TRAY&&id!=GENERAL_WINDOW)return FALSE;
-    *width=(ui.right-ui.left-12)/2;*height=80;*y=251;
+    *width=(span-12)/2;*height=80;*y=295;
     *x=id==GENERAL_TRAY?ui.left:ui.right-*width;
     return TRUE;
 }
@@ -183,25 +202,27 @@ static void generalPaint(HDC d){
         StringCchCatW(line,240,part);
     }
     if(*line)textAt(d,left,682,width,25,line,ui.small,ui.dim,0);
-    section(d,108,generalText(0));
-    section(d,592,iniWord(INI_HEADER));
-    divider(d,512);
-    row(d,521,64,discovery(GUIDE_LABEL),discovery(GUIDE_EXPLAIN),70);
-    row(d,137,64,generalText(1),generalText(2),70);
-    textAt(d,left,215,width,26,generalText(3),ui.heading,ui.fg,0);
-    textAt(d,left,350,width-130,30,generalText(8),ui.heading,ui.fg,0);
-    divider(d,387);
-    RECT path={u(left),u(396),u(right),u(428)};
+    int delta=generalInset();
+    textAt(d,left,108,width-176,29,scenarioWord(SC_TITLE),ui.heading,ui.fg,0);
+    textAt(d,right-180,108,180,29,scenarioWord(SC_HINT),ui.small,ui.dim,DT_RIGHT);
+    formCard(d,243,49);
+    textAt(d,left,246,width-68,22,generalText(1),ui.body,ui.fg,0);
+    textAt(d,left,267,width-68,21,generalText(2),ui.small,ui.dim,0);
+    formCard(d,521-delta,62);
+    textAt(d,left,527-delta,width-68,24,discovery(GUIDE_LABEL),ui.body,ui.fg,0);
+    textAt(d,left,551-delta,width-68,25,discovery(GUIDE_EXPLAIN),ui.small,ui.dim,0);
+    if(!generalDetails)return;
+    RECT path={u(left),u(424),u(right),u(447)};
     HFONT old=SelectObject(d,ui.body);SetBkMode(d,TRANSPARENT);SetTextColor(d,ui.fg);
     DrawTextW(d,generalPath,-1,&path,DT_VCENTER|DT_SINGLELINE|DT_PATH_ELLIPSIS|DT_NOPREFIX);
     int hint=generalNotice?generalNotice:state==START_OTHER?10:state==START_FOREIGN?12:
         state==START_UNREADABLE?13:state==START_LONG?15:state==START_CURRENT?17:9;
-    RECT note={u(left),u(437),u(right),u(505)};
+    RECT note={u(left),u(448),u(right),u(514)};
     SelectObject(d,ui.small);
     SetTextColor(d,(generalNotice||state>=START_OTHER)?ui.accent:ui.dim);
     DrawTextW(d,generalText(hint),-1,&note,DT_LEFT|DT_WORDBREAK|DT_NOPREFIX);
     if(!generalNotice&&state==START_OTHER){
-        RECT prior={u(left),u(468),u(right),u(501)};
+        RECT prior={u(left),u(484),u(right),u(514)};
         SetTextColor(d,ui.dim);
         DrawTextW(d,generalCurrent.exe,-1,&prior,DT_SINGLELINE|DT_PATH_ELLIPSIS|DT_NOPREFIX);
     }
@@ -209,11 +230,29 @@ static void generalPaint(HDC d){
 }
 static BOOL generalDraw(HDC dc,int id,int w,int h,BOOL hover){
     BOOL enabled=generalCurrent.status==START_CURRENT;
+    if(isScenario(id)){
+        int k=id-SCENARIO;
+        const LPCWSTR icon[]={L"common/copy",L"sharey/tool-text",L"sharey/capture-video"};
+        LPCWSTR fallback[]={L"\xE8C8",L"\xE70F",L"\xE714"};
+        buttonBox(dc,0,0,w,h,radiusFor(22),hover?mix(ui.fill,ui.accent,12):ui.fill,hover?ui.activePage:ui.edge,FALSE);
+        if(!utilityIcon(dc,icon[k],u(12),u(10),u(16),ui.ink))
+            textAt(dc,10,8,20,20,fallback[k],ui.symbol,ui.ink,DT_CENTER);
+        textAt(dc,w-32,8,24,21,L"\xE72A",ui.symbol,hover?ui.activePage:ui.dim,DT_CENTER);
+        textAt(dc,12,30,w-22,22,scenarioWord(SC_CHAT+k),w<170?ui.small:ui.heading,ui.fg,0);
+        textAt(dc,12,51,w-18,19,scenarioWord(SC_CHAT_INFO+k),ui.small,ui.dim,0);
+        textAt(dc,12,69,w-18,19,scenarioWord(SC_CHAT_SUB+k),ui.small,ui.dim,0);
+        return TRUE;
+    }
+    if(id==GENERAL_DETAILS||id==GENERAL_TRANSFER){
+        BOOL first=id==GENERAL_DETAILS,open=first?generalDetails:transferDetails;
+        LPCWSTR note=open?formWord(FR_HIDE):first?generalText(8):L"INI";
+        foldButton(dc,w,h,first?scenarioWord(SC_DETAILS):scenarioWord(SC_INI),note,open,hover);
+        return TRUE;
+    }
     if(id==GENERAL_ENABLED||id==GENERAL_TIPS){
         if(id==GENERAL_TIPS)enabled=!ui.edit.hideTips;
-        COLORREF track=enabled?ui.accent:hover?ui.dim:ui.edge;
-        COLORREF dot=enabled?ui.bg:(id==GENERAL_TIPS||generalCurrent.status<=START_OTHER)?ui.fg:ui.dim;
-        box(dc,12,5,42,21,11,track,track);box(dc,enabled?36:15,8,15,15,8,dot,dot);
+        int index=(int)GetWindowLongPtrW(GetDlgItem(mainWnd,id),GWLP_USERDATA)-1;
+        if(index>=0&&index<ui.n)drawSwitch(dc,index,enabled,controlMotion(index,FALSE,hover));
         return TRUE;
     }
     if(id==GENERAL_REFRESH||id==GENERAL_IMPORT||id==GENERAL_EXPORT){
@@ -240,7 +279,7 @@ static BOOL generalDraw(HDC dc,int id,int w,int h,BOOL hover){
 }
 static void generalAction(HWND w,int id){
     if(!mainWnd||w!=mainWnd||ui.tab!=12||ui.busy||ui.committing)return;
-    if(id==GENERAL_REFRESH){generalEnter();repaint();return;}
+    if(id==GENERAL_REFRESH){generalEnter();moveItems();return;}
     BOOL active=generalCurrent.status==START_CURRENT,replace=generalCurrent.status==START_OTHER;
     if(id!=GENERAL_ENABLED&&id!=GENERAL_TRAY&&id!=GENERAL_WINDOW)return;
     if((id!=GENERAL_ENABLED&&!active)||generalCurrent.status>START_OTHER)return;
@@ -256,5 +295,6 @@ static void generalAction(HWND w,int id){
     LONG result=generalWrite(enable,window,replace);
     generalEnter();
     if(result!=ERROR_SUCCESS)generalNotice=result==ERROR_RETRY?16:result==ERROR_FILENAME_EXCED_RANGE?15:14;
-    repaint();
+    if(generalNotice)generalDetails=TRUE;
+    moveItems();
 }

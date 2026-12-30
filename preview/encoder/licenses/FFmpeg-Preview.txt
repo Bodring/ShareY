@@ -1,0 +1,35 @@
+ShareY Preview | FFmpeg 9.1 for Windows x64
+
+This compact build uses static libraries and disables FFmpeg network protocols.
+It was configured with --enable-gpl and --enable-version3. FFmpeg reports
+"GPL version 3 or later". See ../FFmpeg_license.txt for the full GNU GPL
+version 3 and FFmpeg_NOTES.txt for the upstream licensing notes.
+
+The separate source archive is named ShareY-FFmpeg-9.1-source.zip.
+It contains the source inputs, MSYS2 build recipes, patches and build instructions.
+
+FFmpeg 9.1
+Copyright (c) 2000-2026 the FFmpeg developers
+https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+
+x264 | H.264 encoder | MSYS2 libx264 0.165.r3222.b35605a-2
+Copyright (C) 2003-2025 x264 project
+See x264_COPYING.txt.
+https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.gz
+
+x265 | HEVC encoder | Revision 217c4f9b88a06513afb7ea44d55b832d6618f80c
+The library reports version 4.3, build 219.
+Copyright (C) 2013-2020 MulticoreWare, Inc
+See x265_COPYING.txt.
+https://codeload.github.com/Multicorewareinc/x265/tar.gz/217c4f9b88a06513afb7ea44d55b832d6618f80c
+
+dav1d | AV1 decoder | MSYS2 dav1d 1.5.4-1
+Copyright (c) 2018-2025, VideoLAN and dav1d authors
+See dav1d_COPYING.txt and dav1d_PATENTS.txt.
+https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz
+
+zlib | Compression | MSYS2 zlib 1.4-4
+Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler
+See zlib_LICENSE.txt.
+https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz
+

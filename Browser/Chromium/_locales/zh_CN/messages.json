@@ -1,0 +1,44 @@
+{
+  "description": {
+    "message": "以高分辨率截取部分网页，并在本机的 ShareY 中编辑。"
+  },
+  "error_page": {
+    "message": "请打开普通网页。"
+  },
+  "error_capture": {
+    "message": "无法截取此标签页。请稍后重试。"
+  },
+  "error_host": {
+    "message": "无法连接到 ShareY。请检查浏览器连接模块是否正确安装。"
+  },
+  "error_changed": {
+    "message": "标签页或可视区域已更改。请重新选择区域。"
+  },
+  "error_zoom": {
+    "message": "请重置双指缩放，然后重新选择区域。"
+  },
+  "error_large": {
+    "message": "请选择较小的区域或降低缩放比例。"
+  },
+  "error_render": {
+    "message": "浏览器无法渲染此区域。请更换区域或调整缩放比例。"
+  },
+  "error_preview": {
+    "message": "ShareY 无法打开网页预览。"
+  },
+  "error_selection": {
+    "message": "请检查选区大小或降低缩放比例。"
+  },
+  "error_annotations": {
+    "message": "效果及其来源区域必须位于选区内。"
+  },
+  "error_save": {
+    "message": "ShareY 无法保存图片。"
+  },
+  "error_unconfirmed": {
+    "message": "ShareY 尚未确认保存。请先检查结果，再决定是否重试。"
+  },
+  "error_busy": {
+    "message": "请关闭开发者工具后重试。"
+  }
+}

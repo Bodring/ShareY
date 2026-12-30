@@ -1,0 +1,232 @@
+/* M · A single capture surface, with the secondary commands one step quieter. */
+.pointer-suffix{display:none}
+:is(#app[data-view=M],#layer){
+ --m-frame:color-mix(in srgb,var(--base),var(--accent) 2.3%);
+ --m-page:color-mix(in srgb,var(--base),var(--accent) 5%);
+ --m-card:color-mix(in srgb,var(--m-page),var(--text) 5.5%);
+ --m-strip:color-mix(in srgb,var(--m-page),var(--text) 3%);
+ --m-control:color-mix(in srgb,var(--m-page),var(--text) 5%);
+ --m-stroke:color-mix(in srgb,var(--text) 7.5%,transparent);
+ --m-label:color-mix(in srgb,var(--muted),var(--accent) 9%);
+ --m-hint:color-mix(in srgb,var(--soft),var(--text) 12%);
+ --m-labelink:color-mix(in srgb,var(--text),var(--accent) 41%);
+ --m-lift:color-mix(in srgb,var(--m-control),var(--text) 5.5%);
+}
+#desk[data-theme=Linear]:not(.light):not([data-user-colors=true]) :is(#app[data-view=M],#layer){
+ --m-frame:#12131a;--m-page:#191a23;--m-card:#242632;--m-strip:#1f202b;--m-control:#242530;
+ --m-label:#cdd0e1;--m-hint:#adb0c4;--m-labelink:#c1c2ff;--m-lift:#2f3040
+}
+#desk.light :is(#app[data-view=M],#layer){
+ --m-frame:color-mix(in srgb,var(--base),var(--accent) 3.5%);
+ --m-page:color-mix(in srgb,var(--base),white 31%);
+ --m-card:white;--m-strip:color-mix(in srgb,var(--m-page),white 62%);
+ --m-control:color-mix(in srgb,var(--m-page),white 86%);
+ --m-lift:color-mix(in srgb,white,var(--accent) 8%);
+ --m-labelink:color-mix(in srgb,var(--accent) 82%,var(--text));
+ --m-label:var(--muted);--m-hint:var(--soft);
+ --m-stroke:color-mix(in srgb,var(--text) 10%,transparent)
+}
+#app[data-view=M]{background:var(--m-frame)}
+#desk [data-view=M] .titlebar,#desk [data-view=M] .rail{border-color:transparent;background:var(--m-frame)}
+#desk [data-view=M] .stage{background:radial-gradient(ellipse 94% 64% at 23% 2%,color-mix(in srgb,var(--accent) 4%,transparent),transparent 88%),var(--m-page);border-top-left-radius:14px;box-shadow:inset 0 1px var(--m-stroke),inset 1px 0 var(--m-stroke)}
+#desk [data-view=M] .finder{background:color-mix(in srgb,var(--m-frame),var(--text) 5.5%);border-color:var(--m-stroke);border-radius:8px;color:var(--m-hint)}
+#desk [data-view=M] .finder:hover{background:var(--m-lift)}
+#desk [data-view=M] .finder kbd,#desk [data-view=M] .j-target .keys kbd{border-color:var(--m-stroke);background:color-mix(in srgb,var(--m-frame),transparent 50%);color:var(--m-label);box-shadow:none}
+#desk [data-view=M] .rail button{border-radius:9px;letter-spacing:-.2px}
+#desk [data-view=M] .rail .active{background:color-mix(in srgb,var(--m-frame),var(--accent) 14%);color:var(--text)}
+#desk [data-view=M] .rail .active:before{left:0;height:17px}
+#desk [data-view=M] .rail .navend{border-color:var(--m-stroke)}
+#desk [data-view=M] .j-head h1{letter-spacing:-.85px}
+#desk [data-view=M] .j-head .smalltool{min-height:35px;background:transparent;border-color:transparent;color:var(--m-label);border-radius:8px}
+#desk [data-view=M] .j-head .profile{min-height:35px;gap:9px;background:color-mix(in srgb,var(--accent) 8%,var(--m-page));color:var(--m-labelink);border-color:color-mix(in srgb,var(--accent) 17%,var(--m-page));border-radius:9px}
+#desk [data-view=M] .j-head .profile-label{color:var(--m-label);border-color:color-mix(in srgb,var(--accent) 23%,transparent)}
+#desk [data-view=M] .j-head .smalltool:hover,#desk [data-view=M] .j-head .smalltool.tinted,#desk [data-view=M] .j-head .profile:hover{background:color-mix(in srgb,var(--accent) 14%,var(--m-page));color:var(--text)}
+#desk [data-view=M] .act-panel{box-shadow:0 6px 18px #06081b0d;border-color:var(--m-stroke);background:var(--m-strip)}
+#desk [data-view=M] .j-choices{background:color-mix(in srgb,var(--m-card),var(--text) 6.5%);border-color:var(--m-stroke)}
+#desk [data-view=M] .secondary{--panel:var(--m-card)}
+#desk [data-view=M] .secondary .j-target b{letter-spacing:-.28px}
+#desk [data-view=M] .secondary .source-name small,#desk [data-view=M] .j-output .source-name small,#desk [data-view=M] .l-file .source-name small{color:var(--m-hint)}
+#desk [data-view=M] .secondary .source .target-drop{background:color-mix(in srgb,var(--text) 3.8%,transparent);color:var(--m-label)}
+#desk [data-view=M] .secondary .source .target-drop:enabled:is(:hover,:focus-visible,[aria-expanded=true]){background:color-mix(in srgb,var(--accent) 17%,var(--m-card));color:var(--m-labelink)}
+#desk [data-view=M] .j-output{background:var(--m-strip)}
+#desk [data-view=M] .j-output .divider{background:color-mix(in srgb,var(--text) 10%,transparent);height:29px}
+#desk [data-view=M] .j-output .source-name b{color:var(--text);font-weight:400;letter-spacing:-.16px}
+#desk [data-view=M] .j-output .small-arrow{color:var(--m-label)}
+#desk [data-view=M] .j-output :is(.j-pref,.togglePointer):hover:enabled{background:color-mix(in srgb,var(--text) 5.3%,transparent)}
+#desk [data-view=M] .j-output .j-pref:is([aria-expanded=true],.suggested){background:color-mix(in srgb,var(--m-strip),var(--accent) 13%)}
+#desk [data-view=M] .j-output .j-pref:is([aria-expanded=true],.suggested) :is(small,.small-arrow){color:var(--m-labelink)}
+#desk [data-view=M] .togglePointer i{border-color:color-mix(in srgb,var(--text) 24%,transparent)}
+#desk [data-view=M] .l-bar{border:0;padding:0;gap:9px;background:transparent}
+#desk [data-view=M] .l-bar button:nth-of-type(n){background:var(--m-control);border:1px solid var(--m-stroke);border-radius:9px;letter-spacing:-.14px;line-height:1.26;color:var(--ink)}
+#desk [data-view=M] .l-bar button:nth-of-type(n):before{display:none}
+#desk [data-view=M] .l-bar button:nth-of-type(n):hover:enabled,#desk [data-view=M] .l-actions button:hover{background:var(--m-lift);border-color:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text)}
+#desk [data-view=M] .l-bar button:nth-of-type(n):active:enabled,#desk [data-view=M] .l-actions button:active{background:var(--m-strip)}
+#desk [data-view=M] .l-files{border-color:var(--m-stroke);margin-top:clamp(24px,4.8cqh,46px);padding-top:clamp(14px,2.35cqh,24px)}
+#desk [data-view=M] .l-files h2{font-size:15px;letter-spacing:-.27px}
+#desk [data-view=M] .l-files .in-clip{color:color-mix(in srgb,var(--green),var(--m-label) 22%)}
+#desk [data-view=M] .l-files .quiet{color:var(--m-label);margin-right:-5px}
+#desk [data-view=M] .l-file .l-actions button{background:var(--m-strip);border-color:var(--m-stroke);border-radius:8px;color:var(--m-label)}
+#desk [data-view=M] .l-file .l-actions button:hover{background:var(--m-lift);color:var(--text)}
+#desk [data-view=M] .l-file .k-image{border-color:var(--m-stroke)}
+#desk [data-view=M] .l-file .source-name b{font-size:14px;letter-spacing:-.21px}
+#desk [data-view=M] .l-below .inline-drawer{--panel:var(--m-card);--muted:var(--m-label)}
+#desk [data-view=M] .inline-drawer .encoding-types button[aria-pressed=true]{color:var(--m-labelink);background:color-mix(in srgb,var(--m-card),var(--accent) 18%);border-color:color-mix(in srgb,var(--m-card),var(--accent) 28%)}
+#desk [data-view=M] .inline-drawer .encode-foot{border-color:var(--m-stroke)}
+#desk [data-view=M] .inline-drawer .encode-value{border-color:color-mix(in srgb,var(--text) 14%,transparent)}
+#desk [data-view=M] .inline-drawer .encode-value:focus-within{border-color:var(--focus)}
+#desk [data-view=M] .inline-drawer .encode-value:has([aria-invalid=true]){border-color:#db686a}
+@container capture (width>=950px) or (width<665px){[data-view=M] .pointer-suffix{display:inline}}
+@container capture (width>=875px){
+ #desk [data-view=M] .secondary .source-name small,#desk [data-view=M] .j-output .source-name small,#desk [data-view=M] .l-file .source-name small{font-size:12.5px}
+ #desk [data-view=M] .l-bar button:nth-of-type(n){height:42px;font-size:13.5px}
+ #desk [data-view=M] .l-file .l-actions button{height:36px}
+ #desk [data-view=M] .l-file .l-actions button:not(.icon-only){padding-inline:14px}
+}
+@container capture (width<875px){
+ #desk [data-view=M] .l-bar{gap:6px}
+ #desk [data-view=M] .l-bar button:nth-of-type(n){padding-inline:5px;gap:6px}
+}
+@container capture (width<765px){
+ #desk [data-view=M] .j-head .profile{gap:6px}
+ #desk [data-view=M] .l-bar button:nth-of-type(n){white-space:normal;font-size:12px;padding-inline:4px;text-align:center}
+}
+@container capture (width<675px){
+ #desk [data-view=M] .l-bar button:nth-of-type(n){height:auto;padding:6px;min-height:35px}
+ #desk [data-view=M] .l-bar button span{white-space:normal}
+}
+@container capture (width<500px){
+ #desk [data-view=M] .l-bar button:nth-of-type(n){padding-left:9px;text-align:left}
+ #desk [data-view=M] .l-files h2{font-size:14px}
+}
+@container capture (height<670px){
+ #desk [data-view=M] .l-files{margin-top:21px;padding-top:11px}
+}
+@media(max-width:480px){#choices button{font-size:0!important}#choices button:before{content:attr(data-view);font-size:13px}#choices{width:100%;justify-content:stretch}#choices button{flex:1}}
+
+
+/* The chevron's hit area spans the edge of the row. Only the small cap is painted. */
+#desk :is(#app,[data-view=M]) .secondary .source{padding-right:0}
+#desk :is(#app,[data-view=M]) .secondary .source .target-drop{
+ position:relative;align-self:stretch;height:auto;width:52px;min-height:32px;isolation:isolate;border-radius:0;
+ padding:0 4px 0 0;background:none;color:var(--muted)
+}
+#desk #app .secondary .source .target-drop:enabled:is(:hover,:active,:focus-visible,[aria-expanded=true]){background:none;color:var(--text)}
+#desk #app .secondary .source .target-drop::before{
+ content:'';width:30px;height:30px;border-radius:8px;position:absolute;z-index:-1;transition:background .12s
+}
+#desk [data-view=M] .secondary .source .target-drop::before{background:color-mix(in srgb,var(--text) 4%,transparent)}
+#desk #app .secondary .source .target-drop:enabled:is(:hover,:focus-visible,[aria-expanded=true])::before{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#desk #app .secondary .source .target-drop:enabled:active::before{background:color-mix(in srgb,var(--accent) 23%,transparent)}
+#desk #app .secondary .source .target-drop:focus-visible{outline:none}
+#desk #app .secondary .source .target-drop:focus-visible::before{outline:2px solid var(--focus);outline-offset:1px}
+#desk #app .secondary .source:has(.j-target:only-child) .j-target{padding-right:clamp(15px,2.5cqw,28px)}
+#desk [data-view=M] .l-bar .tight{display:none}
+#desk [data-view=M] .l-bar button[data-act=extra]{flex-grow:.54}
+#desk [data-view=M] .j-output .j-pref[data-act=format] b{letter-spacing:-.29px}
+@container capture (width<905px){
+ #desk [data-view=M] .l-bar .tight{display:block}
+ #desk [data-view=M] .l-bar .roomy{display:none}
+}
+@container capture (width<875px){
+ #desk #app .secondary .source .target-drop{width:40px;padding-right:2px}
+ #desk #app .secondary .source .target-drop::before{width:28px;height:28px}
+}
+@container capture (width<520px){
+ #desk #app .secondary .source .target-drop{width:35px;padding-right:3px}
+ #desk #app .secondary .source .target-drop::before{width:25px;height:25px}
+ #desk [data-view=M] .j-head .profile{gap:5px}
+}
+@container capture (width>415px) and (width<490px){
+ #desk [data-view=M] .l-bar[data-count="5"]{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(58px,16%);grid-auto-flow:row}
+ #desk [data-view=M] .l-bar[data-count="5"] button:nth-of-type(n){grid-column:span 1;justify-content:flex-start}
+ #desk [data-view=M] .l-bar[data-count="5"] button[data-act=extra]{grid-area:1/3/3/4;justify-content:center;padding:4px}
+}
+@media(max-width:900px){
+ #lab{gap:6px}#lab button{font-size:12px;padding-inline:6px}#lab select{max-width:116px}
+}
+@media(min-width:748px) and (max-width:827px){#lab select{max-width:102px}#lab{gap:4px}#choices button{padding-inline:5px}#tools{gap:3px}}
+
+
+#desk #context-tip.brief.dense{padding-block:3px}
+#desk #context-tip.brief.dense .keys kbd{height:18px}
+
+/* When the width is just short of the full layout there is still room next to
+   the primary label, above the subtitle. Show keys there without reflow. */
+@container capture (width<755px) and (width>=421px){
+ #desk [data-view=M] .j-target{position:relative;container:source / inline-size}
+ @container source (width>=200px){
+  #desk [data-view=M] .j-target:is(:hover,:focus-visible) .keys{
+   display:flex!important;position:absolute;right:6px;top:calc(50% - 22px);gap:3px;pointer-events:none;
+   animation:discover-keys .13s cubic-bezier(.2,.65,.24,1) both
+  }
+  #desk [data-view=M] .j-target .keys kbd{font-size:10.5px;height:19px;line-height:15px;padding:1px 4px}
+ }
+}
+@keyframes discover-keys{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#desk [data-view=M] .j-target .keys{animation:none!important}}
+@container capture (width>415px) and (width<490px){
+ #desk [data-view=M] .l-bar[data-count="5"] button[data-act=extra]{height:100%;flex-direction:column;gap:5px}
+ #desk [data-view=M] .l-bar[data-count="5"] button[data-act=extra] .small-arrow{display:block!important}
+}
+#desk [data-view=M] .l-bar button[data-act=extra] .small-arrow{display:block!important}
+#desk [data-view=M] .inline-drawer .fmt-sheet .encode-options{align-self:start}
+@container format (width>=640px){
+ #desk [data-view=M] .inline-drawer .encode-cols{min-height:274px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet:not(.is-auto) .encode-line{margin-top:39px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet:not(.is-auto) .encode-line .meter{height:48px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet .compare-frame{max-height:201px}
+ #desk [data-view=M] .inline-drawer .encode-foot{padding-top:14px}
+}
+#desk [data-view=M] .inline-drawer .encode-line small{font-size:12.5px;color:var(--m-hint)}
+#desk [data-view=M] .inline-drawer .fmt-sheet .encoding-types{border-color:var(--m-stroke)}
+#desk:has(#app[data-view=M]) :is(.pop,.dialog,#context-tip){--surface:color-mix(in srgb,var(--base),var(--accent) 7%);--popup:color-mix(in srgb,var(--surface),var(--text) 6%);--tint:color-mix(in srgb,var(--popup),var(--accent) 14%);background:var(--popup);border:1px solid color-mix(in srgb,var(--text) 13%,var(--popup));box-shadow:0 10px 38px #04071747,0 1px 4px #0e10211a}
+#desk.light:has(#app[data-view=M]) :is(.pop,.dialog,#context-tip){--popup:white;box-shadow:0 12px 32px #1522421f,0 1px 6px #12233e10}
+#desk:has(#app[data-view=M]) .pop button.tinted{background:var(--tint);color:color-mix(in srgb,var(--accent) 65%,var(--text))}
+#desk:has(#app[data-view=M]) .pop button.subitem{padding:10px 12px}
+#desk:has(#app[data-view=M]) .pop button .name-sub small{color:var(--muted)}
+#desk:has(#app[data-view=M]) .pop:has([data-opt=displayMenu]){width:min(328px,calc(100% - 16px))}
+#desk:has(#app[data-view=M]) .pop:has([data-opt=windowMenu]){width:min(314px,calc(100% - 16px))}
+#desk:has(#app[data-view=M]) .pop button[data-opt=displayMenu] .ic{margin-inline:7px 8px}
+#desk:has(#app[data-view=M]) .pop .display-shape{background:color-mix(in srgb,var(--accent) 6%,var(--surface));border-color:var(--edge)}
+#desk.light:has(#app[data-view=M]) .pop .display-shape{background:var(--sel)}
+#desk:has(#app[data-view=M]) .pop .menuTitle{font-size:12px;letter-spacing:.02px;font-weight:400;padding-inline:12px}
+#desk:has(#app[data-view=M]) .pop button[data-opt=profile]{padding-block:9px}
+#desk:has(#app[data-view=M]) .pop button[data-opt=profile] .name-sub{gap:4px}
+
+
+/* On short displays fold on a section boundary so a title never gets cut in half. */
+.fit-fold{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .20s cubic-bezier(.2,.7,.15,1),opacity .12s .055s}
+.fit-fold>.fold-clip{min-height:0;overflow:hidden;display:flow-root}
+.fit-fold.retract{grid-template-rows:0fr;opacity:0;transition:grid-template-rows .21s cubic-bezier(.2,.7,.15,1),opacity .13s}
+.fit-heading .j-head{min-height:35px}
+.fit-sources.retract{pointer-events:none}
+@container capture (height<755px) and (width>=638px){
+ #desk [data-view=M] .l-below .inline-drawer .fmt-sheet{padding-top:16px}
+ #desk [data-view=M] .inline-drawer .encode-cols{min-height:0;margin-bottom:13px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet .encoding-types{margin-bottom:12px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet .limit-line{margin-bottom:8px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet.is-auto .encode-line{margin-top:8px}
+ #desk [data-view=M] .inline-drawer .encode-foot{padding-top:11px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet .encode-line .meter{height:32px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet:not(.is-auto) .encode-line .meter{height:44px}
+}
+@container capture (height<600px){
+ #desk [data-view=M] .l-below .inline-drawer .fmt-sheet{padding-top:16px}
+}
+
+
+/* Reserve the same space for all three format tabs so their switch never moves. */
+@container format (width>=544px){
+ #desk [data-view=M] .inline-drawer .encode-cols{min-height:280px}
+}
+@container capture (height<755px) and (width>=638px){
+ #desk [data-view=M] .inline-drawer .encode-cols{min-height:266px}
+}
+@container format (width<544px){
+ #desk [data-view=M] .inline-drawer .encode-options{min-height:203px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet:not(.is-auto) .encode-line{margin-top:25px}
+ #desk [data-view=M] .inline-drawer .fmt-sheet:not(.is-auto) .meter{height:42px}
+}
+@container format (width>=544px) and (width<638px){
+ #desk [data-view=M] .inline-drawer .fmt-sheet:not(.is-auto) .encode-line{margin-top:30px}
+}

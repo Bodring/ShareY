@@ -46,13 +46,64 @@ static BOOL alUnchanged(const AlRecord *record){
     current.saved=record->saved;
     return !memcmp(&current,record,sizeof(current));
 }
+// A non-empty U5 queue without a binding is not evidence of an empty
+// favorites list. Only the first new capture in an empty queue may bind it.
+enum { AL_RET_ERROR=-1,AL_RET_PAUSED=-2 };
+enum { AL_RET_MISSING=1,AL_RET_LEGACY,AL_RET_CHANGED,AL_RET_INTERRUPTED };
+static int alBoundGallery(AlWorker *view,BOOL first,int *reason){
+    WCHAR path[MAX_PATH];
+    if(!alSafeDir(dataDir)||FAILED(StringCchPrintfW(path,MAX_PATH,L"%s\\gallery-v1.txt",dataDir)))return AL_RET_ERROR;
+    AlBinding saved,actual;
+    int exists=alReadBinding(&saved);if(exists<0)return AL_RET_ERROR;
+    if(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES){
+        if(GetLastError()!=ERROR_FILE_NOT_FOUND)return AL_RET_ERROR;
+        if(!first){*reason=AL_RET_MISSING;return AL_RET_PAUSED;}
+        AlWorker empty={0};
+        if(!alPrefsFile(&empty,TRUE))return AL_RET_ERROR;
+    }
+    AlIndexStamp stamp;HANDLE file;
+    if(!alOpenIndex(path,&file,&stamp)||!stamp.present)return AL_RET_ERROR;
+    // Only enrollment and the read-only status use this cache. Each actual
+    // expiry decision and the detailed list parse and verify the same handle.
+    static AlIndexStamp recent;
+    static AlBinding cached;
+    BOOL hit=!view&&(stamp.high||stamp.low)&&!memcmp(&stamp,&recent,sizeof(stamp));
+    BOOL ok=TRUE;
+    if(hit)actual=cached;
+    else{
+        AlWorker scratch={0};
+        if(!view){scratch.heap=HeapCreate(0,0,0);view=&scratch;}
+        view->prefs.stamp=stamp;
+        memcpy(actual.tag,alBindingTag,sizeof(actual.tag));
+        BY_HANDLE_FILE_INFORMATION info;
+        ok=view->heap&&GetFileInformationByHandle(file,&info)&&info.nNumberOfLinks==1&&
+           alReadStorage(view,stamp.bytes)&&alIndexRows(view,file,stamp.bytes)&&!view->prefs.damaged&&!view->prefs.ambiguous&&
+           alSha256(file,NULL,stamp.bytes,actual.digest);
+        if(scratch.heap)HeapDestroy(scratch.heap);
+        if(ok&&view==&scratch){recent=stamp;cached=actual;}
+    }
+    if(ok&&(!exists||memcmp(&saved,&actual,sizeof(saved)))){
+        if(!first){
+            *reason=exists==2?AL_RET_INTERRUPTED:exists?AL_RET_CHANGED:AL_RET_LEGACY;
+            CloseHandle(file);return AL_RET_PAUSED;
+        }
+        ok=alWriteBinding(exists?&saved:NULL,&actual);
+    }
+    CloseHandle(file);return ok?0:AL_RET_ERROR;
+}
+static BOOL alExpiryKnown(const AlRecord *r,BOOL *favorite){
+    AlWorker prefs={0};prefs.heap=HeapCreate(0,0,0);if(!prefs.heap)return FALSE;
+    int reason=0;
+    BOOL ok=alBoundGallery(&prefs,FALSE,&reason)==0;
+    AlMark *mark=ok?alMark(&prefs,r->path,FALSE):NULL;
+    *favorite=mark&&(mark->mask&1);
+    HeapDestroy(prefs.heap);return ok&&!prefs.prefs.damaged;
+}
+
 static BOOL alEligible(const AlRecord *r,ULONGLONG now){
     if(!alCleanupEnabled()||!r->saved||r->saved>now||now-r->saved<AL_DAY*expireDays||!alUnchanged(r))return FALSE;
-    AlWorker prefs={0};prefs.heap=HeapCreate(0,0,0);if(!prefs.heap)return FALSE;
-    BOOL ok=alPrefsFile(&prefs,FALSE);
-    AlMark *mark=alMark(&prefs,r->path,FALSE);
-    ok=ok&&(!mark||!(mark->mask&1));
-    HeapDestroy(prefs.heap);return ok;
+    BOOL favorite;
+    return alExpiryKnown(r,&favorite)&&!favorite;
 }
 
 // Per-item sink, scoped to this synchronous shell operation. Veto a direct
@@ -130,7 +181,8 @@ static void alRecordShot(LPCWSTR path){
     AlRecord record;
     if(!alCleanupEnabled()||!alIdentify(path,&record))return;
     AlLedger *list=malloc(sizeof(*list));if(!list)return;
-    if(alLedgerIO(list,FALSE)){
+    int reason=0;
+    if(alLedgerIO(list,FALSE)&&!alBoundGallery(NULL,!list->count,&reason)){
         record.saved=alNow();
         if(list->count==AL_LEDGER_MAX){
             list->count--;memmove(list->entries,list->entries+1,list->count*sizeof(record));
@@ -140,6 +192,7 @@ static void alRecordShot(LPCWSTR path){
     free(list);
 }
 static void alScheduleExpiry(void){
+    if(alCleanupEnabled())alRememberIndex();
     KillTimer(trayWnd,AL_EXPIRY);
     if(!testing&&alCleanupEnabled())SetTimer(trayWnd,AL_EXPIRY,60000,NULL);
 }
@@ -153,9 +206,11 @@ static void alExpiryTick(void){
     ULONGLONG now=alNow();
     if(list&&alLedgerIO(list,FALSE)&&list->count){
         AlRecord r=list->entries[0];
-        if(r.saved<=now&&now-r.saved>=AL_DAY*expireDays){
+        // Keep the ledger entry for a later retry if the index is unavailable.
+        BOOL favorite;
+        if(r.saved<=now&&now-r.saved>=AL_DAY*expireDays&&alExpiryKnown(&r,&favorite)){
             list->count--;memmove(list->entries,list->entries+1,list->count*sizeof(r));
-            if(alLedgerIO(list,TRUE)){pending=list->count>0;alTrash(&r,now);}
+            if(alLedgerIO(list,TRUE)){pending=list->count>0;if(!favorite)alTrash(&r,now);}
         }
     }
     free(list);

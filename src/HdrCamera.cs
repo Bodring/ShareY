@@ -45,7 +45,10 @@ internal static partial class LiteCapture {
             return CaptureHelpers.GetScreenBounds();
         }
         public static Rectangle ActiveBounds(){
-            return screenBounds(1,out var area)==0?area.Bounds:CaptureHelpers.GetActiveScreenBounds();
+            if(screenBounds(1,out var area)!=0||area.W<=0||area.H<=0)
+                throw new IOException(CaptureText("Монитор недоступен. Повторите снимок.","Display unavailable. Try again.",
+                    "Bildschirm nicht verfügbar.","Monitor no disponible.","Écran indisponible.","显示器不可用。"));
+            return area.Bounds;
         }
         static SKBitmap CaptureBounded(Rectangle area,bool full,bool hidePointer,IntPtr mapping,out bool direct){
             direct=false;
@@ -96,9 +99,12 @@ internal static partial class LiteCapture {
             try{dense=high?Read(2,normal.GetPixels()):null;return normal;}
             catch{normal.Dispose();throw;}
         }
-        public SKBitmap CaptureWindow(IntPtr window){
-            var camera=new Screenshot{HDRScreenshotColorCorrection=NeedsHdr(CaptureHelpers.GetWindowRectangle(window)),
+        public static Screenshot WindowCamera(bool hdr){
+            return new Screenshot{HDRScreenshotColorCorrection=hdr,
                 CaptureCursor=Flag("Cursor"),CaptureShadow=Flag("Shadow"),ShadowOffset=100};
+        }
+        public SKBitmap CaptureWindow(IntPtr window){
+            var camera=WindowCamera(NeedsHdr(CaptureHelpers.GetWindowRectangle(window)));
             return camera.CaptureWindow(window);
         }
     }

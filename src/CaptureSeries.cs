@@ -19,7 +19,34 @@ internal static partial class LiteCapture {
         public SeriesLimitException():base(NativeExport.SizeLimit){}
     }
     sealed class SeriesParts : IDisposable {
-        readonly List<SKBitmap> parts=new();
+        // Reserve address space only. Commit accepted rows as they arrive,
+        // without retaining the desktop mapping or duplicating the final image.
+        sealed class Storage : SafeHandle {
+            [DllImport("kernel32.dll")] static extern IntPtr VirtualAlloc(IntPtr address,nuint size,uint type,uint access);
+            [DllImport("kernel32.dll")] static extern bool VirtualFree(IntPtr address,nuint size,uint type);
+            const uint Reserve=0x2000,Commit=0x1000,NoAccess=1,ReadWrite=4,Release=0x8000;
+            const int MaxPixels=48_000_000; // Upper bound enforced by markSeriesFits.
+            int committed;
+            public Storage():base(IntPtr.Zero,true){
+                // Keep a trailing page inaccessible even at the pixel limit.
+                SetHandle(VirtualAlloc(IntPtr.Zero,(nuint)(MaxPixels*4+Environment.SystemPageSize),Reserve,NoAccess));
+                if(IsInvalid)throw new SeriesLimitException();
+            }
+            public override bool IsInvalid=>handle==IntPtr.Zero;
+            protected override bool ReleaseHandle()=>VirtualFree(handle,0,Release);
+            public IntPtr Ensure(int pixels){
+                if(pixels<1||pixels>MaxPixels)throw new SeriesLimitException();
+                if(pixels>committed){
+                    if(VirtualAlloc(handle+committed*4,(nuint)(pixels-committed)*4,Commit,ReadWrite)==IntPtr.Zero)
+                        throw new SeriesLimitException();
+                    committed=pixels;
+                }
+                return handle;
+            }
+        }
+        readonly List<(int Width,int Height)> parts=new();
+        Storage storage;
+        int packed;
         readonly bool scrolling;
         byte[] previous;
         int firstWidth,firstHeight;
@@ -29,7 +56,7 @@ internal static partial class LiteCapture {
         public int Percent { get;private set; }
         public bool Masked { get;private set; }
         public SeriesParts(bool scroll){scrolling=scroll;}
-        public void Dispose(){foreach(var part in parts)part.Dispose();parts.Clear();previous=null;}
+        public void Dispose(){storage?.Dispose();storage=null;parts.Clear();previous=null;packed=0;}
 
         // Box-filter the row to 32 luminance samples. The common C code
         // rejects ties, pages that didn't move and insufficient overlap.
@@ -67,30 +94,59 @@ internal static partial class LiteCapture {
             }
             int width=Math.Max(Width,w),height=checked(Height+h-skip);
             if(markSeriesFits(Count+1,width,height)==0)throw new SeriesLimitException();
-            var copy=new SKBitmap(new SKImageInfo(w,h-skip,SKColorType.Bgra8888,SKAlphaType.Premul));
-            try{
-                using var pixels=frame.PeekPixels();
-                if(pixels==null||!pixels.ReadPixels(copy.Info,copy.GetPixels(),copy.RowBytes,0,skip))
-                    throw new IOException("Не удалось получить кадр.");
-                parts.Add(copy);
-            }catch{copy.Dispose();throw;}
+            int end=checked(packed+w*(h-skip));
+            storage??=new Storage();
+            var destination=storage.Ensure(end)+packed*4;
+            var info=new SKImageInfo(w,h-skip,SKColorType.Bgra8888,SKAlphaType.Premul);
+            using var pixels=frame.PeekPixels();
+            if(pixels==null||!pixels.ReadPixels(info,destination,info.RowBytes,0,skip))
+                throw new IOException("Не удалось получить кадр.");
+            GC.KeepAlive(storage);
+            GC.KeepAlive(frame);
+            parts.Add((w,h-skip));
+            packed=end;
             if(Count==1){firstWidth=w;firstHeight=h;Percent=percent;}
             previous=next;Masked|=masked;Width=width;Height=height;
             return true;
         }
 
-        public SKBitmap Stack(){
-            if(Count==0)throw new InvalidOperationException();
-            var image=new SKBitmap(Width,Height,SKColorType.Bgra8888,SKAlphaType.Premul);
-            try{
-                using var canvas=new SKCanvas(image);
-                canvas.Clear(SKColors.Transparent);
-                int top=0;
-                foreach(var part in parts){
-                    canvas.DrawBitmap(part,0,top);
-                    top+=part.Height;
-                    if(part.Width<Width)Masked=true;
+        // Expand from the last row up, so writing a wider row can only
+        // overwrite source pixels already moved. Span.CopyTo permits overlap.
+        unsafe void Expand(IntPtr data,IntPtr output,int total){
+            var src=new ReadOnlySpan<uint>((void*)data,packed);
+            var dst=new Span<uint>((void*)output,total);
+            int from=packed,to=total;
+            for(int i=Count-1;i>=0;i--){
+                var (w,h)=parts[i];
+                if(w==Width){
+                    from-=w*h;to-=w*h;
+                    if(data!=output||from!=to)src.Slice(from,w*h).CopyTo(dst.Slice(to,w*h));
+                    continue;
                 }
+                Masked=true;
+                for(int row=0;row<h;row++){
+                    from-=w;to-=Width;
+                    src.Slice(from,w).CopyTo(dst.Slice(to,w));
+                    dst.Slice(to+w,Width-w).Clear();
+                }
+            }
+        }
+        public SKBitmap Stack(bool consume=false){
+            if(Count==0)throw new InvalidOperationException();
+            int total=checked(Width*Height);
+            var data=storage.Ensure(consume?total:packed);
+            var info=new SKImageInfo(Width,Height,SKColorType.Bgra8888,SKAlphaType.Premul);
+            var image=consume?new SKBitmap():new SKBitmap(info);
+            try{
+                if(consume){
+                    if(!image.InstallPixels(info,data,info.RowBytes,static(_,owner)=>((Storage)owner).Dispose(),storage))
+                        throw new SeriesLimitException();
+                    storage=null; // PixelRef now owns the reserve, even through subsets.
+                }
+                Expand(data,image.GetPixels(),total);
+                image.NotifyPixelsChanged();
+                GC.KeepAlive(storage);
+                if(consume)Dispose();
                 return image;
             }catch{image.Dispose();throw;}
         }
@@ -174,8 +230,7 @@ internal static partial class LiteCapture {
             }
         }
         if(!IsWindow(trayWindow))return;
-        using var result=parts.Stack();
-        parts.Dispose();
+        using var result=parts.Stack(consume:true);
         Finish(result,process,parts.Percent,parts.Masked);
     }
 }

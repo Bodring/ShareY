@@ -69,11 +69,14 @@ internal static partial class LiteCapture {
         SKBitmap image=null;
         try{
             if(Phase==Cancelled)return null;
+#if !PREVIEW_SHIPPING
             if(testing){
                 bounds=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
                 image=new SKBitmap(bounds.Width,bounds.Height,SKColorType.Bgra8888,SKAlphaType.Opaque);
                 image.Erase(new SKColor(12,130,200));
-            }else if((AfterFlags&AF_WINDOW_AREA)!=0){
+            }else
+#endif
+            if((AfterFlags&AF_WINDOW_AREA)!=0){
                 bounds=new Rectangle(ReadInt(32),ReadInt(36),ReadInt(40),ReadInt(44));
                 image=HdrCamera.WindowRegion(foreground,bounds,(AfterFlags&AF_DENSE_REQUEST)!=0,out var denseWindow);
                 using(denseWindow){
@@ -126,6 +129,7 @@ internal static partial class LiteCapture {
             if(!bitmap.InstallPixels(new SKImageInfo(w,h,SKColorType.Bgra8888,masked?SKAlphaType.Premul:SKAlphaType.Opaque),
                 ptr,w*4,static(address,_)=>UnmapViewOfFile(address)))throw new IOException("Не удалось прочитать разметку.");
             if(series!=null){series.Append(bitmap,percent,masked);return;}
+#if !PREVIEW_SHIPPING
             if(testing){
                 int originalWidth=w,originalHeight=h;
                 using var resized=NativeExport.Resize(bitmap,percent,0);
@@ -142,9 +146,12 @@ internal static partial class LiteCapture {
                 }
                 Trace($"Native PNG round trip {originalWidth}x{originalHeight} {percent}% -> {w}x{h}, masked={masked}, pixels OK");return;
             }
+#endif
             Finish(bitmap,ProcessName(foreground),percent,masked);
         }finally{CloseHandle(handle);Marshal.WriteIntPtr(shared,3960,IntPtr.Zero);}
     }
+    static bool RequiresComposite(int flags,bool shaped,int scale)=>
+        shaped||(flags&(AF_COMPOSITED|AF_LOGICAL))!=0||((flags&AF_DENSE_READY)!=0&&scale>100);
     static void QuickResult(SKBitmap screen,SeriesParts series){
         int x=ReadInt(48),y=ReadInt(52),w=ReadInt(56),h=ReadInt(60);
         if(x<0||y<0||w<1||h<1||x>screen.Width-w||y>screen.Height-h||bounds.Left!=ReadInt(32)||bounds.Top!=ReadInt(36))
@@ -163,13 +170,19 @@ internal static partial class LiteCapture {
             }else NativeResult(flattened,w,h,scale,series);
             return;
         }
+        // An edited capture is never allowed to fall back to the desktop.
+        // "masked" indicates a nonrectangular alpha crop, not opaque covers.
+        if(RequiresComposite(AfterFlags,ReadInt(3956)!=0,scale))
+            throw new IOException("Не удалось прочитать разметку.");
         using var subset=new SKBitmap();
         if(!screen.ExtractSubset(subset,new SKRectI(x,y,x+w,y+h)))throw new IOException("Не удалось выделить область.");
         if(series!=null){series.Append(subset,scale,false);return;}
+#if !PREVIEW_SHIPPING
         if(testing){
             if(w!=90||h!=45||subset.GetPixel(20,20)!=new SKColor(12,130,200))throw new Exception("Quick crop");
             Trace("Early crop: 90x45, pixels OK");return;
         }
+#endif
         Finish(subset,ProcessName(foreground),scale);
     }
     static void PlainCapture(int cmd){
@@ -178,7 +191,14 @@ internal static partial class LiteCapture {
             using var area=GrabArea(false);
             Finish(area,ProcessName(foreground),cmd==RepeatRegion?ExportPercent():WholePercent());return;
         }
-        using var image=cmd==111?Camera().CaptureWindow(foreground):Camera().CaptureActiveMonitor();
+        // Compatibility for old trays. New monitor requests use MonitorChoice above.
+        if(cmd==110){
+            var rect=HdrCamera.ActiveBounds();
+            using var screen=Camera().CaptureArea(rect);
+            if(screen.Width!=rect.Width||screen.Height!=rect.Height)throw new IOException("Monitor size changed");
+            Finish(screen,ProcessName(foreground),WholePercent());return;
+        }
+        using var image=Camera().CaptureWindow(foreground);
         Finish(image,ProcessName(foreground),WholePercent());
     }
     static void ReleaseIdleMemory(){
@@ -234,11 +254,14 @@ internal static partial class LiteCapture {
             if(!image.InstallPixels(new SKImageInfo(w,h,SKColorType.Bgra8888,SKAlphaType.Opaque),ptr,w*4,
                                     static (address,_)=>UnmapViewOfFile(address)))
                 throw new IOException("Не удалось получить кадр.");
+#if !PREVIEW_SHIPPING
             if(testing){
                 if(w<6||h<6||image.GetPixel(4,4)==new SKColor(12,130,200))
                     throw new Exception("No toolbar rendered into nested shot");
                 Trace("Native nested shot contains toolbar, original selection retained");
-            }else Finish(image,"ShareY",command==109?ExportPercent():WholePercent());
+            }else
+#endif
+            Finish(image,"ShareY",command==109?ExportPercent():WholePercent());
         }catch(Exception ex){
             if(testing)throw;
             MessageBox(IntPtr.Zero,LiteMessages.Localized(ex.GetBaseException().Message,Pref("Language","ru")),"ShareY",0x30);
@@ -281,8 +304,10 @@ internal static partial class LiteCapture {
     }
     static int SessionMain(string[] args){
         if(args.Length!=4||!SessionArg(args[1],out trayWindow)||!SessionArg(args[2],out section)||!SessionArg(args[3],out wake))return 2;
+#if !PREVIEW_SHIPPING
         testing=args[0]=="--session-test";
         if(testing){root=Path.GetFullPath("engine-test");File.WriteAllText(testlog,"Synthetic session\n");Report("begin");}
+#endif
         shared=MapViewOfFile(section,2,0,0,(UIntPtr)4096u);
         if(shared==IntPtr.Zero)return 3;
         try{
@@ -292,7 +317,9 @@ internal static partial class LiteCapture {
                 decision=Marshal.ReadIntPtr(shared,64);
                 if(decision==IntPtr.Zero)return 3;
                 if(cmd==109)NativeRegions();
+#if !PREVIEW_SHIPPING
                 else if(testing && cmd==MultiRegion)CheckSeries();
+#endif
                 else CaptureSeries(cmd==ScrollRegion);
             }else if(cmd is 110 or 111 or MonitorChoice or RepeatRegion)PlainCapture(cmd);
             else return 2;

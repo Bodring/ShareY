@@ -1,0 +1,98 @@
+Папка синхронизации или NAS|Sync folder or NAS|Sync-Ordner oder NAS|Carpeta sincronizada o NAS|Dossier synchronisé ou NAS|同步文件夹或 NAS
+Папка или NAS|Folder or NAS|Ordner oder NAS|Carpeta o NAS|Dossier ou NAS|文件夹或 NAS
+Уберите логин, пароль и параметры из адреса. Для доступа есть отдельное поле.|Remove user, password and query parameters from the address. Use the separate access fields.|Anmeldedaten und Parameter aus der Adresse entfernen. Zugangsdaten separat eingeben.|Quita usuario, contraseña y parámetros de la dirección. Usa los campos de acceso.|Retirez identifiants et paramètres de l’adresse. Utilisez les champs d’accès.|请从地址中移除账号、密码和参数，使用单独的访问字段。
+Укажите адрес WebDAV на webdav.yandex.ru.|Enter a WebDAV URL on webdav.yandex.ru.|WebDAV-Adresse auf webdav.yandex.ru eingeben.|Indica una URL WebDAV de webdav.yandex.ru.|Indiquez une URL WebDAV sur webdav.yandex.ru.|请输入 webdav.yandex.ru 上的 WebDAV 地址。
+Укажите полный адрес, начинающийся с https://|Enter the full address starting with https://|Vollständige Adresse ab https:// eingeben|Escribe la dirección completa con https://|Saisissez l’adresse complète en https://|请输入以 https:// 开头的完整地址
+Проверьте подключение|Check connection|Verbindung prüfen|Revisa la conexión|Vérifiez la connexion|请检查连接
+Облако и буфер|Cloud and clipboard|Cloud und Ablage|Nube y portapapeles|Cloud et presse-papiers|云端和剪贴板
+Только облако|Cloud only|Nur Cloud|Solo nube|Cloud seul|仅云端
+Файл, облако, буфер|File, cloud, clipboard|Datei, Cloud, Ablage|Archivo, nube y copia|Fichier, cloud, copie|文件、云端和剪贴板
+В очереди|Queued|Wartend|En cola|En attente|队列中
+Ошибка отправки|Upload failed|Upload fehlgeschlagen|Error de envío|Échec de l’envoi|上传失败
+Проверить подключение|Check connection|Verbindung prüfen|Probar conexión|Vérifier la connexion|测试连接
+Настроить получателя|Set destination|Ziel einrichten|Configurar destino|Configurer la destination|设置接收方
+Проверьте параметры подключения.|Check connection settings.|Verbindungseinstellungen prüfen.|Comprueba los ajustes de conexión.|Vérifiez les paramètres de connexion.|请检查连接设置。
+Автоотправка выключена|Auto-upload off|Auto-Upload aus|Envío automático desactivado|Envoi automatique désactivé|自动上传已关闭
+Локальное сохранение · настроить подключение|Save locally · set up connection|Lokal speichern · Verbindung einrichten|Guardado local · configurar conexión|Enregistrement local · configurer la connexion|本地保存 · 设置连接
+Истекло время ожидания. Проверьте сеть.|Timed out. Check your network.|Zeitüberschreitung. Netzwerk prüfen.|Tiempo agotado. Revisa la red.|Délai dépassé. Vérifiez le réseau.|已超时，请检查网络。
+Нет доступа к папке. Проверьте права записи.|Folder unavailable. Check write access.|Ordnerzugriff verweigert. Schreibrechte prüfen.|Sin acceso a la carpeta. Revisa los permisos de escritura.|Dossier inaccessible. Vérifiez les droits d’écriture.|无法访问文件夹，请检查写入权限。
+Не найден файл для отправки.|Upload file not found.|Datei zum Hochladen fehlt.|No se encontró el archivo para enviar.|Fichier à envoyer introuvable.|找不到要上传的文件。
+Папка недоступна. Проверьте путь и подключение диска.|Folder unavailable. Check path and drive connection.|Ordner fehlt. Pfad und Laufwerk prüfen.|Carpeta no disponible. Revisa la ruta y el disco.|Dossier inaccessible. Vérifiez le chemin et le disque.|文件夹不可用，请检查路径与磁盘连接。
+Файл изменён или повреждён.|File changed or damaged.|Datei geändert oder beschädigt.|Archivo modificado o dañado.|Fichier modifié ou endommagé.|文件已更改或损坏。
+Сервер недоступен. Проверьте сеть и адрес.|Server unavailable. Check network and address.|Server nicht erreichbar. Netzwerk und Adresse prüfen.|Servidor no disponible. Revisa la red y la dirección.|Serveur indisponible. Vérifiez le réseau et l’adresse.|服务器不可用，请检查网络和地址。
+Не удалось завершить операцию. Проверьте подключение.|Operation failed. Check the connection.|Vorgang fehlgeschlagen. Verbindung prüfen.|Operación fallida. Comprueba la conexión.|Échec de l’opération. Vérifiez la connexion.|操作失败，请检查连接。
+Проверьте адрес и данные для входа.|Check address and sign-in details.|Adresse und Anmeldedaten prüfen.|Revisa la dirección y las credenciales.|Vérifiez l’adresse et les identifiants.|请检查地址和登录信息。
+Проверьте логин и пароль приложения.|Check username and app password.|Benutzername und App-Passwort prüfen.|Revisa el usuario y la contraseña de aplicación.|Vérifiez l’identifiant et le mot de passe d’application.|请检查用户名和应用密码。
+Сервер запретил запись в эту папку.|Server denied write access.|Server verweigert Schreibzugriff.|El servidor denegó el acceso de escritura.|Le serveur refuse l’accès en écriture.|服务器拒绝写入该文件夹。
+Сервер не нашёл папку по этому адресу.|Folder not found on server.|Ordner auf Server nicht gefunden.|Carpeta no encontrada en el servidor.|Dossier introuvable sur le serveur.|服务器未找到该文件夹。
+На сервере закончилось место.|Server is out of space.|Server ist voll.|No queda espacio en el servidor.|Espace serveur insuffisant.|服务器空间不足。
+Сервер вернул ошибку HTTP|Server HTTP error|HTTP-Serverfehler|Error HTTP del servidor|Erreur HTTP du serveur|服务器 HTTP 错误
+Проверьте папку назначения.|Check destination folder.|Zielordner prüfen.|Revisa la carpeta de destino.|Vérifiez le dossier de destination.|请检查目标文件夹。
+Не отправлено|Not sent|Nicht gesendet|Sin enviar|Non envoyé|未发送
+Временная копия хранится до подтверждения доставки.|A temporary copy is kept until delivery is confirmed.|Die temporäre Kopie bleibt bis zur Bestätigung erhalten.|Se guarda una copia temporal hasta confirmar la entrega.|Une copie temporaire est conservée jusqu’à confirmation.|确认送达前会保留临时副本。
+Снимки в режиме «Только буфер» не отправляются.|Clipboard-only captures are never uploaded.|Reine Zwischenablagebilder werden nicht gesendet.|Las capturas solo en portapapeles no se envían.|Les captures du presse-papiers seul ne sont pas envoyées.|仅复制到剪贴板的截图不会上传。
+Выключена|Off|Aus|Desactivada|Désactivé|已关闭
+Только в облаке|In cloud only|Nur in der Cloud|Solo en la nube|Cloud seulement|仅在云端
+Удалить подключение|Remove connection|Verbindung löschen|Eliminar conexión|Supprimer la connexion|删除连接
+Проверить|Check|Prüfen|Comprobar|Vérifier|检查
+Временные файлы|Temporary files|Temporäre Dateien|Archivos temporales|Fichiers temporaires|临时文件
+Изменить подключение|Edit connection|Verbindung ändern|Editar conexión|Modifier la connexion|编辑连接
+Сервис|Service|Dienst|Servicio|Service|服务
+Папка назначения|Destination folder|Zielordner|Carpeta de destino|Dossier de destination|目标文件夹
+Путь к папке|Folder path|Ordnerpfad|Ruta de carpeta|Chemin du dossier|文件夹路径
+Адрес HTTPS|HTTPS URL|HTTPS-Adresse|Dirección HTTPS|Adresse HTTPS|HTTPS 地址
+Имя пользователя|Username|Benutzername|Usuario|Identifiant|用户名
+При сохранении автоотправка остановится. Получатель старых заданий не изменится.|Saving will stop auto-upload. Existing jobs keep their destination.|Speichern stoppt Auto-Upload. Vorhandene Aufträge behalten ihr Ziel.|Guardar detiene el envío automático. Se mantiene el destino de tareas anteriores.|L’enregistrement arrête l’envoi automatique. Les tâches gardent leur destination.|保存时会停止自动上传，现有任务的接收方不会更改。
+Для Яндекс Диска нужен пароль приложения WebDAV.|Yandex Disk requires a WebDAV app password.|Yandex Disk erfordert ein WebDAV-App-Passwort.|Yandex Disk requiere una contraseña de aplicación WebDAV.|Yandex Disk requiert un mot de passe d’application WebDAV.|Yandex Disk 需要 WebDAV 应用密码。
+Укажите адрес для отправки файлов методом POST.|Enter a URL for file uploads via POST.|Zieladresse für POST-Uploads eingeben.|Indica la dirección para enviar archivos por POST.|Indiquez une URL d’envoi par POST.|输入通过 POST 上传文件的地址。
+Выберите локальную папку синхронизации клиента|Choose the local sync folder for|Lokalen Sync-Ordner wählen für|Selecciona la carpeta local de sincronización de|Choisissez le dossier de synchronisation de|选择客户端的本地同步文件夹
+Автоотправка включается отдельно.|Enable auto-upload separately.|Auto-Upload separat aktivieren.|Activa el envío automático por separado.|Activez l’envoi automatique séparément.|请单独启用自动上传。
+Другие сервисы|Other services|Weitere Dienste|Otros servicios|Autres services|其他服务
+Сохранён для этого адреса|Saved for this address|Für diese Adresse gespeichert|Guardado para esta dirección|Enregistré pour cette adresse|已为此地址保存
+Укажите получателя.|Set a destination.|Ziel angeben.|Indica un destino.|Choisissez une destination.|请指定接收方。
+Отключить автоотправку?|Turn off auto-upload?|Auto-Upload deaktivieren?|¿Desactivar el envío automático?|Désactiver l’envoi automatique ?|关闭自动上传？
+Подключение останется. Ожидающие копии останутся в очереди, уже начатая передача может завершиться.|The connection and queue stay in place. Transfers in progress may finish.|Verbindung und Warteschlange bleiben erhalten. Laufende Übertragungen können enden.|Se conservan conexión y cola. Los envíos en curso pueden completarse.|La connexion et la file sont conservées. Les transferts en cours peuvent se terminer.|连接和排队中的副本将保留，正在进行的传输可能会完成。
+Отправить пример?|Send sample?|Beispiel senden?|¿Enviar ejemplo?|Envoyer un exemple ?|发送示例？
+Отправится только созданный программой ShareY-test.png. Ваши снимки не будут использованы.|Only the generated ShareY-test.png will be sent. Your captures stay private.|Nur die erzeugte Datei ShareY-test.png wird gesendet. Ihre Aufnahmen bleiben lokal.|Solo se enviará ShareY-test.png generado por la aplicación. No se usarán tus capturas.|Seul le fichier généré ShareY-test.png sera envoyé. Vos captures ne seront pas utilisées.|只发送程序生成的 ShareY-test.png，不会使用您的截图。
+Отправить PNG|Send PNG|PNG senden|Enviar PNG|Envoyer le PNG|发送 PNG
+Удалить подключение?|Remove connection?|Verbindung löschen?|¿Eliminar conexión?|Supprimer la connexion ?|删除连接？
+Сохранённые реквизиты будут удалены. Файлы в облаке и временные копии останутся. Задания этой очереди нельзя будет повторить через новое подключение.|Saved credentials will be removed. Cloud files and temporary copies stay. Queued jobs cannot be retried on a new connection.|Gespeicherte Zugangsdaten werden gelöscht. Cloud-Dateien und temporäre Kopien bleiben. Alte Aufträge lassen sich über eine neue Verbindung nicht wiederholen.|Se borrarán las credenciales. Las copias y archivos en la nube se mantienen. La cola no se puede reenviar por otra conexión.|Les identifiants seront supprimés. Fichiers en ligne et copies temporaires seront conservés. Les tâches ne pourront pas être relancées via une autre connexion.|将删除保存的凭据，保留云端文件和临时副本。队列中的任务不能通过新连接重试。
+Повторить отправку?|Retry upload?|Erneut senden?|¿Reintentar envío?|Réessayer l’envoi ?|重试上传？
+Ошибок|Errors|Fehler|Errores|Erreurs|错误
+Если получатель уже принял файл без подтверждения, может появиться копия.|A duplicate may be created if an earlier upload succeeded without confirmation.|Ein nicht bestätigter früherer Upload kann zu einer Kopie führen.|Si el envío anterior llegó sin confirmación, podría aparecer un duplicado.|Un envoi réussi sans confirmation peut créer un doublon.|如果接收方已收到文件但未确认，可能产生重复副本。
+Изменить подключение?|Change connection?|Verbindung ändern?|¿Cambiar conexión?|Modifier la connexion ?|更改连接？
+Автоотправка выключится. Задания старого получателя не будут перенаправлены.|Auto-upload will stop. Old jobs keep their original destination.|Auto-Upload wird deaktiviert. Alte Aufträge werden nicht umgeleitet.|El envío automático se desactivará. No se redirigirán tareas previas.|L’envoi automatique sera désactivé. Les tâches précédentes ne seront pas redirigées.|自动上传将关闭。旧任务不会被重定向。
+Включить автоотправку?|Enable auto-upload?|Auto-Upload aktivieren?|¿Activar envío automático?|Activer l’envoi automatique ?|开启自动上传？
+Новые снимки с сохранением файла будут отправляться в облако. После подтверждения временная копия удаляется, в галерее файла не останется.|New captures saved as files will go to the cloud. After confirmation, the temporary copy is deleted and no file remains in the gallery.|Neue Aufnahmedateien werden hochgeladen. Nach Bestätigung wird die temporäre Kopie gelöscht. In der Galerie bleibt keine Datei.|Las nuevas capturas en archivo se enviarán a la nube. Al confirmarse, se borrará la copia temporal y no quedará en la galería.|Les nouvelles captures en fichier seront envoyées au cloud. Après confirmation, la copie temporaire sera supprimée et la galerie ne gardera pas le fichier.|新存为文件的截图将上传到云端，确认后会删除临时副本，图库中不保留文件。
+Новые снимки с сохранением файла останутся на диске, копии будут отправляться получателю.|New capture files stay on disk. Copies will be sent to the destination.|Neue Aufnahmedateien bleiben auf dem Datenträger. Kopien werden gesendet.|Los archivos nuevos quedarán en el disco y se enviarán copias.|Les nouveaux fichiers restent sur le disque. Des copies seront envoyées.|新截图将保存在磁盘上，副本将发送到接收方。
+Отправка тестового PNG|Sending test PNG|Test-PNG wird gesendet|Enviando PNG de prueba|Envoi du PNG de test|正在发送测试 PNG
+Обновление|Refreshing|Aktualisieren|Actualizando|Actualisation|正在刷新
+Получатель изменился. Проверьте подключение.|Destination changed. Check connection.|Ziel geändert. Verbindung prüfen.|Destino cambiado. Revisa la conexión.|Destination modifiée. Vérifiez la connexion.|接收方已更改，请检查连接。
+Тестовый PNG отправлен|Test PNG sent|Test-PNG gesendet|PNG de prueba enviado|PNG de test envoyé|已发送测试 PNG
+Подключение удалено|Connection removed|Verbindung gelöscht|Conexión eliminada|Connexion supprimée|连接已删除
+Задания возвращены в очередь|Jobs requeued|Aufträge erneut eingereiht|Tareas de nuevo en cola|Tâches remises en file|任务已重新排队
+Подключение сохранено. Автоотправка выключена.|Connection saved. Auto-upload is off.|Verbindung gespeichert. Auto-Upload aus.|Conexión guardada. Envío automático desactivado.|Connexion enregistrée. Envoi automatique désactivé.|连接已保存。自动上传已关闭。
+Автоотправка включена|Auto-upload on|Auto-Upload an|Envío automático activado|Envoi automatique activé|已开启自动上传
+Получатель|Destination|Ziel|Destino|Destination|接收方
+Снимок будет записан в папку захвата.|The capture will be saved in the capture folder.|Das Bild wird im Aufnahmeordner gespeichert.|Se guardará en la carpeta de capturas.|La capture sera enregistrée dans le dossier des captures.|截图将保存到截图文件夹。
+Изменить сохранение?|Change save settings?|Speicherziel ändern?|¿Cambiar destino?|Modifier la destination ?|更改保存方式？
+Параметры отправки изменились. Проверьте получателя.|Upload settings changed. Check the destination.|Sendeoptionen geändert. Ziel prüfen.|Cambió la configuración. Verifica el destino.|Réglages d’envoi modifiés. Vérifiez la destination.|上传设置已更改，请检查接收方。
+Остались задания прежнего подключения|Jobs on previous connection|Aufträge der alten Verbindung|Tareas en conexión anterior|Tâches sur l’ancienne connexion|旧连接的剩余任务
+Они не будут отправлены другому получателю.|They will not be sent elsewhere.|Sie werden nicht umgeleitet.|No se enviarán a otro destino.|Elles ne seront pas redirigées.|这些任务不会发送给其他接收方。
+Не удалось прочитать подключение. Проверьте его в классическом окне или настройте заново.|Connection unavailable. Check it in the classic window or set it up again.|Verbindung nicht lesbar. Im klassischen Fenster prüfen oder neu einrichten.|No se pudo leer la conexión. Revísala en la ventana clásica o créala de nuevo.|Connexion illisible. Vérifiez-la dans la fenêtre classique ou reconfigurez-la.|无法读取连接。请在经典窗口中检查或重新配置。
+Куда отправлять|Destination|Sendeziel|Destino|Destination|发送到
+Включите режим разработчика и загрузите распакованное расширение из папки Chromium.|Turn on developer mode and load the unpacked extension from the Chromium folder.|Entwicklermodus einschalten und entpackte Erweiterung aus dem Chromium-Ordner laden.|Activa el modo desarrollador y carga la extensión sin empaquetar de la carpeta Chromium.|Activez le mode développeur et chargez l’extension non empaquetée du dossier Chromium.|启用开发者模式，从 Chromium 文件夹加载已解压的扩展。
+Выберите «Загрузить временное дополнение» и откройте manifest.json. Повторите после перезапуска Firefox.|Choose Load Temporary Add-on and open manifest.json. Repeat after Firefox restarts.|Temporäres Add-on laden wählen und manifest.json öffnen. Nach Firefox-Neustart wiederholen.|Elige Cargar complemento temporal y abre manifest.json. Repite al reiniciar Firefox.|Choisissez Charger un module temporaire et ouvrez manifest.json. Répétez après redémarrage de Firefox.|选择“临时载入附加组件”并打开 manifest.json。重启 Firefox 后需重复此操作。
+Захват из браузера|Browser capture|Browseraufnahme|Captura del navegador|Capture du navigateur|浏览器截图
+Подключена эта копия.|This copy is connected.|Diese Kopie ist verbunden.|Esta copia está conectada.|Cette copie est connectée.|已连接此副本。
+Подключение действует только для вашей учётной записи Windows.|Only your Windows account uses this connection.|Verbindung nur für Ihr Windows-Konto.|La conexión solo se aplica a tu cuenta de Windows.|La connexion se limite à votre compte Windows.|仅对您的 Windows 帐户生效。
+Связь с другой копией. Preview её не заменяет.|Another copy is connected. Preview leaves it unchanged.|Andere Kopie verbunden. Preview ändert sie nicht.|Hay otra copia conectada. Preview no la sustituye.|Une autre copie est connectée. Preview la laisse intacte.|已连接其他副本。预览版不会替换它。
+Подключение занято или недоступно. Изменений нет.|Connection busy or unavailable. Nothing changed.|Verbindung belegt oder nicht verfügbar. Keine Änderung.|Conexión ocupada o no disponible. Sin cambios.|Connexion occupée ou indisponible. Aucun changement.|连接正忙或不可用，未进行更改。
+Не удалось проверить подключение.|Could not check connection.|Verbindung nicht prüfbar.|No se pudo verificar la conexión.|Vérification impossible.|无法检查连接。
+Папка расширения недоступна. Проверьте файлы Preview.|Extension folder unavailable. Check Preview files.|Erweiterungsordner fehlt. Preview-Dateien prüfen.|Carpeta de extensión no disponible. Revisa los archivos de Preview.|Dossier d’extension inaccessible. Vérifiez les fichiers de Preview.|扩展文件夹不可用，请检查预览版文件。
+Подключение к ShareY Preview|Connect to ShareY Preview|Mit ShareY Preview verbinden|Conectar a ShareY Preview|Connexion à ShareY Preview|连接到 ShareY 预览版
+Проверяем подключение|Checking connection|Verbindung wird geprüft|Comprobando conexión|Vérification de la connexion|正在检查连接
+Копия ShareY и папка расширения|ShareY copy and extension folder|ShareY-Kopie und Erweiterungsordner|Copia de ShareY y carpeta de extensión|Copie de ShareY et dossier d’extension|ShareY 副本和扩展文件夹
+Снимок страницы|Capture page|Seite aufnehmen|Capturar página|Capturer la page|网页截图
+Откройте в|Open in|Öffnen in|Abrir en|Ouvrir dans|打开
+Нажмите|Click|Klicken Sie auf|Pulsa|Cliquez sur|点击

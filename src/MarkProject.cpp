@@ -17,8 +17,43 @@ struct File {
     HANDLE h;
     ~File(){if(h!=INVALID_HANDLE_VALUE)CloseHandle(h);}
 };
-static void replaceFile(LPCWSTR path,const Bytes &bytes){
-    check(path&&*path&&!bytes.empty()&&bytes.size()<=limit);
+struct SaveTarget {
+    LPCWSTR path;
+    BY_HANDLE_FILE_INFORMATION prior{};
+    bool replace=false;
+    File open()const{
+        return {CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,
+                            nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr)};
+    }
+    explicit SaveTarget(LPCWSTR name):path(name){
+        check(path&&*path);
+        // Snapshot the destination before the potentially long encode.
+        File file=open();
+        if(file.h==INVALID_HANDLE_VALUE){check(GetLastError()==ERROR_FILE_NOT_FOUND);return;}
+        check(GetFileInformationByHandle(file.h,&prior)&&
+              !(prior.dwFileAttributes&(FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_REPARSE_POINT)));
+        replace=true;
+    }
+    bool publish(LPCWSTR temp)const{
+        DWORD flags=MOVEFILE_WRITE_THROUGH;
+        if(replace){
+            File file=open();
+            BY_HANDLE_FILE_INFORMATION now{};
+            if(file.h==INVALID_HANDLE_VALUE||!GetFileInformationByHandle(file.h,&now)||
+               (now.dwFileAttributes&(FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_REPARSE_POINT))||
+               prior.dwVolumeSerialNumber!=now.dwVolumeSerialNumber||
+               prior.nFileIndexHigh!=now.nFileIndexHigh||prior.nFileIndexLow!=now.nFileIndexLow||
+               prior.nFileSizeHigh!=now.nFileSizeHigh||prior.nFileSizeLow!=now.nFileSizeLow||
+               CompareFileTime(&prior.ftLastWriteTime,&now.ftLastWriteTime))return false;
+            flags|=MOVEFILE_REPLACE_EXISTING;
+        }
+        return MoveFileExW(temp,path,flags);
+    }
+};
+
+static void replaceFile(const SaveTarget &target,const Bytes &bytes){
+    LPCWSTR path=target.path;
+    check(!bytes.empty()&&bytes.size()<=limit);
     wstring tmp=wstring(path)+L"."+std::to_wstring(GetCurrentProcessId())+L".tmp";
     DWORD done=0;bool ok;
     {
@@ -26,7 +61,7 @@ static void replaceFile(LPCWSTR path,const Bytes &bytes){
         check(f.h!=INVALID_HANDLE_VALUE);
         ok=WriteFile(f.h,bytes.data(),DWORD(bytes.size()),&done,nullptr)&&done==bytes.size()&&FlushFileBuffers(f.h);
     }
-    if(!ok||!MoveFileExW(tmp.c_str(),path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+    if(!ok||!target.publish(tmp.c_str())){
         DeleteFileW(tmp.c_str());throw Invalid{};
     }
 }
@@ -270,14 +305,15 @@ static Id writeLayer(Writer &w,const Mark &m,const Mark *old,const Layer *layer,
     }else check(m.tool!=13||old);
     return w.dict(item);
 }
-static void writeProject(LPCWSTR path,const ProjectFrame &frame){
+static void writeProject(LPCWSTR path,const ProjectFrame &frame,bool opaque){
+    SaveTarget target(path);
     check(frame.count>=0&&frame.count<=MAX_MARKS&&frame.pixels);
     uint64_t remaining=PROJECT_PIXELS;budget(frame.width,frame.height,remaining);
     auto *doc=(Document*)frame.owner;
     Writer w;Id image;
     if(doc)image=w.data(doc->base.raw);
     else{
-        Bytes raw=encodePixels(frame.pixels,frame.width,frame.height,true,100);
+        Bytes raw=encodePixels(frame.pixels,frame.width,frame.height,opaque,100);
         image=w.data({raw.data(),raw.size()});
     }
     vector<Id> layers;bool crop=false;
@@ -289,7 +325,7 @@ static void writeProject(LPCWSTR path,const ProjectFrame &frame){
             original?&doc->layers[index]:nullptr,frame.height,remaining));
     }
     w.finish(w.dict({{L"version",w.integer(1)},{L"image",image},{L"layers",w.array(layers)}}));
-    replaceFile(path,w.buf);
+    replaceFile(target,w.buf);
 }
 } // namespace
 
@@ -304,8 +340,15 @@ extern "C" void projectClose(ProjectFrame *frame){
     delete (Document*)frame->owner;*frame={};
 }
 extern "C" BOOL projectWrite(LPCWSTR path,const ProjectFrame *frame){
-    try{writeProject(path,*frame);return TRUE;}catch(...){return FALSE;}
+    // Screen captures can have an undefined fourth byte. Keep them opaque.
+    try{writeProject(path,*frame,true);return TRUE;}catch(...){return FALSE;}
+}
+extern "C" BOOL projectWritePng(LPCWSTR path,const ProjectFrame *frame){
+    try{writeProject(path,*frame,false);return TRUE;}catch(...){return FALSE;}
 }
 extern "C" BOOL projectExport(LPCWSTR path,const DWORD *pixels,int width,int height,int scale){
-    try{replaceFile(path,encodePixels(pixels,width,height,false,scale));return TRUE;}catch(...){return FALSE;}
+    try{
+        SaveTarget target(path);
+        replaceFile(target,encodePixels(pixels,width,height,false,scale));return TRUE;
+    }catch(...){return FALSE;}
 }

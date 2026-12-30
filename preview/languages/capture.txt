@@ -1,0 +1,142 @@
+Поиск команд|Search commands|Befehle suchen|Buscar comandos|Rechercher|搜索命令
+Сканировать QR|Scan QR|QR scannen|Escanear QR|Scanner un QR|扫描二维码
+Ещё способы захвата|More capture options|Weitere Aufnahmearten|Más tipos de captura|Autres modes de capture|更多截图方式
+Другие действия|More actions|Weitere Aktionen|Más acciones|Autres actions|更多操作
+Копировать путь|Copy path|Pfad kopieren|Copiar ruta|Copier le chemin|复制路径
+Линейка на снимке|Measure on screenshot|Auf dem Bild messen|Medir en la captura|Mesurer sur l’image|截图标尺
+Сохранить в папку снимков|Save to screenshot folder|Im Screenshotordner speichern|Guardar en la carpeta de capturas|Enregistrer dans le dossier des captures|保存到截图文件夹
+Панель сведений|Details pane|Details|Panel de detalles|Volet des détails|详细信息
+Параметры снимка|Capture settings|Aufnahmeoptionen|Ajustes de captura|Paramètres de capture|截图设置
+Увеличить|Zoom in|Vergrößern|Acercar|Agrandir|放大
+Уменьшить|Zoom out|Verkleinern|Alejar|Réduire|缩小
+Предыдущий снимок|Previous screenshot|Vorheriges Bild|Captura anterior|Capture précédente|上一张截图
+Следующий снимок|Next screenshot|Nächstes Bild|Captura siguiente|Capture suivante|下一张截图
+Сортировка по времени|Sort by time|Nach Zeit sortieren|Ordenar por hora|Trier par heure|按时间排序
+Выбрать фильтр|Select filter|Filter wählen|Elegir filtro|Choisir un filtre|选择筛选条件
+Отменить последнее изменение|Undo last change|Letzte Änderung rückgängig machen|Deshacer el último cambio|Annuler la dernière modification|撤销上次更改
+Монитор|Monitor|Monitor|Monitor|Écran|显示器
+Определение экрана…|Detecting display…|Bildschirm wird erkannt…|Detectando pantalla…|Détection de l’écran…|正在检测显示器…
+Снимок области без разметки|Capture without markup|Bereich ohne Markierung|Capturar sin anotar|Capturer sans annotation|区域截图，不添加标注
+Область с разметкой|Annotate region|Bereich markieren|Anotar región|Annoter une zone|区域标注
+Текст с экрана|Grab text|Text erfassen|Extraer texto|Extraire le texte|提取文字
+QR-код с экрана|QR code on screen|QR-Code auf dem Bildschirm|QR en pantalla|QR à l’écran|识别屏幕二维码
+Выбрать окно на экране|Pick a window on screen|Fenster auf dem Bildschirm wählen|Elegir ventana en pantalla|Choisir une fenêtre à l’écran|选择屏幕上的窗口
+Область окна|Window region|Fensterbereich|Parte de ventana|Zone de fenêtre|窗口区域
+Область окна в HiDPI|HiDPI window region|HiDPI-Fensterbereich|Región de ventana HiDPI|Zone de fenêtre HiDPI|高分辨率窗口区域
+Другие способы захвата области|More ways to capture a region|Weitere Bereichsaufnahmen|Más formas de capturar una región|Autres modes de capture de zone|更多区域截图方式
+Другие способы захвата окна|More ways to capture a window|Weitere Fensteraufnahmen|Más formas de capturar ventanas|Autres modes de capture de fenêtre|更多窗口截图方式
+Выбор монитора|Select monitor|Monitor wählen|Elegir monitor|Choisir l’écran|选择显示器
+Запустить захват|Start capture|Aufnahme starten|Iniciar captura|Lancer la capture|开始截图
+Сохранение|Output|Ausgabe|Destino|Destination|保存方式
+Действия с последним снимком|Last screenshot actions|Aktionen für das letzte Bild|Acciones de la última captura|Actions sur la dernière capture|最近截图操作
+Текст со снимка|Text from screenshot|Text aus Screenshot|Texto de la captura|Texte de la capture|提取截图文字
+Выделите фрагмент экрана|Select a region of the screen|Bildschirmbereich auswählen|Selecciona una parte de la pantalla|Sélectionnez une zone de l’écran|请选择屏幕区域
+Выбранное окно|Selected window|Gewähltes Fenster|Ventana seleccionada|Fenêtre sélectionnée|选定窗口
+Нет доступных окон|No windows available|Keine Fenster verfügbar|No hay ventanas disponibles|Aucune fenêtre disponible|无可用窗口
+Профиль снимка|Capture profile|Aufnahmeprofil|Perfil de captura|Profil de capture|截图配置
+Настроить быстрые действия|Customize quick actions|Schnellaktionen anpassen|Configurar acciones rápidas|Personnaliser les actions rapides|设置快捷操作
+Предыдущие снимки|Earlier captures|Ältere Aufnahmen|Capturas anteriores|Captures précédentes|之前的截图
+Все настройки|All settings|Alle Einstellungen|Todos los ajustes|Tous les réglages|所有设置
+Курсор на снимке|Include cursor|Mauszeiger aufnehmen|Incluir cursor|Inclure le pointeur|包含光标
+Снимок области с разметкой|Capture and annotate region|Bereich aufnehmen und markieren|Capturar y anotar una región|Capturer et annoter une zone|区域截图并标注
+Режим области|Region mode|Bereichsmodus|Modo de región|Mode de zone|区域模式
+Посмотреть снимок|View screenshot|Screenshot anzeigen|Ver captura|Afficher la capture|查看截图
+Быстрый|Quick|Schnell|Rápido|Rapide|快速
+Сохранить файл и скопировать снимок|Save file and copy screenshot|Datei speichern und Bild kopieren|Guardar archivo y copiar captura|Enregistrer et copier la capture|保存文件并复制截图
+Разметьте область, сохраните PNG и скопируйте|Annotate, save as PNG and copy|Markieren, als PNG speichern und kopieren|Anotar, guardar en PNG y copiar|Annoter, enregistrer en PNG et copier|标注后保存为 PNG 并复制
+Скопировать без сохранения файла|Copy without saving|Ohne Speichern kopieren|Copiar sin guardar|Copier sans enregistrer|仅复制，不保存
+Сохранить PNG и оставить буфер без изменений|Save PNG without replacing the clipboard|PNG speichern, Zwischenablage beibehalten|Guardar PNG sin cambiar el portapapeles|Enregistrer le PNG sans modifier le presse-papiers|保存 PNG 并保留剪贴板内容
+Скрыть в трей|Minimize to tray|Im Infobereich ausblenden|Minimizar a la bandeja|Réduire dans la zone de notification|最小化到托盘
+Задержка для следующего снимка|Delay for the next capture|Verzögerung der nächsten Aufnahme|Retardo de la próxima captura|Délai de la prochaine capture|下次截图延迟
+С прокруткой|Scrolling capture|Scrollaufnahme|Con desplazamiento|Avec défilement|滚动截图
+Часть окна|Part of a window|Fensterausschnitt|Parte de una ventana|Partie d’une fenêtre|窗口局部
+Выбрать окно|Choose window|Fenster wählen|Elegir ventana|Choisir une fenêtre|选择窗口
+Снять ту же область ещё раз|Recapture the same region|Gleichen Bereich erneut aufnehmen|Volver a capturar la misma región|Recapturer la même zone|再次截取相同区域
+Сначала сделайте снимок области|Capture a region first|Zuerst einen Bereich aufnehmen|Primero captura una región|Capturez d’abord une zone|请先截取一个区域
+Снять один монитор под курсором|Capture only the monitor under the pointer|Nur den Monitor unter dem Mauszeiger aufnehmen|Capturar solo el monitor bajo el cursor|Capturer uniquement l’écran sous le pointeur|仅截取光标所在的显示器
+Снять|Capture|Aufnehmen|Capturar|Capturer|截图
+Разметка после выделения|Annotate after selecting|Nach Auswahl markieren|Anotar tras seleccionar|Annoter après la sélection|选区后标注
+Пробел для текста|Space for text|Leertaste für Text|Espacio para texto|Espace pour le texte|空格键添加文字
+Пробел для разметки|Space to annotate|Leertaste zum Markieren|Espacio para anotar|Espace pour annoter|空格键标注
+Выбрать другое окно|Choose another window|Anderes Fenster wählen|Elegir otra ventana|Choisir une autre fenêtre|选择其他窗口
+Выбрать один монитор|Choose one monitor|Einen Monitor wählen|Elegir un monitor|Choisir un écran|选择一个显示器
+При выделении|On selection|Bei Auswahl|Al seleccionar|À la sélection|选择时
+Без файла|No file|Ohne Datei|Sin archivo|Sans fichier|无文件
+Выбранный снимок|Selected capture|Gewählte Aufnahme|Captura elegida|Capture sélectionnée|选定的截图
+Последний результат|Latest result|Letztes Ergebnis|Último resultado|Dernier résultat|最近结果
+Недавние|Recent|Zuletzt|Recientes|Récentes|最近
+Посмотреть недавние снимки|View recent captures|Letzte Aufnahmen anzeigen|Ver capturas recientes|Voir les captures récentes|查看最近截图
+В избранное|Add to favorites|Als Favorit markieren|Añadir a favoritos|Ajouter aux favoris|添加到收藏
+Сохранить PNG|Save PNG|PNG speichern|Guardar PNG|Enregistrer le PNG|保存 PNG
+Отпустите кнопку мыши, чтобы завершить|Release the mouse button to finish|Zum Abschließen Maustaste loslassen|Suelta el botón del ratón para terminar|Relâchez le bouton de la souris pour terminer|松开鼠标完成截图
+Добавьте пометки перед сохранением|Annotate before saving|Vor dem Speichern markieren|Anota antes de guardar|Annotez avant l’enregistrement|保存前添加标注
+PNG с переходом на JPEG по размеру файла|Switch from PNG to JPEG based on file size|Je nach Dateigröße von PNG zu JPEG wechseln|Pasar de PNG a JPEG según el tamaño|Basculer du PNG au JPEG selon la taille|根据文件大小从 PNG 切换到 JPEG
+Без потерь для текста и интерфейсов|Lossless for text and interfaces|Verlustfrei für Text und Oberflächen|Sin pérdida para texto e interfaces|Sans perte pour textes et interfaces|文字和界面无损保存
+Сжатие для фотографий|Photo compression|Fotokomprimierung|Compresión para fotos|Compression photo|照片压缩
+Сохранить и скопировать|Save and copy|Speichern und kopieren|Guardar y copiar|Enregistrer et copier|保存并复制
+Сохранить без копирования|Save without copying|Ohne Kopieren speichern|Guardar sin copiar|Enregistrer sans copier|仅保存
+Скопировать без создания файла|Copy without creating a file|Ohne Datei kopieren|Copiar sin crear archivo|Copier sans créer de fichier|复制而不创建文件
+Не менять буфер|Keep clipboard|Zwischenablage beibehalten|Mantener portapapeles|Conserver le presse-papiers|保留剪贴板内容
+Скопировать для вставки|Copy to paste|Zum Einfügen kopieren|Copiar para pegar|Copier pour coller|复制以粘贴
+Разметить, сохранить в PNG и скопировать|Annotate, save as PNG and copy|Markieren, als PNG speichern und kopieren|Anotar, guardar como PNG y copiar|Annoter, enregistrer en PNG et copier|标注后保存为 PNG 并复制
+Только скопировать, без файла|Copy only, no file|Nur kopieren, keine Datei|Solo copiar, sin archivo|Copier uniquement, sans fichier|仅复制，不保存文件
+Сохранить в PNG, не меняя буфер|Save as PNG and keep the clipboard|Als PNG speichern, Zwischenablage beibehalten|Guardar en PNG sin cambiar el portapapeles|Enregistrer en PNG sans modifier le presse-papiers|保存为 PNG 并保留剪贴板
+Клавиша снимка экрана занята|Screenshot key is in use|Screenshot-Taste belegt|La tecla de captura está en uso|La touche de capture est utilisée|截图快捷键已被占用
+Экран, на котором сейчас указатель|Display under the pointer|Bildschirm unter dem Mauszeiger|Pantalla bajo el cursor|Écran sous le pointeur|指针所在屏幕
+Под курсором|Under pointer|Am Mauszeiger|Bajo el cursor|Sous le pointeur|光标所在屏幕
+Выделить фрагмент в исходном размере|Select part at original size|Ausschnitt in Originalgröße|Elegir parte a tamaño original|Sélection à taille réelle|选择原始大小的区域
+Больше деталей, если окно поддерживает|Higher detail for supported windows|Mehr Details bei unterstützten Fenstern|Más detalles en ventanas compatibles|Plus de détails si possible|支持时捕获更多细节
+Какое окно снять|Window to capture|Fenster aufnehmen|Ventana a capturar|Fenêtre à capturer|要截取的窗口
+Задержка захвата|Capture delay|Auslöseverzögerung|Retardo de captura|Délai de capture|截图延迟
+Профиль захвата|Capture profile|Aufnahmeprofil|Perfil de captura|Profil de capture|截图配置
+В истории пока нет других снимков|No other captures yet|Noch keine weiteren Bilder|No hay más capturas|Pas d’autre capture pour le moment|暂无其他截图
+Вся галерея|All captures|Zur Galerie|Toda la galería|Toute la galerie|全部图库
+пробел|Space|Leertaste|Espacio|Espace|空格键
+Эта команда доступна в классическом окне Preview.|This command is available in the classic Preview window.|Dieser Befehl ist im klassischen Preview-Fenster verfügbar.|Este comando está en la ventana clásica de Preview.|Cette commande est disponible dans la fenêtre classique de Preview.|此命令可在预览版经典窗口中使用。
+Не показывать курсор на снимке|Hide cursor in screenshot|Mauszeiger ausblenden|Ocultar cursor en la captura|Masquer le pointeur sur la capture|截图时隐藏光标
+Показать курсор на снимке|Show cursor in screenshot|Mauszeiger einblenden|Mostrar cursor en la captura|Afficher le pointeur sur la capture|截图时显示光标
+Считать QR|Scan QR|QR lesen|Leer QR|Lire un QR|扫二维码
+Та же область|Same region|Wie zuvor|Misma zona|Même zone|相同区域
+Сначала выделите область экрана|Select a screen region first|Zuerst einen Bereich auswählen|Primero selecciona una región|Sélectionnez d’abord une zone|请先选择屏幕区域
+Настроить|Customize|Anpassen|Configurar|Personnaliser|自定义
+Разделы оформления|Appearance sections|Darstellungsbereiche|Secciones de aspecto|Rubriques d’apparence|外观选项
+Поиск команд и снимков|Search commands and captures|Befehle und Bilder suchen|Buscar comandos y capturas|Rechercher commandes et captures|搜索命令和截图
+Закрыть поиск|Close search|Suche schließen|Cerrar búsqueda|Fermer la recherche|关闭搜索
+Команды и снимки|Commands and captures|Befehle und Aufnahmen|Comandos y capturas|Commandes et captures|命令和截图
+Снять выбранное окно|Capture selected window|Gewähltes Fenster aufnehmen|Capturar ventana elegida|Capturer la fenêtre sélectionnée|截取选定窗口
+Снять монитор|Capture monitor|Monitor aufnehmen|Capturar monitor|Capturer l’écran|截取显示器
+Снимки|Images|Bilder|Imágenes|Images|截图
+Недавние снимки|Recent captures|Letzte Aufnahmen|Capturas recientes|Captures récentes|最近截图
+Управление окном|Window controls|Fenstersteuerung|Controles de ventana|Commandes de fenêtre|窗口控制
+Разделы ShareY|ShareY sections|ShareY-Bereiche|Secciones de ShareY|Sections de ShareY|ShareY 功能
+История выключена. Сохранённые файлы остаются в папке.|History is off. Saved files stay in the folder.|Verlauf deaktiviert. Dateien bleiben im Ordner.|Historial desactivado. Los archivos siguen en la carpeta.|Historique désactivé. Les fichiers restent dans le dossier.|历史记录已关闭，文件仍保存在文件夹中。
+Здесь появится первый снимок. Его можно будет открыть, разметить или скопировать.|Your first capture will appear here. Open it, annotate it or copy it.|Hier erscheint das erste Bild zum Öffnen, Markieren oder Kopieren.|Aquí aparecerá tu primera captura para abrirla, anotarla o copiarla.|La première capture apparaîtra ici. Vous pourrez l’ouvrir, l’annoter ou la copier.|首张截图将显示在这里，可打开、标注或复制。
+В буфере|On clipboard|In Zwischenablage|En portapapeles|Dans le presse-papiers|已在剪贴板
+Клавиша снимка монитора всегда выбирает экран под курсором.|The monitor shortcut always captures the display under the pointer.|Das Monitorkürzel erfasst immer den Bildschirm unter dem Mauszeiger.|El atajo de monitor siempre captura la pantalla bajo el cursor.|Le raccourci d’écran capture toujours l’écran sous le pointeur.|显示器截图快捷键始终截取光标所在的屏幕。
+Подсказка для команды|Command help|Befehlshilfe|Ayuda del comando|Aide sur la commande|命令帮助
+Авторы и лицензии|Credits and licenses|Mitwirkende und Lizenzen|Créditos y licencias|Crédits et licences|作者与许可
+в кадре|in capture|in Aufnahme|en captura|dans la capture|包含在画面中
+Другие режимы|More modes|Weitere Modi|Otros modos|Autres modes|其他模式
+Снять без разметки|Capture without markup|Ohne Markierung aufnehmen|Capturar sin anotar|Capturer sans annotation|直接截图
+Снять с разметкой|Capture and annotate|Aufnehmen und markieren|Capturar y anotar|Capturer et annoter|截图并标注
+Без разметки|No markup|Ohne Markierung|Sin anotar|Sans annotation|不标注
+Дополнительные способы захвата|More capture methods|Weitere Aufnahmearten|Más métodos de captura|Autres modes de capture|更多截图方式
+КБ|KB|KB|KB|Ko|KB
+МБ|MB|MB|MB|Mo|MB
+ГБ|GB|GB|GB|Go|GB
+снимков|captures|Aufnahmen|capturas|captures|张截图
+файл|file|Datei|archivo|fichier|个文件
+файла|files|Dateien|archivos|fichiers|个文件
+файлов|files|Dateien|archivos|fichiers|个文件
+записи|recordings|Videos|grabaciones|vidéos|个录屏
+симв.|chars|Zeichen|caract.|car.|字符
+до|up to|bis|hasta|jusqu’à|最大
+Снимок области|Region capture|Bildschirmbereich|Captura de región|Capture de zone|区域截图
+Выделить область|Select region|Bereich wählen|Elegir región|Définir la zone|选择区域
+Активное окно|Active window|Aktives Fenster|Ventana activa|Fenêtre active|活动窗口
+Захват|Capture|Aufnahme|Captura|Capture|截图
+Файл и буфер|File and clipboard|Datei und Ablage|Archivo y copia|Fichier et copie|文件和剪贴板
+Общие|General|Allgemein|General|Général|常规
+Без задержки|No delay|Sofort|Sin retardo|Sans délai|无延迟
+Классический редактор|Classic editor|Klassischer Editor|Editor clásico|Éditeur classique|经典编辑器
+Внешний вид|Appearance|Darstellung|Apariencia|Apparence|外观

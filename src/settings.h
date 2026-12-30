@@ -33,12 +33,14 @@ typedef struct Settings {int v[NSET];HdrPrefs hdr;VideoPrefs video;FilePrefs fil
     // the last slider position and whether a preset or the slider set it.
     RailPrefs rail;
     ColorLibrary colors;
+    ThemeExtras theme;
     int savedRadius;
     int extraKeys[2],captureDelay;
     AfterPrefs after;
     int lensZoom,lensGrid,dimPercent,autoBar,fastPng,spaceText;
-    BOOL manualRadius,hideTips,roundWindow,raised,fillOnly;
+    BOOL manualRadius,hideTips,roundWindow,raised,fillOnly,clickRings;
 } Settings;
+static ThemeRoles *activeRoles(Settings *s){return &s->theme.side[s->side==1];}
 enum { LEGACY_KEYS=BIND_PICK-BIND_REGION+1 };
 _Static_assert(LEGACY_KEYS==6 && KEY_COUNT==LEGACY_KEYS+2,"Check shortcut migration");
 static int keyDefault(int i){
@@ -93,8 +95,8 @@ static HWND trayWnd,mainWnd;
 static HANDLE worker;
 static int rawActions;
 static BOOL dirExists(LPCWSTR p){DWORD a=GetFileAttributesW(p);return a!=INVALID_FILE_ATTRIBUTES&&(a&FILE_ATTRIBUTE_DIRECTORY);}
-static int systemLanguage(void){
-   switch(PRIMARYLANGID(GetUserDefaultUILanguage())){
+static int languageForWindowsUI(LANGID language){
+   switch(PRIMARYLANGID(language)){
    case LANG_RUSSIAN:return 0;
    case LANG_GERMAN:return 2;
    case LANG_SPANISH:return 3;
@@ -103,11 +105,23 @@ static int systemLanguage(void){
    default:return 1;
    }
 }
+static int systemLanguage(void){return languageForWindowsUI(GetUserDefaultUILanguage());}
 #ifndef SHAREY_PIXEL_STEP_DEFINED
 #define SHAREY_PIXEL_STEP_DEFINED
 static int pixelStep;
 #endif
 #include "LocalFonts.h"
+static void styleFile(WCHAR path[MAX_PATH]){StringCchPrintfW(path,MAX_PATH,L"%s\\native-tools.ini",dataDir);}
+static BOOL smartGuides(void){
+    WCHAR path[MAX_PATH];styleFile(path);
+    return GetPrivateProfileIntW(L"editor",L"SmartGuides",0,path)==1;
+}
+static BOOL writeGuides(BOOL enabled){
+    WCHAR path[MAX_PATH];styleFile(path);
+    if(!CreateDirectoryW(dataDir,NULL)&&GetLastError()!=ERROR_ALREADY_EXISTS)return FALSE;
+    return WritePrivateProfileStringW(L"editor",L"SmartGuides",enabled?L"1":L"0",path);
+}
+#include "Loupe.h"
 static void readPrefs(void){
    WCHAR sections[512];
    GetPrivateProfileStringW(L"Lite",L"SidebarSections",L"",sections,ARRAYSIZE(sections),ini);
@@ -118,6 +132,7 @@ static void readPrefs(void){
    cfg.roundWindow=GetPrivateProfileIntW(L"Lite",L"RoundedWindow",1,ini)!=0;
    cfg.fillOnly=GetPrivateProfileIntW(L"Lite",L"FillOnly",0,ini)==1;
    cfg.raised=GetPrivateProfileIntW(L"Lite",L"RaisedButtons",0,ini)==1;
+   cfg.clickRings=GetPrivateProfileIntW(L"Lite",L"ClickRings",0,ini)==1;
    cfg.hideTips=!!GetPrivateProfileIntW(L"Lite",L"HideCaptureTips",0,ini);
    UINT uses=GetPrivateProfileIntW(L"Lite",L"HoldHintUses",0,ini);
    guideLoaded=guideUses=(int)min(2u,uses);
@@ -150,7 +165,7 @@ static void readPrefs(void){
    loadExtraKeys(&cfg,ini);
    cfg.after=readAfter(ini);
    int zoom=GetPrivateProfileIntW(L"Lite",L"LoupeZoom",8,ini);
-   cfg.lensZoom=zoom>=6&&zoom<=12&&!(zoom%2)?zoom:8;
+   cfg.lensZoom=loupeSteps[loupeIndex(zoom)];
    cfg.lensGrid=GetPrivateProfileIntW(L"Lite",L"LoupeGrid",1,ini)==1;
    unsigned dim=GetPrivateProfileIntW(L"Lite",L"RegionDim",20,ini);
    cfg.dimPercent=dim<=90?(int)dim:20;
@@ -158,6 +173,7 @@ static void readPrefs(void){
    cfg.autoBar=GetPrivateProfileIntW(L"Lite",L"AutoMoveToolbar",1,ini)==1;
    cfg.fastPng=GetPrivateProfileIntW(L"Lite",L"FastCopyPng",0,ini)==1;
    readColors(&cfg.colors,ini);
+   readRoles(&cfg.theme,ini);
    int saved=(int)GetPrivateProfileIntW(L"Lite",L"LastCustomRadius",-1,ini);
    cfg.savedRadius=(saved>=0&&saved<=meta[RADIUS].max)?saved:-1;
    syncRadiusChoice(&cfg,saved==cfg.v[RADIUS]&&GetPrivateProfileIntW(L"Lite",L"ManualRadius",0,ini)==1);
@@ -223,7 +239,7 @@ static BOOL paths(void){
    return TRUE;
 }
 static BOOL storePrefs(const Settings* s){
-   WCHAR tmp[MAX_PATH],line[9216];DWORD n;
+   WCHAR tmp[MAX_PATH],line[12288];DWORD n;
    if(FAILED(StringCchPrintfW(tmp,MAX_PATH,L"%s.tmp",ini)))return FALSE;
    if(!CreateDirectoryW(dataDir,NULL)&&GetLastError()!=ERROR_ALREADY_EXISTS)return FALSE;
    if(FAILED(StringCchPrintfW(line,ARRAYSIZE(line),L"\xFEFF[Lite]\r\nFolder=%s\r\nExpireDays=%d\r\n",s->folder,expireDays)))return FALSE;
@@ -244,6 +260,7 @@ static BOOL storePrefs(const Settings* s){
    if(FAILED(StringCchPrintfW(capture,ARRAYSIZE(capture),L"KeyOCR=%d\r\nKeyRepeat=%d\r\nCaptureDelay=%d\r\n",
        s->extraKeys[0],s->extraKeys[1],syCaptureDelay(s->captureDelay)))||
        FAILED(StringCchCatW(line,ARRAYSIZE(line),capture)))return FALSE;
+   if(s->clickRings&&FAILED(StringCchCatW(line,ARRAYSIZE(line),L"ClickRings=1\r\n")))return FALSE;
    WCHAR guidance[128];
    StringCchPrintfW(guidance,128,L"FillOnly=%d\r\nRaisedButtons=%d\r\nRoundedWindow=%d\r\nHideCaptureTips=%d\r\nHoldHintUses=%d\r\n",!!s->fillOnly,!!s->raised,!!s->roundWindow,!!s->hideTips,guideUses);
    if(FAILED(StringCchCatW(line,ARRAYSIZE(line),guidance)))return FALSE;
@@ -265,7 +282,7 @@ static BOOL storePrefs(const Settings* s){
    }
    if(!appendPaletteSide(s,line,ARRAYSIZE(line))||!hdrStore(&s->hdr,line,ARRAYSIZE(line))||
       !videoStore(&s->video,line,ARRAYSIZE(line))||!fileStore(&s->file,line,ARRAYSIZE(line)))return FALSE;
-   if(!appendColors(&s->colors,line,ARRAYSIZE(line)))return FALSE;
+   if(!appendRoles(s->theme,line,ARRAYSIZE(line))||!appendColors(&s->colors,line,ARRAYSIZE(line)))return FALSE;
    if(!writeLocalFaces(s,line,ARRAYSIZE(line)))return FALSE;
    WCHAR faceLine[160];
    if(FAILED(StringCchPrintfW(faceLine,ARRAYSIZE(faceLine),L"Language=%s\r\nInterfaceFont=%s\r\n",languageTags[s->v[LANG_OPT]],appFaces[s->v[FACE_OPT]]))||
@@ -292,7 +309,13 @@ static COLORREF mix(COLORREF a,COLORREF b,int q){
 #undef BLENDCOMP
 }
 
+#ifdef PARITY_CHECK
+static BOOL testHighContrast;
+#endif
 static BOOL highContrast(void){
+#ifdef PARITY_CHECK
+   if(testHighContrast)return TRUE;
+#endif
    HIGHCONTRASTW hc={0};hc.cbSize=sizeof(hc);SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0);
    return !!(hc.dwFlags&HCF_HIGHCONTRASTON);
 }

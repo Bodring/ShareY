@@ -1,0 +1,72 @@
+[
+  {
+    "id": "Microsoft.Bcl.AsyncInterfaces",
+    "version": "10.0.15",
+    "archive": "9145155abd79d138c5da8430f902c79173f9a896a154a385f9860b86574ed119",
+    "path": "lib/net462/Microsoft.Bcl.AsyncInterfaces.dll",
+    "sha256": "ac4f2bbccfe4e3472e17efa39fb91036fa14760ce47030172f71ac46e1b0cd2e"
+  },
+  {
+    "id": "System.Buffers",
+    "version": "4.6.1",
+    "archive": "b00451e91d016fbec091ad1e361f3a7015e1d91d4047f7e48a74455b2a673d79",
+    "path": "lib/net462/System.Buffers.dll",
+    "sha256": "2d78d770c9cb997199154ae8c018b9f1d1efbc86729f7264dde6dbad2a12cac3"
+  },
+  {
+    "id": "System.IO.Pipelines",
+    "version": "10.0.15",
+    "archive": "57018a1a267bc89091df9bf50e634c124f8f41b217aa23afe67617d512ff1836",
+    "path": "lib/net462/System.IO.Pipelines.dll",
+    "sha256": "698b26b6dded2eafe2a01c74627c02238129c44dae4ded375e9bea40d6408ef6"
+  },
+  {
+    "id": "System.Memory",
+    "version": "4.6.3",
+    "archive": "26078aeb758c9ae985e8bf851f973026061da6a5eb4837204d0c2d2204c72955",
+    "path": "lib/net462/System.Memory.dll",
+    "sha256": "d5e8e4866f9cfa66f7765660f84b210198893e55335487afe5ebda342c0e913d"
+  },
+  {
+    "id": "System.Numerics.Vectors",
+    "version": "4.6.1",
+    "archive": "2bc500a86dcb02f2032d6d877f9e2d6e9e4a79080e57239b4198679d4031f2c7",
+    "path": "lib/net462/System.Numerics.Vectors.dll",
+    "sha256": "20c2fa81b8c70d651099d762954f285fd4f942e63b2d7217c145dab8d4b2f4c9"
+  },
+  {
+    "id": "System.Runtime.CompilerServices.Unsafe",
+    "version": "6.1.2",
+    "archive": "5f6a7f53af3465f92beb6da873ebe0e496206c313313b98badee4355a6b25937",
+    "path": "lib/net462/System.Runtime.CompilerServices.Unsafe.dll",
+    "sha256": "08cbd7278b66f1e68425a82d4b97181a4130d93e3dd91831407aba7212ccdacf"
+  },
+  {
+    "id": "System.Text.Encodings.Web",
+    "version": "10.0.15",
+    "archive": "536a03c14089c17e0c52dd3e9b67c7cf93d0c5f73b25300da4a423c8f9b7fb89",
+    "path": "lib/net462/System.Text.Encodings.Web.dll",
+    "sha256": "2d6697fef57f1ac2874cbddebb2f2282f5e0154bbcaccfecfb627f4da45d1d23"
+  },
+  {
+    "id": "System.Text.Json",
+    "version": "10.0.15",
+    "archive": "6ff09d6665841718ed13d69074f6cc4470b54d4951731dceb4091f2518ef8890",
+    "path": "lib/net462/System.Text.Json.dll",
+    "sha256": "ecd94d22c0ce0e11a18e97d36120c9f57c8c795b14d6677acd9100e4b099b8fc"
+  },
+  {
+    "id": "System.Threading.Tasks.Extensions",
+    "version": "4.6.3",
+    "archive": "1abc92c7517a021ead7e79d0b7f3c70be75bce0fac7cfe3b38e157d32245ff1a",
+    "path": "lib/net462/System.Threading.Tasks.Extensions.dll",
+    "sha256": "af4e13ef418fd89b432de20cd1dfb7fa10a7179c8dd049c9856316e50c5949ca"
+  },
+  {
+    "id": "SkiaSharp",
+    "version": "3.119.4",
+    "archive": "e32a449d31945c0b9d169eb5bc676e1e3f589aab69888e49d703fdc1c384c176",
+    "path": "lib/net48/SkiaSharp.dll",
+    "sha256": "a48b048e860f8085ad1ae98216524216297f8ed194d9b6b114fe6ed67fd03d12"
+  }
+]

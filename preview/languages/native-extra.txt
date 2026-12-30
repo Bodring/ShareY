@@ -1,0 +1,382 @@
+// Native M1 controls. Russian keys map to English, German, Spanish, French and Simplified Chinese.
+Не удалось завершить действие. Попробуйте ещё раз.|The action failed. Please try again.|Vorgang fehlgeschlagen. Bitte erneut versuchen.|La operación falló. Inténtalo de nuevo.|Échec de l’opération. Réessayez.|操作失败，请重试。
+Выбранный монитор недоступен.|The selected display is unavailable.|Der gewählte Bildschirm ist nicht verfügbar.|El monitor seleccionado no está disponible.|L’écran choisi est indisponible.|所选显示器不可用。
+Выделите область большего размера.|Select a larger area.|Größeren Bereich auswählen.|Selecciona un área mayor.|Sélectionnez une zone plus grande.|请选择更大的区域。
+Не удалось запустить действие.|Could not start the action.|Vorgang konnte nicht gestartet werden.|No se pudo iniciar la acción.|Impossible de lancer l’action.|无法启动此操作。
+Неизвестная команда.|Unknown command.|Unbekannter Befehl.|Comando desconocido.|Commande inconnue.|未知命令。
+Окно закрыто или свёрнуто. Выберите другое окно.|This window is closed or minimized. Choose another window.|Das Fenster ist geschlossen oder minimiert. Anderes Fenster wählen.|La ventana está cerrada o minimizada. Elige otra.|Cette fenêtre est fermée ou réduite. Choisissez-en une autre.|窗口已关闭或最小化，请选择其他窗口。
+Расположение мониторов изменилось.|The display layout has changed.|Die Bildschirmanordnung hat sich geändert.|Ha cambiado la disposición de los monitores.|La disposition des écrans a changé.|显示器布局已更改。
+Сначала завершите текущий захват.|Finish the current capture first.|Zuerst die laufende Aufnahme beenden.|Finaliza primero la captura en curso.|Terminez d’abord la capture en cours.|请先结束当前捕获。
+Не удалось открыть запись.|Could not open the recording.|Aufnahme konnte nicht geöffnet werden.|No se pudo abrir la grabación.|Impossible d’ouvrir l’enregistrement.|无法打开录制文件。
+Без звука|Muted|Stumm|Silencio|Muet|静音
+Конец, с|End, s|Ende, s|Fin, s|Fin, s|结束，秒
+Начало, с|Start, s|Start, s|Inicio, s|Début, s|开始，秒
+Не удалось создать копию. Проверьте свободное место и доступ к записи.|Could not save a copy. Check disk space and write access.|Kopie konnte nicht gespeichert werden. Platz und Schreibrechte prüfen.|No se pudo guardar una copia. Comprueba el espacio y los permisos de escritura.|Impossible d’enregistrer une copie. Vérifiez l’espace libre et les droits d’écriture.|无法保存副本，请检查磁盘空间和写入权限。
+Обрезать копию MP4|Trim a copy of the MP4|MP4-Kopie zuschneiden|Recortar una copia MP4|Rogner une copie MP4|剪辑 MP4 副本
+Позиция|Position|Position|Posición|Position|位置
+Просмотреть фрагмент|Preview clip|Ausschnitt ansehen|Previsualizar clip|Aperçu de l’extrait|预览片段
+Пуск|Play|Abspielen|Reproducir|Lecture|播放
+Указать конец по текущему кадру|Set end to current frame|Aktuelles Bild als Ende festlegen|Terminar en el fotograma actual|Fin à l’image actuelle|将当前帧设为终点
+Указать начало по текущему кадру|Set start to current frame|Aktuelles Bild als Anfang festlegen|Empezar en el fotograma actual|Début à l’image actuelle|将当前帧设为起点
+Фрагмент|Clip|Ausschnitt|Clip|Extrait|片段
+Экспорт отменён. Оригинал сохранён.|Export cancelled. Original kept.|Export abgebrochen. Original beibehalten.|Exportación cancelada. Se conserva el original.|Export annulé. Original conservé.|导出已取消，原文件已保留。
+В этой папке уже есть файл с таким именем.|A file with this name already exists in the folder.|Der Dateiname ist in diesem Ordner bereits vergeben.|Ya existe un archivo con ese nombre en la carpeta.|Un fichier de ce nom existe déjà dans ce dossier.|此文件夹中已有同名文件。
+Недопустимое имя файла.|Invalid file name.|Ungültiger Dateiname.|Nombre de archivo no válido.|Nom de fichier non valide.|文件名无效。
+Слишком длинный путь к файлу.|The file path is too long.|Der Dateipfad ist zu lang.|La ruta del archivo es demasiado larga.|Le chemin du fichier est trop long.|文件路径过长。
+Не удалось прочитать список подборок. Исходный список сохранён без изменений.|Could not read collections. The original list is intact.|Sammlungen konnten nicht gelesen werden. Die Liste bleibt unverändert.|No se pudieron leer las colecciones. Se conserva la lista original.|Impossible de lire les collections. La liste d’origine reste intacte.|无法读取收藏集，原列表保持不变。
+Подборки изменились в другом окне. Повторите действие.|Collections changed in another window. Try again.|Sammlungen wurden in einem anderen Fenster geändert. Erneut versuchen.|Las colecciones cambiaron en otra ventana. Inténtalo de nuevo.|Les collections ont changé dans une autre fenêtre. Réessayez.|收藏集已在其他窗口中更改，请重试。
+Записи|Videos|Videos|Vídeos|Vidéos|录像
+Выключено|Off|Aus|Desactivado|Désactivé|已关闭
+Включено|On|Ein|Activado|Activé|已开启
+дней|days|Tage|días|jours|天
+Переместить оригиналы…|Move originals…|Originale verschieben…|Mover originales…|Déplacer les originaux…|移动原件…
+Экспортировать копии…|Export copies…|Kopien exportieren…|Exportar copias…|Exporter des copies…|导出副本…
+Введите запрос для поиска.|Enter a search term.|Suchbegriff eingeben.|Introduce un término de búsqueda.|Saisissez un terme de recherche.|请输入搜索词。
+Для преобразования подходят только снимки|Only images can be converted|Nur Bilder können konvertiert werden|Solo se pueden convertir imágenes|Seules les images sont convertibles|只能转换图像
+Если имя занято, копия получит новый номер.|If the name is taken, the copy gets a new number.|Bei gleichem Namen erhält die Kopie eine neue Nummer.|Si el nombre ya existe, la copia recibe otro número.|En cas de conflit, la copie reçoit un nouveau numéro.|若名称已存在，副本将使用新编号。
+Найдено|Found|Gefunden|Resultados|Résultats|已找到
+Не удалось преобразовать снимок|Could not convert image|Bild konnte nicht konvertiert werden|No se pudo convertir la captura|Impossible de convertir l’image|无法转换图像
+Не удалось прочитать или записать файл|Could not read or write file|Datei konnte nicht gelesen oder geschrieben werden|No se pudo leer o escribir el archivo|Lecture ou écriture du fichier impossible|无法读写文件
+Не удалось прочитать текст|Could not read text|Text nicht erkannt|No se pudo leer el texto|Texte non reconnu|无法识别文字
+Нет доступа|Access denied|Zugriff verweigert|Acceso denegado|Accès refusé|拒绝访问
+Отменено|Cancelled|Abgebrochen|Cancelado|Annulé|已取消
+Папка будет подключена к галерее.|The folder will be added to the gallery.|Der Ordner wird zur Galerie hinzugefügt.|La carpeta se añadirá a la galería.|Le dossier sera ajouté à la galerie.|该文件夹将添加到图库。
+Папка назначения недоступна|Destination folder unavailable|Zielordner nicht verfügbar|Carpeta de destino no disponible|Dossier de destination indisponible|目标文件夹不可用
+Переименовано|Renamed|Umbenannt|Renombrados|Renommés|已重命名
+Проверьте язык распознавания в Windows.|Check the OCR language in Windows.|OCR-Sprache in Windows prüfen.|Comprueba el idioma de OCR en Windows.|Vérifiez la langue de reconnaissance dans Windows.|请检查 Windows 的识别语言。
+Файл перемещён или изменён|File moved or changed|Datei verschoben oder geändert|Archivo movido o modificado|Fichier déplacé ou modifié|文件已移动或更改
+Файлы с занятыми именами будут пропущены.|Files with conflicting names will be skipped.|Dateien mit gleichem Namen werden übersprungen.|Se omitirán los archivos con nombres repetidos.|Les fichiers portant un nom déjà utilisé seront ignorés.|将跳过同名文件。
+В галерее нет места для новой папки. Выберите подключённую папку.|Folder limit reached. Choose an existing gallery folder.|Ordnerlimit erreicht. Einen Galerieordner wählen.|Límite de carpetas alcanzado. Elige una de la galería.|Limite atteinte. Choisissez un dossier déjà associé.|图库文件夹数量已达上限，请选择已添加的文件夹。
+Выберите видимую папку в галерее.|Choose a visible gallery folder.|Sichtbaren Galerieordner auswählen.|Elige una carpeta visible de la galería.|Choisissez un dossier visible dans la galerie.|请选择图库中的可见文件夹。
+Выберите папку, которая не содержит корневую папку галереи.|Choose a folder that does not contain the gallery root.|Einen Ordner außerhalb der übergeordneten Galerieordner wählen.|Elige una carpeta que no contenga la raíz de la galería.|Choisissez un dossier qui ne contient pas la racine de la galerie.|请选择不包含图库根目录的文件夹。
+Имя уже занято|Name already in use|Name bereits vergeben|Nombre ya en uso|Nom déjà utilisé|名称已被占用
+Исходный файл изменился|Source file changed|Quelldatei geändert|El archivo original cambió|Fichier source modifié|源文件已更改
+Исходный файл изменён или недоступен|Source changed or unavailable|Quelle geändert oder nicht verfügbar|El original cambió o no está disponible|Source modifiée ou indisponible|源文件已更改或不可用
+Не удалось обновить подборки. Файл возвращён|Could not update collections. File moved back|Sammlungen nicht aktualisiert. Datei zurückverschoben|No se actualizaron las colecciones. Se devolvió el archivo|Échec de la mise à jour des collections. Fichier remis à sa place|无法更新收藏集，文件已移回
+Нужна локальная папка без ссылок. Проверьте путь и доступ.|Choose a local folder without links. Check the path and access.|Lokalen Ordner ohne Verknüpfungen wählen. Pfad und Zugriff prüfen.|Elige una carpeta local sin enlaces. Verifica la ruta y el acceso.|Choisissez un dossier local sans liens. Vérifiez le chemin et les droits.|请选择不含链接的本地文件夹，并检查路径和访问权限。
+Оригинал занят. Копия сохранена, исходный файл оставлен на месте|Original in use. Copy saved, original left in place|Original in Verwendung. Kopie gespeichert, Original am bisherigen Ort|Original en uso. La copia se guardó y el original sigue en su sitio|Original utilisé. Copie enregistrée, original laissé en place|原文件正在使用，副本已保存，原文件仍在原位置
+Уже в этой папке|Already in this folder|Bereits in diesem Ordner|Ya está en esta carpeta|Déjà dans ce dossier|已在此文件夹中
+Файл в новой папке. Проверьте связи в подборках|File moved. Check collection links|Datei verschoben. Verweise in Sammlungen prüfen|Archivo movido. Comprueba los enlaces de las colecciones|Fichier déplacé. Vérifiez les liens des collections|文件已移动，请检查收藏集中的关联
+Файл изменился. Оригинал и проверенная копия сохранены|File changed. Original and verified copy kept|Datei geändert. Original und geprüfte Kopie behalten|El archivo cambió. Se conservan el original y la copia verificada|Fichier modifié. Original et copie vérifiée conservés|文件已更改，原件和已验证的副本均已保留
+Буфер обмена уже изменился.|The clipboard has changed.|Die Zwischenablage hat sich geändert.|El portapapeles ha cambiado.|Le presse-papiers a changé.|剪贴板内容已更改。
+Копирование…|Copying…|Kopieren…|Copiando…|Copie…|正在复制…
+Настройки и папка снимков остаются доступны.|Settings and the capture folder stay available.|Einstellungen und Aufnahmeordner bleiben verfügbar.|Los ajustes y la carpeta de capturas siguen disponibles.|Les réglages et le dossier de captures restent accessibles.|设置和截图文件夹始终可用。
+Пробел меняет видимость. Alt + ↑ или ↓ меняет порядок.|Space toggles visibility. Alt + ↑ or ↓ reorders.|Leertaste zum Einblenden. Alt + ↑ oder ↓ zum Verschieben.|Espacio cambia la visibilidad. Alt + ↑ o ↓ cambia el orden.|Espace pour afficher ou masquer. Alt + ↑ ou ↓ pour déplacer.|按空格显示或隐藏，按 Alt + ↑ 或 ↓ 调整顺序。
+Автозапуск|Startup|Autostart|Inicio automático|Démarrage automatique|开机启动
+Автоочистка буфера|Clear clipboard automatically|Zwischenablage automatisch leeren|Vaciar portapapeles automáticamente|Vider le presse-papiers automatiquement|自动清空剪贴板
+Импорт общих настроек|Import general settings|Einstellungen importieren|Importar ajustes generales|Importer les réglages généraux|导入常规设置
+Экспорт общих настроек|Export general settings|Einstellungen exportieren|Exportar ajustes generales|Exporter les réglages généraux|导出常规设置
+Клавиатура|Keyboard|Tastatur|Teclado|Clavier|键盘
+Мониторы|Displays|Bildschirme|Monitores|Écrans|显示器
+Оформление сохранено|Appearance saved|Darstellung gespeichert|Apariencia guardada|Apparence enregistrée|外观已保存
+Выберите локальный шрифт TTF или OTF до 16 МБ.|Choose a local TTF or OTF font up to 16 MB.|Lokale TTF- oder OTF-Schrift bis 16 MB wählen.|Elige una fuente TTF u OTF local de hasta 16 MB.|Choisissez une police TTF ou OTF locale de 16 Mo maximum.|请选择不超过 16 MB 的本地 TTF 或 OTF 字体。
+Добавить шрифт|Add font|Schrift hinzufügen|Añadir fuente|Ajouter une police|添加字体
+Выбрать папку|Choose folder|Ordner wählen|Elegir carpeta|Choisir un dossier|选择文件夹
+Набор недоступен. Используются классические значки.|Pack unavailable. Using Classic icons.|Paket nicht verfügbar. Klassische Symbole aktiv.|Paquete no disponible. Se usan los iconos clásicos.|Pack indisponible. Icônes classiques utilisées.|图标包不可用，已使用经典图标。
+Не найдены подходящие SVG или PNG в папках common и sharey.|No suitable SVG or PNG files in common or sharey.|Keine passenden SVG- oder PNG-Dateien in common oder sharey.|No se encontraron SVG ni PNG válidos en common o sharey.|Aucun SVG ou PNG compatible dans common ou sharey.|在 common 和 sharey 文件夹中找不到合适的 SVG 或 PNG。
+Недостающие значки|Missing icons|Fehlende Symbole|Iconos que faltan|Icônes manquantes|缺少的图标
+Некоторые файлы значков не удалось прочитать.|Some icons could not be read.|Einige Symbole konnten nicht gelesen werden.|No se pudieron leer algunos iconos.|Certaines icônes sont illisibles.|无法读取部分图标。
+Папка с набором значков|Icon pack folder|Symbolordner|Carpeta de iconos|Dossier d’icônes|图标包文件夹
+Свой набор|Custom pack|Eigenes Paket|Paquete propio|Pack personnel|自定义图标包
+Замены из Classic|Classic fallbacks|Ersatz aus Classic|Sustitutos de Classic|Remplacements Classic|替用经典图标
+Импорт и экспорт оформления|Import and export appearance|Darstellung importieren und exportieren|Importar y exportar apariencia|Importer et exporter l’apparence|导入和导出外观
+К настройкам|Back to settings|Zu den Einstellungen|Volver a ajustes|Retour aux réglages|返回设置
+Одна тема и акцент для обеих схем|Share theme and accent in both modes|Gleiches Design und gleiche Akzentfarbe|Mismo tema y acento en ambos modos|Même thème et accent pour les deux modes|两种模式使用相同的主题和强调色
+Снимок экрана|Screenshot|Bildschirmfoto|Captura de pantalla|Capture d’écran|屏幕截图
+Текст меню и заголовков|Menu and heading text|Menüs und Überschriften|Menús y títulos|Menus et titres|菜单和标题文字
+Будут применены|Will apply|Übernehmen|Se aplicarán|À appliquer|将应用
+Введите HEX в виде #ABC или #AABBCC.|Use #ABC or #AABBCC for HEX.|HEX als #ABC oder #AABBCC eingeben.|Escribe el valor HEX como #ABC o #AABBCC.|Saisissez la couleur HEX au format #ABC ou #AABBCC.|请输入 #ABC 或 #AABBCC 格式的十六进制颜色。
+Выберите другое название темы.|Choose a different theme name.|Anderen Designnamen wählen.|Elige otro nombre de tema.|Choisissez un autre nom de thème.|请使用其他主题名称。
+Заменить сохранённую тему?|Replace the saved theme?|Gespeichertes Design ersetzen?|¿Reemplazar el tema guardado?|Remplacer le thème enregistré ?|替换已保存的主题？
+Импорт INI|Import INI|INI importieren|Importar INI|Importer un INI|导入 INI
+Название темы|Theme name|Designname|Nombre del tema|Nom du thème|主题名称
+Пропущены|Skipped|Übersprungen|Omitidos|Ignorés|已跳过
+Сохраните тему вне папки настроек ShareY.|Save the theme outside the ShareY settings folder.|Design außerhalb des ShareY-Einstellungsordners speichern.|Guarda el tema fuera de la carpeta de ajustes de ShareY.|Enregistrez le thème hors du dossier des réglages de ShareY.|请将主题保存到 ShareY 设置文件夹以外。
+Тема сохранена|Theme saved|Design gespeichert|Tema guardado|Thème enregistré|主题已保存
+Экспорт INI|Export INI|INI exportieren|Exportar INI|Exporter un INI|导出 INI
+Рамка записи|Recording frame|Aufnahmerahmen|Marco de grabación|Cadre d’enregistrement|录制边框
+Расположение мониторов изменилось. Выберите экран ещё раз.|Display layout changed. Select the screen again.|Bildschirmanordnung geändert. Bildschirm erneut auswählen.|Cambió la disposición de los monitores. Vuelve a elegir la pantalla.|La disposition des écrans a changé. Sélectionnez de nouveau l’écran.|显示器布局已更改，请重新选择屏幕。
+Выберите область|Select an area|Bereich wählen|Selecciona un área|Sélectionnez une zone|选择区域
+Удалить запись|Delete recording|Aufnahme löschen|Eliminar grabación|Supprimer l’enregistrement|删除录制
+Без ограничения|Unlimited|Unbegrenzt|Sin límite|Sans limite|无限制
+Вкл.|On|Ein|Sí|Oui|开
+Затемнять вне области|Dim outside the area|Umgebung abdunkeln|Oscurecer el exterior|Assombrir l’extérieur|调暗区域外部
+Показывать рамку|Show border|Rahmen anzeigen|Mostrar borde|Afficher le cadre|显示边框
+Есть копия|Copy available|Kopie vorhanden|Copia disponible|Copie disponible|已有副本
+Частичная копия|Partial copy|Teilkopie|Copia parcial|Copie partielle|部分副本
+Нет незавершённых записей.|No unfinished recordings.|Keine unvollständigen Aufnahmen.|No hay grabaciones incompletas.|Aucun enregistrement inachevé.|没有未完成的录制。
+Отменить восстановление|Cancel recovery|Wiederherstellung abbrechen|Cancelar recuperación|Annuler la récupération|取消恢复
+Проверьте доступ к папке записей.|Check access to the recordings folder.|Zugriff auf den Aufnahmeordner prüfen.|Comprueba el acceso a la carpeta de grabaciones.|Vérifiez l’accès au dossier des enregistrements.|请检查录制文件夹的访问权限。
+Сохранена копия|Copy saved|Kopie gespeichert|Copia guardada|Copie enregistrée|已保存副本
+Введите адрес вида drive:Screenshots.|Enter a path such as drive:Screenshots.|Pfad wie drive:Screenshots eingeben.|Introduce una ruta como drive:Screenshots.|Indiquez un chemin comme drive:Screenshots.|请输入类似 drive:Screenshots 的路径。
+Введите пароль приложения.|Enter an app password.|App-Passwort eingeben.|Introduce la contraseña de aplicación.|Saisissez un mot de passe d’application.|请输入应用专用密码。
+Введите полный адрес электронной почты.|Enter your full email address.|Vollständige E-Mail-Adresse eingeben.|Introduce tu correo electrónico completo.|Saisissez l’adresse e-mail complète.|请输入完整的电子邮件地址。
+Время ожидания истекло. Проверьте получателя.|Request timed out. Check the destination.|Zeitüberschreitung. Ziel prüfen.|Tiempo de espera agotado. Comprueba el destino.|Délai dépassé. Vérifiez la destination.|请求超时，请检查目标位置。
+Выберите локальный файл rclone.exe.|Select a local rclone.exe file.|Lokale Datei rclone.exe auswählen.|Selecciona un archivo rclone.exe local.|Sélectionnez le fichier local rclone.exe.|请选择本地 rclone.exe 文件。
+Мой диск|My Drive|Meine Ablage|Mi unidad|Mon Drive|我的云端硬盘
+Не удалось обновить подключение. Проверьте адрес и доступ к папке.|Could not update connection. Check the address and folder access.|Verbindung nicht aktualisiert. Adresse und Ordnerzugriff prüfen.|No se pudo actualizar la conexión. Comprueba la dirección y los permisos de la carpeta.|Mise à jour impossible. Vérifiez l’adresse et les droits du dossier.|无法更新连接，请检查地址和文件夹权限。
+Нужен адрес HTTPS без логина, пароля и параметров запроса.|Use an HTTPS URL without a username, password or query parameters.|HTTPS-Adresse ohne Benutzername, Passwort oder Abfrageparameter angeben.|Usa una URL HTTPS sin usuario, contraseña ni parámetros de consulta.|Utilisez une URL HTTPS sans identifiant, mot de passe ni paramètres de requête.|请使用不含用户名、密码或查询参数的 HTTPS 地址。
+Папка или программа недоступна.|The folder or program is unavailable.|Ordner oder Programm nicht verfügbar.|La carpeta o el programa no está disponible.|Le dossier ou le programme est indisponible.|文件夹或程序不可用。
+Подключение изменилось. Проверьте получателя перед повтором.|Connection changed. Check the destination before retrying.|Verbindung geändert. Ziel vor erneutem Senden prüfen.|La conexión cambió. Comprueba el destino antes de reintentar.|Connexion modifiée. Vérifiez la destination avant de réessayer.|连接已更改，重试前请检查目标。
+Подключение или выбранная программа изменились. Настройте их заново.|The connection or selected program changed. Set it up again.|Verbindung oder Programm geändert. Erneut einrichten.|Cambió la conexión o el programa. Vuelve a configurarlo.|La connexion ou le programme a changé. Reconfigurez-le.|连接或所选程序已更改，请重新设置。
+Получатель изменился. Проверьте текущие настройки.|Destination changed. Check the current settings.|Ziel geändert. Aktuelle Einstellungen prüfen.|Cambió el destino. Revisa los ajustes actuales.|La destination a changé. Vérifiez les réglages actuels.|目标已更改，请检查当前设置。
+Проверка остановлена. Файл мог дойти до получателя.|Test stopped. The file may have reached the destination.|Test abgebrochen. Die Datei ist eventuell bereits angekommen.|Prueba detenida. El archivo puede haber llegado al destino.|Test arrêté. Le fichier a pu arriver à destination.|测试已停止，文件可能已送达。
+Проверьте логин, пароль приложения и право записи.|Check username, app password and write permission.|Benutzername, App-Passwort und Schreibrechte prüfen.|Comprueba el usuario, la contraseña de aplicación y los permisos de escritura.|Vérifiez l’identifiant, le mot de passe d’application et les droits d’écriture.|请检查用户名、应用专用密码和写入权限。
+Проверьте поля подключения.|Check the connection details.|Verbindungsdaten prüfen.|Revisa los datos de conexión.|Vérifiez les paramètres de connexion.|请检查连接信息。
+Укажите другую папку для отправки копий.|Choose a different folder for copies.|Einen anderen Ordner für Kopien wählen.|Elige otra carpeta para las copias.|Choisissez un autre dossier pour les copies.|请为副本选择其他文件夹。
+Укажите имя пользователя.|Enter a username.|Benutzername eingeben.|Introduce un nombre de usuario.|Saisissez un nom d’utilisateur.|请输入用户名。
+Укажите отдельную папку вне каталога программы.|Choose a separate folder outside the program directory.|Separaten Ordner außerhalb des Programms wählen.|Elige una carpeta fuera del directorio del programa.|Choisissez un dossier hors du répertoire du programme.|请选择程序目录外的单独文件夹。
+Укажите полный путь к папке.|Enter the full folder path.|Vollständigen Ordnerpfad eingeben.|Indica la ruta completa de la carpeta.|Indiquez le chemin complet du dossier.|请输入文件夹的完整路径。
+В режиме «Только буфер» отправка не выполняется.|Clipboard-only captures are never uploaded.|Bei „Nur Zwischenablage“ erfolgt kein Upload.|El modo «Solo portapapeles» no envía capturas.|Aucun envoi en mode presse-papiers seul.|仅剪贴板模式不会上传截图。
+Включить автоотправку новых снимков?|Automatically upload new captures?|Neue Aufnahmen automatisch hochladen?|¿Enviar las nuevas capturas automáticamente?|Envoyer automatiquement les nouvelles captures ?|自动上传新截图？
+До подтверждения отправки файл остаётся во временной папке.|The file stays in a temporary folder until delivery is confirmed.|Die Datei bleibt bis zur Bestätigung im temporären Ordner.|El archivo seguirá en la carpeta temporal hasta confirmar la entrega.|Le fichier reste dans un dossier temporaire jusqu’à confirmation de l’envoi.|在确认送达前，文件将保留在临时文件夹。
+Другие подключения|Other connections|Weitere Verbindungen|Otras conexiones|Autres connexions|其他连接
+Изменить|Edit|Bearbeiten|Editar|Modifier|编辑
+Ожидают|Pending|Ausstehend|Pendientes|En attente|待发送
+Отключить автоотправку|Turn off auto-upload|Auto-Upload ausschalten|Desactivar envío automático|Désactiver l’envoi auto|关闭自动上传
+Отключить автоотправку и оставить реквизиты?|Turn off auto-upload and keep connection details?|Auto-Upload ausschalten und Zugangsdaten behalten?|¿Desactivar el envío automático y conservar los datos?|Désactiver l’envoi automatique et conserver les identifiants ?|关闭自动上传并保留连接信息？
+Очередь отправки|Upload queue|Upload-Warteschlange|Cola de envío|File d’envoi|上传队列
+Ошибки|Errors|Fehler|Errores|Erreurs|错误
+Повтор запрошен|Retry requested|Neuer Versuch angefordert|Reintento solicitado|Nouvel essai demandé|已请求重试
+Повторить отправку|Retry upload|Erneut senden|Reintentar envío|Réessayer l’envoi|重新上传
+Повторить отправку? У получателя могут появиться дубликаты.|Retry upload? The destination may receive duplicates.|Erneut senden? Am Ziel können Duplikate entstehen.|¿Reintentar el envío? Puede haber duplicados en el destino.|Réessayer l’envoi ? Des doublons peuvent apparaître à destination.|重试上传？目标位置可能出现重复文件。
+Подключение недоступно|Connection unavailable|Verbindung nicht verfügbar|Conexión no disponible|Connexion indisponible|连接不可用
+Последняя отправка подтверждена|Last upload confirmed|Letzter Upload bestätigt|Último envío confirmado|Dernier envoi confirmé|上次上传已确认
+Сохраните подключение, затем выберите, куда отправлять новые снимки.|Save a connection, then choose where to send new captures.|Verbindung speichern, dann ein Ziel für neue Aufnahmen auswählen.|Guarda la conexión y elige dónde enviar las nuevas capturas.|Enregistrez une connexion, puis choisissez la destination des nouvelles captures.|请先保存连接，再选择新截图的发送位置。
+Удалить сохранённое подключение?|Delete the saved connection?|Gespeicherte Verbindung löschen?|¿Eliminar la conexión guardada?|Supprimer la connexion enregistrée ?|删除已保存的连接？
+Файлы очереди останутся на диске. Начатая отправка может завершиться.|Queued files stay on disk. An upload in progress may finish.|Dateien der Warteschlange bleiben auf dem Datenträger. Laufende Uploads können noch enden.|Los archivos en cola seguirán en el disco. Los envíos iniciados pueden completarse.|Les fichiers en attente restent sur le disque. Un envoi en cours peut se terminer.|排队的文件将保留在磁盘上，已开始的上传可能仍会完成。
+Выберите папку синхронизации или сетевого диска.|Choose a sync folder or network drive.|Synchronisationsordner oder Netzlaufwerk wählen.|Elige una carpeta sincronizada o una unidad de red.|Choisissez un dossier synchronisé ou un lecteur réseau.|请选择同步文件夹或网络驱动器。
+Найдены папки клиентов|Sync folders found|Synchronisationsordner gefunden|Carpetas sincronizadas encontradas|Dossiers synchronisés détectés|已找到同步文件夹
+Оставьте пустым, чтобы сохранить прежний|Leave blank to keep the current one|Leer lassen, um den bisherigen Wert zu behalten|Deja en blanco para conservar el actual|Laissez vide pour conserver la valeur actuelle|留空以保留原值
+Отправить пример ShareY-test.png этому получателю?|Send the sample ShareY-test.png to this destination?|Beispieldatei ShareY-test.png an dieses Ziel senden?|¿Enviar el ejemplo ShareY-test.png a este destino?|Envoyer l’exemple ShareY-test.png à cette destination ?|将示例 ShareY-test.png 发送到此目标？
+Папка в облаке|Cloud folder|Cloud-Ordner|Carpeta en la nube|Dossier distant|云端文件夹
+Папка клиента или NAS|Sync folder or NAS|Sync-Ordner oder NAS|Carpeta sincronizada o NAS|Dossier synchronisé ou NAS|同步文件夹或 NAS
+Прежняя очередь останется без отправки новому получателю.|The existing queue will not be sent to the new destination.|Die bisherige Warteschlange wird nicht an das neue Ziel gesendet.|La cola anterior no se enviará al nuevo destino.|La file existante ne sera pas envoyée à la nouvelle destination.|原队列中的文件不会发送到新目标。
+Проверка подключения…|Testing connection…|Verbindung wird geprüft…|Probando conexión…|Test de connexion…|正在测试连接…
+Сервер принимает PNG или JPEG в поле file. Токен передаётся отдельно.|The server receives PNG or JPEG in the file field. The token is sent separately.|Der Server erhält PNG oder JPEG im Feld file. Das Token wird getrennt gesendet.|El servidor recibe PNG o JPEG en el campo file. El token se envía aparte.|Le serveur reçoit le PNG ou JPEG dans le champ file. Le jeton est envoyé séparément.|服务器通过 file 字段接收 PNG 或 JPEG，令牌单独发送。
+Сохранение не включает автоматическую отправку.|Saving does not enable automatic uploads.|Speichern aktiviert keinen automatischen Upload.|Guardar no activa el envío automático.|L’enregistrement n’active pas l’envoi automatique.|保存不会启用自动上传。
+Сохранить подключение без автоотправки?|Save connection without auto-upload?|Verbindung ohne Auto-Upload speichern?|¿Guardar la conexión sin envío automático?|Enregistrer la connexion sans envoi automatique ?|保存连接并保持自动上传关闭？
+Сохранить подключение и выключить автоотправку?|Save connection and turn off auto-upload?|Verbindung speichern und Auto-Upload ausschalten?|¿Guardar la conexión y desactivar el envío automático?|Enregistrer la connexion et désactiver l’envoi automatique ?|保存连接并关闭自动上传？
+Способ отправки|Upload method|Übertragungsart|Método de envío|Méthode d’envoi|上传方式
+Токен доступа|Access token|Zugriffstoken|Token de acceso|Jeton d’accès|访问令牌
+Укажите адрес папки WebDAV и пароль приложения.|Enter the WebDAV folder URL and app password.|WebDAV-Ordneradresse und App-Passwort eingeben.|Introduce la URL de la carpeta WebDAV y la contraseña de aplicación.|Saisissez l’URL du dossier WebDAV et le mot de passe d’application.|请输入 WebDAV 文件夹地址和应用专用密码。
+Электронная почта|Email address|E-Mail-Adresse|Correo electrónico|Adresse e-mail|电子邮件地址
+Изменения сохранены|Changes saved|Änderungen gespeichert|Cambios guardados|Modifications enregistrées|更改已保存
+Настройки уже изменились.|Settings have changed.|Einstellungen wurden geändert.|Los ajustes ya cambiaron.|Les réglages ont déjà changé.|设置已更改。
+Сбросить шаблон|Reset pattern|Vorlage zurücksetzen|Restablecer patrón|Réinitialiser le modèle|重置模板
+В Windows включён высокий контраст.|Windows high contrast is on.|Hoher Kontrast in Windows ist aktiviert.|El contraste alto de Windows está activado.|Le contraste élevé est activé dans Windows.|Windows 高对比度已开启。
+Видимых инструментов|Visible tools|Sichtbare Werkzeuge|Herramientas visibles|Outils visibles|可见工具
+Не удалось сохранить панель.|Could not save the toolbar.|Werkzeugleiste konnte nicht gespeichert werden.|No se pudo guardar la barra de herramientas.|Impossible d’enregistrer la barre d’outils.|无法保存工具栏。
+Оставьте один способ выделения.|Keep at least one selection tool.|Mindestens ein Auswahlwerkzeug behalten.|Conserva al menos una herramienta de selección.|Conservez au moins un outil de sélection.|请保留至少一种选择方式。
+Показать все|Show all|Alle anzeigen|Mostrar todo|Tout afficher|全部显示
+Только основные|Essentials only|Nur Basiswerkzeuge|Solo básicos|Seulement l’essentiel|仅基本工具
+Пробел меняет видимость. Ctrl + ↑/↓ меняет порядок.|Space toggles visibility. Ctrl + ↑/↓ reorders items.|Leertaste zum Ein- und Ausblenden. Strg + ↑/↓ zum Verschieben.|Espacio cambia la visibilidad. Ctrl + ↑/↓ cambia el orden.|Espace pour afficher ou masquer. Ctrl + ↑/↓ pour déplacer.|空格键切换显示状态。Ctrl + ↑/↓ 调整顺序。
+Для PDF доступен повторный рендеринг страницы.|PDF pages can be rendered again.|PDF-Seiten können neu gerendert werden.|Se pueden volver a renderizar las páginas PDF.|Les pages PDF peuvent être recalculées.|可以重新渲染 PDF 页面。
+Образец недоступен|Sample unavailable|Beispiel nicht verfügbar|Ejemplo no disponible|Exemple indisponible|示例不可用
+Оцените детали по обе стороны границы.|Compare details on both sides of the divider.|Details auf beiden Seiten vergleichen.|Compara los detalles a ambos lados de la línea.|Comparez les détails de chaque côté du curseur.|比较分界线两侧的细节。
+Превышен предел буфера|Clipboard limit exceeded|Zwischenablage zu klein|Límite del portapapeles superado|Limite du presse-papiers dépassée|超出剪贴板限制
+Проверьте файл Example.jpg.|Check Example.jpg.|Datei Example.jpg prüfen.|Comprueba Example.jpg.|Vérifiez le fichier Example.jpg.|请检查文件 Example.jpg。
+Расчёт…|Calculating…|Berechnung…|Calculando…|Calcul…|正在计算…
+Слишком большой размер|Too large|Zu groß|Demasiado grande|Trop grand|尺寸过大
+Увеличение снимка растягивает готовые пиксели.|Enlarging a capture stretches existing pixels.|Vergrößern dehnt die vorhandenen Pixel.|Ampliar la captura estira los píxeles existentes.|Agrandir la capture étire les pixels existants.|放大截图会拉伸已有像素。
+Введите полный путь к папке.|Enter the full path to the folder.|Vollständigen Pfad zum Ordner eingeben.|Escribe la ruta completa de la carpeta.|Saisissez le chemin complet du dossier.|请输入完整的文件夹路径。
+Недоступная папка.|Folder unavailable.|Ordner nicht verfügbar.|Carpeta no disponible.|Dossier indisponible.|文件夹不可用。
+Нет доступа для записи.|No write permission.|Keine Schreibrechte.|Sin permiso de escritura.|Aucun droit d’écriture.|没有写入权限。
+Папка не найдена или недоступна.|Folder not found or unavailable.|Ordner nicht gefunden oder nicht verfügbar.|Carpeta no encontrada o no disponible.|Dossier introuvable ou indisponible.|文件夹不存在或不可用。
+Папка не отвечает.|Folder is not responding.|Ordner reagiert nicht.|La carpeta no responde.|Le dossier ne répond pas.|文件夹无响应。
+Подключиться|Connect|Verbinden|Conectar|Se connecter|连接
+Проверка доступа…|Checking access…|Zugriff wird geprüft…|Comprobando acceso…|Vérification des droits…|正在检查访问权限…
+Сетевая папка используется только для записи. Галерея и автоочистка её не сканируют.|Network folders are write-only. Gallery and automatic cleanup skip them.|Netzwerkordner dienen nur zum Speichern. Galerie und Bereinigung überspringen sie.|La carpeta de red solo se usa para guardar. La galería y la limpieza la omiten.|Le dossier réseau sert à enregistrer. La galerie et le nettoyage l’ignorent.|网络文件夹仅用于写入，图库和自动清理不会扫描该文件夹。
+Сохранять новые снимки в папку|Save new captures to|Neue Aufnahmen speichern in|Guardar nuevas capturas en|Enregistrer les nouvelles captures dans|将新截图保存到
+Сохранённые файлы останутся на прежнем месте.|Existing files stay where they are.|Vorhandene Dateien bleiben am bisherigen Ort.|Los archivos existentes permanecerán en su sitio.|Les fichiers existants resteront en place.|已保存的文件将保留在原位置。
+Блокнот|Notepad|Editor|Bloc de notas|Bloc-notes|记事本
+В корзину перемещаются только неизменённые снимки, которые ShareY учла при включённой автоочистке.|Only unchanged captures tracked by ShareY while auto-cleanup was enabled go to the Recycle Bin.|Nur unveränderte, bei aktiver Bereinigung erfasste Aufnahmen werden in den Papierkorb verschoben.|Solo irán a la papelera las capturas sin cambios registradas por ShareY con la limpieza automática activa.|Seules les captures intactes répertoriées par ShareY pendant le nettoyage automatique iront à la corbeille.|仅将在自动清理启用期间由 ShareY 记录且未更改的截图移到回收站。
+Включить автоочистку?|Enable automatic cleanup?|Automatische Bereinigung aktivieren?|¿Activar la limpieza automática?|Activer le nettoyage automatique ?|启用自动清理？
+Галерея, поиск файлов и недавние снимки.|Gallery, file search and recent captures.|Galerie, Dateisuche und letzte Aufnahmen.|Galería, búsqueda de archivos y capturas recientes.|Galerie, recherche et captures récentes.|图库、文件搜索和最近的截图。
+Если приложение неизвестно|If the app is unknown|Bei unbekannter App|Si se desconoce la aplicación|Si l’application est inconnue|应用未知时
+Избранное и подключённые архивы исключены.|Favorites and linked archives are excluded.|Favoriten und verknüpfte Archive sind ausgenommen.|Se excluyen favoritos y archivos vinculados.|Les favoris et archives associées sont exclus.|不包括收藏夹和已添加的归档。
+Не удалось проверить срок хранения.|Could not check retention.|Aufbewahrungszeit konnte nicht geprüft werden.|No se pudo verificar el plazo de conservación.|Impossible de vérifier la durée de conservation.|无法检查保留期限。
+Отключить историю и автоочистку?|Turn off history and automatic cleanup?|Verlauf und automatische Bereinigung ausschalten?|¿Desactivar el historial y la limpieza automática?|Désactiver l’historique et le nettoyage automatique ?|关闭历史记录和自动清理？
+Отключить историю|Turn off history|Verlauf deaktivieren|Desactivar historial|Désactiver l’historique|关闭历史记录
+Сейчас подойдут|Eligible now|Jetzt betroffen|Aplicables ahora|Éligibles maintenant|当前符合条件
+Всегда|Always|Immer|Siempre|Toujours|始终
+Здесь появятся цвета, выбранные пипеткой.|Colors picked with the eyedropper appear here.|Ausgewählte Farben erscheinen hier.|Aquí aparecerán los colores elegidos con el cuentagotas.|Les couleurs prélevées à la pipette apparaîtront ici.|取色器选取的颜色将显示在此处。
+Иллюстрация эффекта. Цвета монитора не измеряются.|Simulated effect. No display colors are measured.|Simulation ohne Messung der Bildschirmfarben.|Efecto simulado. No se miden los colores del monitor.|Simulation sans mesure des couleurs de l’écran.|效果示意图，不测量显示器颜色。
+Как в общих настройках|Use global setting|Globale Einstellung|Usar ajuste general|Réglage global|使用全局设置
+Не удалось обновить правило для монитора.|Could not update the display rule.|Bildschirmregel konnte nicht aktualisiert werden.|No se pudo actualizar la regla del monitor.|Impossible de modifier la règle de l’écran.|无法更新显示器规则。
+Нет данных|No data|Keine Daten|Sin datos|Aucune donnée|暂无数据
+Обновить мониторы|Refresh displays|Bildschirme aktualisieren|Actualizar monitores|Actualiser les écrans|刷新显示器
+Общее правило|Global rule|Globale Regel|Regla general|Règle globale|全局规则
+С коррекцией|Corrected|Korrigiert|Con corrección|Avec correction|已校正
+Сравнить HDR и SDR|Compare HDR and SDR|HDR und SDR vergleichen|Comparar HDR y SDR|Comparer HDR et SDR|对比 HDR 和 SDR
+Выберите локальный INI-файл вне папки программы.|Choose a local INI file outside the program folder.|Lokale INI-Datei außerhalb des Programmordners wählen.|Elige un INI local fuera de la carpeta del programa.|Choisissez un fichier INI local hors du dossier du programme.|请选择程序目录外的本地 INI 文件。
+Настройки ShareY|ShareY settings|ShareY-Einstellungen|Ajustes de ShareY|Réglages ShareY|ShareY 设置
+Настройки сохранены в INI|Settings saved to INI|Einstellungen in INI gespeichert|Ajustes guardados en INI|Réglages enregistrés dans le fichier INI|设置已保存到 INI
+Не удалось записать файл. Проверьте доступ.|Could not write file. Check permissions.|Datei nicht geschrieben. Berechtigungen prüfen.|No se pudo escribir el archivo. Comprueba los permisos.|Écriture impossible. Vérifiez les droits.|无法写入文件，请检查权限。
+Общие настройки применены|General settings applied|Einstellungen übernommen|Ajustes generales aplicados|Réglages généraux appliqués|常规设置已应用
+Папка не найдена.|Folder not found.|Ordner nicht gefunden.|Carpeta no encontrada.|Dossier introuvable.|找不到文件夹。
+Проверьте формат и значения в секции [Lite].|Check the format and values in [Lite].|Format und Werte in [Lite] prüfen.|Revisa el formato y los valores de [Lite].|Vérifiez le format et les valeurs de [Lite].|请检查 [Lite] 节中的格式和值。
+Сменить копию?|Switch copies?|Andere Kopie verwenden?|¿Cambiar de copia?|Changer de copie ?|切换副本？
+INI не меняет папку снимков, клавиши и учётные данные.|INI leaves your capture folder, shortcuts and credentials unchanged.|INI ändert weder Aufnahmeordner noch Tasten oder Zugangsdaten.|El INI mantiene la carpeta, los atajos y las credenciales.|Le fichier INI conserve le dossier, les raccourcis et les identifiants.|INI 不会更改截图文件夹、快捷键和凭据。
+PNG · без копирования|PNG · no clipboard|PNG · ohne Kopieren|PNG · sin copiar|PNG · sans copie|PNG · 不复制
+Выделено процессу|Private bytes|Privater Speicher|Memoria privada|Mémoire privée|专用字节
+Здесь появится время последнего захвата области.|The last area capture time appears here.|Hier erscheint die Dauer der letzten Bereichsaufnahme.|Aquí aparecerá el tiempo de la última captura de área.|La durée de la dernière capture de zone apparaîtra ici.|此处将显示上次区域截图的耗时。
+Краткая инструкция при первом выделении.|Quick tips on your first selection.|Tipps bei der ersten Auswahl.|Guía breve en la primera selección.|Conseils à la première sélection.|首次选择时显示简短提示。
+МиБ|MiB|MiB|MiB|Mio|MiB
+Основной процесс ShareY|ShareY main process|ShareY-Hauptprozess|Proceso principal de ShareY|Processus principal ShareY|ShareY 主进程
+От запуска до рамки. Остальное время от подтверждения.|Launch to frame. Other times start at confirmation.|Start bis Rahmen. Weitere Zeiten ab Bestätigung.|Del inicio al marco. El resto desde la confirmación.|Du lancement au cadre. Autres durées après validation.|从启动到显示边框，其他时间从确认开始计算。
+Папка данных|Data folder|Datenordner|Carpeta de datos|Dossier de données|数据文件夹
+Переносимая версия|Portable version|Portable Version|Versión portátil|Version portable|便携版
+Сменить копию…|Switch copies…|Kopie wechseln…|Cambiar de copia…|Changer de copie…|切换副本…
+Список компонентов|Components|Komponenten|Componentes|Composants|组件列表
+Ctrl + пробел открывает разметку.|Ctrl + Space opens markup.|Strg + Leertaste öffnet den Editor.|Ctrl + Espacio abre el editor.|Ctrl + Espace ouvre l’éditeur.|Ctrl + 空格打开标注。
+Ctrl + пробел распознаёт текст.|Ctrl + Space reads text.|Strg + Leertaste erkennt Text.|Ctrl + Espacio reconoce texto.|Ctrl + Espace reconnaît le texte.|Ctrl + 空格识别文字。
+Масштаб как в основном окне|Match main window scale|Skalierung wie im Hauptfenster|Usar escala de la ventana principal|Échelle de la fenêtre principale|与主窗口缩放比例相同
+Модуль захвата остаётся в памяти ненадолго.|The capture tool stays in memory briefly.|Das Aufnahmemodul bleibt kurz im Speicher.|La captura permanece brevemente en memoria.|L’outil de capture reste brièvement en mémoire.|截图模块将在内存中短暂停留。
+Откроются инструменты разметки.|Markup tools will open.|Markierungswerkzeuge werden geöffnet.|Se abrirán las herramientas de edición.|Les outils d’annotation s’ouvriront.|将打开标注工具。
+Очистить через|Clear after|Leeren nach|Vaciar después de|Vider après|清空延时
+Очищается только последний снимок ShareY.|Only the last ShareY capture is cleared.|Nur die letzte ShareY-Aufnahme wird entfernt.|Solo se borra la última captura de ShareY.|Seule la dernière capture ShareY est effacée.|仅清除 ShareY 的最后一张截图。
+Плавающая миниатюра|Floating thumbnail|Schwebende Vorschau|Miniatura flotante|Miniature flottante|浮动缩略图
+Пробел открывает разметку.|Space opens markup.|Leertaste öffnet den Editor.|Espacio abre el editor.|Espace ouvre l’éditeur.|空格打开标注。
+Пробел распознаёт текст.|Space reads text.|Leertaste erkennt Text.|Espacio reconoce texto.|Espace reconnaît le texte.|空格识别文字。
+Свободные|Free|Frei|Libres|Libres|自由
+Снимок можно сохранить вручную.|You can save the capture manually.|Manuelles Speichern ist möglich.|Puedes guardar la captura manualmente.|Vous pouvez enregistrer la capture manuellement.|可以手动保存截图。
+Только при снимке целого окна.|Only for full-window captures.|Nur bei Aufnahme des ganzen Fensters.|Solo al capturar una ventana completa.|Pour une fenêtre entière uniquement.|仅在截取整个窗口时。
+Удерживайте Alt для точной рамки.|Hold Alt for a precise selection.|Alt für genaue Auswahl halten.|Mantén Alt para seleccionar con precisión.|Maintenez Alt pour une sélection précise.|按住 Alt 精确选择。
+Файл можно перетащить из миниатюры.|Drag the file from the thumbnail.|Datei aus der Vorschau ziehen.|Arrastra el archivo desde la miniatura.|Faites glisser le fichier depuis la miniature.|可以从缩略图拖出文件。
+Фокус на миниатюре|Focus thumbnail|Vorschau fokussieren|Enfocar miniatura|Activer la miniature|聚焦缩略图
+Звук и подготовка|Sound and warm-up|Ton und Vorbereitung|Sonido y preparación|Son et préparation|声音与预热
+Обновить сохранённый профиль?|Update the saved profile?|Gespeichertes Profil aktualisieren?|¿Actualizar el perfil guardado?|Mettre à jour le profil enregistré ?|更新已保存的配置？
+Проверьте отправку в облако перед сохранением.|Check cloud uploads before saving.|Cloud-Upload vor dem Speichern prüfen.|Comprueba el envío a la nube antes de guardar.|Vérifiez l’envoi dans le cloud avant d’enregistrer.|保存前请检查云上传设置。
+С курсором|With cursor|Mit Mauszeiger|Con cursor|Avec curseur|包含光标
+Backspace снимает назначение. Esc отменяет изменения.|Backspace clears the binding. Esc cancels.|Rücktaste entfernt die Zuweisung. Esc bricht ab.|Retroceso quita el atajo. Esc cancela.|Retour arrière efface le raccourci. Échap annule.|退格键清除快捷键，Esc 取消。
+Вписать|Fit|Einpassen|Ajustar|Ajuster|适应窗口
+Выключены, чтобы не мешать установленной ShareY.|Off to avoid conflicts with your installed ShareY.|Aus, um Konflikte mit installiertem ShareY zu vermeiden.|Desactivados para evitar conflictos con ShareY instalado.|Désactivés pour éviter les conflits avec ShareY installé.|已关闭，避免与已安装的 ShareY 冲突。
+Действия|Actions|Aktionen|Acciones|Actions|操作
+Действуют и при закрытом окне ShareY.|Work even when the ShareY window is closed.|Auch bei geschlossenem Fenster verfügbar.|Funcionan con la ventana de ShareY cerrada.|Actifs même si la fenêtre ShareY est fermée.|关闭 ShareY 窗口后仍然有效。
+Добавьте Ctrl, Alt или Win либо выберите другую клавишу.|Add Ctrl, Alt or Win, or choose another key.|Strg, Alt oder Win hinzufügen oder andere Taste wählen.|Añade Ctrl, Alt o Win o elige otra tecla.|Ajoutez Ctrl, Alt ou Win ou choisissez une autre touche.|请添加 Ctrl、Alt 或 Win，或选择其他键。
+Нажмите сочетание или выберите PrtScr.|Press a shortcut or select PrtScr.|Tastenkombination drücken oder PrtScr wählen.|Pulsa un atajo o elige PrtScr.|Tapez un raccourci ou choisissez PrtScr.|按下组合键或选择 PrtScr。
+Полный экран|Full screen|Vollbild|Pantalla completa|Plein écran|全屏
+Предыдущий|Previous|Zurück|Anterior|Précédent|上一个
+Проверьте PrtScr в параметрах «Ножниц».|Check PrtScr in Snipping Tool settings.|PrtScr im Snipping Tool prüfen.|Comprueba PrtScr en Recortes.|Vérifiez PrtScr dans l’outil Capture.|请检查截图工具的 PrtScr 设置。
+Профиль 1|Profile 1|Profil 1|Perfil 1|Profil 1|配置 1
+Профиль 2|Profile 2|Profil 2|Perfil 2|Profil 2|配置 2
+Профиль 3|Profile 3|Profil 3|Perfil 3|Profil 3|配置 3
+Разница|Difference|Differenz|Diferencia|Différence|差异
+Следующий|Next|Weiter|Siguiente|Suivant|下一个
+Снять назначение|Unassign|Zuweisung lösen|Quitar atajo|Dissocier|取消分配
+Сочетание клавиш|Keyboard shortcut|Tastenkombination|Atajo de teclado|Raccourci clavier|快捷键
+Уже назначено|Already assigned|Bereits belegt|Ya asignado|Déjà attribué|已分配
+Шторка|Wipe|Trennlinie|Cortina|Volet|滑动对比
+Во весь экран|Full screen|Vollbild|Pantalla completa|Plein écran|全屏
+Заметки.txt — Блокнот|Notes.txt — Notepad|Notizen.txt — Editor|Notas.txt — Bloc de notas|Notes.txt — Bloc-notes|笔记.txt — 记事本
+ножницы|snipping tool|ausschneiden snipping tool|recortes|outil capture|截图工具
+Не удалось запустить ShareY Preview. Распакуйте программу целиком в папку с правом записи.|Could not start ShareY Preview. Extract the entire program to a writable folder.|ShareY Preview konnte nicht gestartet werden. Vollständig in einen beschreibbaren Ordner entpacken.|No se pudo iniciar ShareY Preview. Extrae el programa completo en una carpeta con permisos de escritura.|Impossible de lancer ShareY Preview. Décompressez le programme complet dans un dossier accessible en écriture.|无法启动 ShareY Preview，请将完整程序解压到可写入的文件夹。
+// Only used for matching. Display labels are kept separate.
+меню порядок скрыть видимость плотность sidebar rail|sidebar menu order hide density|menü reihenfolge ausblenden dichte seitenleiste|menú orden ocultar densidad barra lateral|menu ordre masquer densité barre latérale|菜单 顺序 隐藏 密度 侧栏
+подсказки hover F1|tips hover F1|hinweise maus F1|ayuda puntero F1|aide survol F1|提示 悬停 F1
+подсказки рамка|selection tips|auswahl tipps|ayuda selección|aide sélection|选区 提示
+при входе windows трей запуск startup|sign in tray startup|anmeldung infobereich start|iniciar sesión bandeja inicio|connexion démarrage notification|登录 托盘 启动
+перенос INI import|transfer INI import|INI importieren|importar INI|importer INI|导入 INI
+перенос INI export|transfer INI export|INI exportieren|exportar INI|exporter INI|导出 INI
+память озу скорость время RAM memory|memory usage RAM performance timing|speicher arbeitsspeicher leistung zeit|memoria RAM velocidad tiempo|mémoire vive utilisation vitesse durée|内存 占用 性能 耗时
+цветовая схема theme оформление|color scheme theme|farbschema design|esquema color tema|couleurs thème|配色 主题 外观
+цвет интерфейса accent|interface color|oberfläche farbe|color interfaz|couleur interface|界面颜色
+zoom dpi размер окна|zoom dpi window size|zoom dpi fenstergröße|escala dpi tamaño ventana|zoom dpi taille fenêtre|缩放 dpi 窗口大小
+M1 M2 M3 вариант|window style|fensterstil|estilo ventana|style de fenêtre|窗口样式
+иконки пак иконок icon pack|icons icon pack|symbole symbolpaket|iconos paquete|icônes pack|图标包
+радиус radius|radius corners|radius ecken|radio esquinas|rayon coins|半径 圆角
+импорт экспорт темы INI|import export theme INI|design import export INI|tema importar exportar INI|thème importer exporter INI|主题 导入 导出 INI
+начертание заголовки TTF OTF font|font typeface headings|schrift überschriften|fuente títulos|police titres|字体 标题
+компактная toolbar|compact toolbar|kompakt werkzeugleiste|barra compacta|barre compacte|紧凑 工具栏
+редактор кисть ластик порядок панель стрелка|editor brush eraser order toolbar arrow|editor pinsel radierer reihenfolge pfeil|editor pincel borrador orden flecha|éditeur pinceau gomme ordre flèche|编辑器 画笔 橡皮擦 顺序 箭头
+выравнивание guides|alignment guides|ausrichten hilfslinien|alineación guías|alignement repères|对齐 参考线
+16:9 геометрия соотношение|aspect ratio|seitenverhältnis|relación de aspecto|proportions|宽高比
+яркость dim|brightness dim|helligkeit abdunkeln|brillo oscurecer|luminosité assombrir|亮度 调暗
+мышь указатель cursor|mouse pointer cursor|mauszeiger|ratón puntero|souris pointeur|鼠标 指针
+пробел OCR|space OCR|leertaste OCR|espacio OCR|espace OCR|空格 OCR
+увеличение zoom magnifier|zoom magnifier|zoom lupe|zoom lupa|zoom loupe|缩放 放大镜
+сетка pixel grid|pixel grid|pixelraster|cuadrícula píxel|grille pixels|像素网格
+автоопределение окно alt|detect window alt|fenster erkennen alt|detectar ventana alt|détecter fenêtre alt|识别 窗口 alt
+ок отмена рамки|confirm cancel frame|bestätigen abbrechen rahmen|aceptar cancelar marco|valider annuler cadre|确认 取消 边框
+размер значков|icon size|symbolgröße|tamaño iconos|taille icônes|图标大小
+ускорение память прогрев warm|speed memory warm-up|beschleunigen speicher aufwärmen|velocidad memoria precarga|vitesse mémoire préchargement|加速 内存 预热
+уведомление плавающая карточка thumbnail|notification floating card thumbnail|benachrichtigung schwebende vorschau|aviso tarjeta miniatura|notification carte miniature|通知 浮窗 缩略图
+ширина миниатюры расположение preview|thumbnail width position preview|vorschau breite position|miniatura ancho posición|miniature largeur position|缩略图 宽度 位置
+миниатюра|thumbnail|vorschau|miniatura|miniature|缩略图
+время очистить clipboard|timer clear clipboard|zeit zwischenablage leeren|tiempo vaciar portapapeles|minuterie vider presse-papiers|定时 清空 剪贴板
+щелчок звук sound shutter|click shutter sound|klick auslöser ton|clic obturador sonido|clic obturateur son|快门 声音
+звук sound|sound|ton|sonido|son|声音
+качество вес файла размер файла jpg сжатие фото quality|quality file size compression jpg|qualität dateigröße komprimierung jpg|calidad tamaño de archivo compresión jpg|qualité taille du fichier compression jpg|质量 文件大小 压缩 jpg
+вес файла размер файла compression|file size compression|dateigröße komprimierung|tamaño de archivo compresión|taille du fichier compression|文件大小 压缩
+увеличение фильтр пиксели dpi|scale filter pixels dpi|skalierung filter pixel dpi|escala filtro píxeles dpi|échelle filtre pixels dpi|缩放 滤镜 像素 dpi
+файл и буфер сохранить папка|file clipboard save folder|datei zwischenablage speichern ordner|archivo portapapeles guardar carpeta|fichier presse-papiers enregistrer dossier|文件 剪贴板 保存 文件夹
+каталог куда сохранять путь|save path directory|speicherort pfad|ruta directorio|chemin répertoire|保存路径 目录
+структура папок год месяц день|folder structure year month day|ordnerstruktur jahr monat tag|estructura año mes día|arborescence année mois jour|目录结构 年 月 日
+дата время шаблон случайные буквы filename|date time template random filename|datum uhrzeit vorlage zufall dateiname|fecha hora plantilla aleatorio nombre|date heure modèle aléatoire nom|日期 时间 模板 随机 文件名
+название файла имя файла точка дефис|filename dot hyphen|dateiname punkt bindestrich|nombre punto guion|nom point tiret|文件名 句点 连字符
+недавние файлы сканирование отключить галерею|recent files scan disable gallery|zuletzt dateien suche galerie deaktivieren|recientes archivos escanear desactivar galería|récents fichiers analyse désactiver galerie|最近 文件 扫描 关闭 图库
+срок хранения корзина удаление retention automatic cleanup|retention recycle bin delete automatic cleanup|aufbewahrung papierkorb löschen automatische bereinigung|conservación papelera eliminar limpieza automática|conservation corbeille supprimer nettoyage automatique|保留期限 回收站 删除 自动清理
+источники архив|sources archive|quellen archiv|orígenes archivo|sources archive|来源 归档
+поиск OCR текст на снимках|search text in images OCR|text in bildern suchen OCR|buscar texto en imágenes OCR|chercher texte dans les images OCR|搜索 图片文字 OCR
+SDR монитор цвет|display color SDR|bildschirm farbe SDR|monitor color SDR|écran couleur SDR|显示器 颜色 SDR
+дисплеи HDR исключения|displays HDR exceptions|bildschirme HDR ausnahmen|pantallas HDR excepciones|écrans HDR exceptions|显示器 HDR 例外
+HEX RGB HSL пипетка|eyedropper color picker|pipette farbwähler|cuentagotas selector|pipette sélecteur|取色器
+история пипетки swatches|eyedropper history swatches|pipette verlauf farbfelder|muestras historial cuentagotas|historique pipette nuancier|取色 历史 色板
+запись голоса звук microphone|voice recording audio microphone|stimme aufnehmen mikrofon|grabar voz micrófono|enregistrer voix micro|录音 麦克风
+аудио звук audio|audio sound|audio ton|audio sonido|audio son|音频 声音
+fps видео|video fps|video fps|vídeo fps|vidéo fps|视频 fps
+качество записи bitrate|recording quality bitrate|aufnahme qualität bitrate|calidad grabación tasa|qualité enregistrement débit|录制质量 码率
+мышь clicks|mouse clicks|mausklicks|clics ratón|clics souris|鼠标 点击
+portable версия exe|portable version exe|portable version exe|portátil versión exe|portable version exe|便携版 版本 exe
+авторы компоненты лицензия|credits components license|autoren komponenten lizenz|autores componentes licencia|auteurs composants licence|作者 组件 许可
+сочетания клавиш горячие клавиши привязки shortcuts|keyboard shortcuts hotkeys bindings|tasten kürzel tastenkombinationen|teclas atajos combinaciones|touches raccourcis clavier|快捷键 热键 绑定
+Курсор|Cursor|Cursor|Cursor|Curseur|光标
+Запись экрана|Screen recording|Bildschirmaufnahme|Grabar pantalla|Enregistrement|屏幕录制
+Свои|Custom|Benutzerdefiniert|Propios|Personnalisé|自定义
+Свой|Custom|Individuell|Personalizado|Personnalisé|自定义
+Только буфер|Clipboard only|Nur Zwischenablage|Solo portapapeles|Presse-papiers seul|仅剪贴板
+Частота кадров|Frame rate|Bildrate|Fotogramas/s|Fréquence d’images|帧率
+Буфер изменился. Новое содержимое сохранено.|Clipboard changed. New content kept.|Zwischenablage geändert. Neuer Inhalt bleibt erhalten.|El portapapeles cambió. Se conserva el contenido nuevo.|Presse-papiers modifié. Le nouveau contenu est conservé.|剪贴板已更改，新内容已保留。
+Не удалось открыть файл в редакторе.|Could not open the image in the editor.|Bild konnte nicht im Editor geöffnet werden.|No se pudo abrir la imagen en el editor.|Impossible d’ouvrir l’image dans l’éditeur.|无法在编辑器中打开图像。
+Не удалось распознать или скопировать текст.|Could not recognize or copy text.|Text nicht erkannt oder kopiert.|No se pudo reconocer o copiar el texto.|Impossible de reconnaître ou de copier le texte.|无法识别或复制文字。
+Распознавание текста…|Recognizing text…|Texterkennung…|Reconociendo texto…|Reconnaissance du texte…|正在识别文字…
+Укажите имя с расширением .png.|Use a file name ending in .png.|Dateiname mit der Endung .png erforderlich.|Usa un nombre de archivo terminado en .png.|Utilisez un nom de fichier se terminant par .png.|请使用以 .png 结尾的文件名。
+На изображении не удалось найти текст.|No text found in the image.|Kein Text im Bild gefunden.|No se encontró texto en la imagen.|Aucun texte détecté dans l’image.|图像中未找到文字。
+Установите язык распознавания в параметрах Windows.|Install the OCR language in Windows settings.|OCR-Sprache in den Windows-Einstellungen installieren.|Instala el idioma de OCR en la configuración de Windows.|Installez la langue de reconnaissance dans les paramètres Windows.|请在 Windows 设置中安装识别语言。
+Границы монитора изменились. Выберите область ещё раз.|Display bounds changed. Select the area again.|Bildschirmgröße geändert. Bereich erneut auswählen.|Han cambiado los límites del monitor. Vuelve a seleccionar el área.|Les limites de l’écran ont changé. Sélectionnez à nouveau la zone.|显示器边界已更改，请重新选择区域。
+Проверьте границы выбранной области.|Check the selection bounds.|Grenzen der Auswahl prüfen.|Comprueba los límites del área elegida.|Vérifiez les limites de la zone sélectionnée.|请检查所选区域的边界。
+Расположение экранов изменилось. Выберите монитор ещё раз.|Display layout changed. Select the display again.|Bildschirmanordnung geändert. Bildschirm erneut auswählen.|La disposición cambió. Vuelve a elegir el monitor.|La disposition a changé. Choisissez à nouveau l’écran.|屏幕布局已更改，请重新选择显示器。
+Не удалось применить изменения профиля. Проверьте данные и повторите.|Could not apply profile changes. Check the values and try again.|Profiländerungen fehlgeschlagen. Werte prüfen und erneut versuchen.|No se aplicaron los cambios. Revisa el perfil e inténtalo de nuevo.|Modifications du profil refusées. Vérifiez les valeurs et réessayez.|无法应用配置更改，请检查并重试。
+Команда недоступна.|Command unavailable.|Befehl nicht verfügbar.|Comando no disponible.|Commande indisponible.|命令不可用。
+Миниатюра уже закрыта.|The thumbnail has closed.|Die Vorschau ist bereits geschlossen.|La miniatura ya se cerró.|La miniature est déjà fermée.|缩略图已关闭。
+Не удалось сохранить изменения. Проверьте значения и доступ к папке Preview.|Could not save changes. Check the values and access to the Preview folder.|Speichern fehlgeschlagen. Werte und Zugriff auf den Preview-Ordner prüfen.|No se pudieron guardar los cambios. Revisa los valores y el acceso a la carpeta Preview.|Enregistrement impossible. Vérifiez les valeurs et l’accès au dossier Preview.|无法保存更改，请检查设置值和 Preview 文件夹权限。
+Сначала завершите запись.|Finish the recording first.|Zuerst die Aufnahme beenden.|Termina primero la grabación.|Terminez d’abord l’enregistrement.|请先结束录制。
+Не удалось открыть пример миниатюры.|Could not open the sample thumbnail.|Beispielvorschau nicht verfügbar.|No se pudo abrir la miniatura de ejemplo.|Impossible d’ouvrir la miniature d’exemple.|无法打开示例缩略图。
+Не удалось записать параметры.|Could not write settings.|Einstellungen konnten nicht geschrieben werden.|No se pudieron guardar los ajustes.|Impossible d’enregistrer les réglages.|无法写入设置。
+Не удалось прочитать настройки. Проверьте секцию [Lite] и значения.|Could not read settings. Check [Lite] and its values.|Einstellungen nicht lesbar. Abschnitt [Lite] und Werte prüfen.|No se pudieron leer los ajustes. Revisa la sección [Lite] y sus valores.|Lecture impossible. Vérifiez la section [Lite] et ses valeurs.|无法读取设置，请检查 [Lite] 节及其值。
+Не удалось обновить автозапуск Preview. Проверьте текущую привязку.|Could not update startup. Check which copy is registered.|Autostart nicht aktualisiert. Registrierte Kopie prüfen.|No se pudo actualizar el inicio automático. Revisa la copia registrada.|Impossible de modifier le démarrage. Vérifiez la copie enregistrée.|无法更改自启动设置，请检查当前注册的副本。
+Настройки сейчас заняты. Повторите позже.|Settings are busy. Try again later.|Einstellungen belegt. Später erneut versuchen.|Los ajustes están ocupados. Inténtalo más tarde.|Réglages occupés. Réessayez plus tard.|设置正在使用中，请稍后重试。
+По датам|By date|Nach Datum|Por fecha|Par date|按日期
+По приложению из имени файла|By app from file name|Nach App aus Dateinamen|Por aplicación del nombre de archivo|Par application du nom de fichier|按文件名中的应用分组
+Не удалось прочитать QR-код.|Could not read the QR code.|QR-Code konnte nicht gelesen werden.|No se pudo leer el código QR.|Impossible de lire le QR code.|无法读取二维码。
+Слишком много областей. Попробуйте на меньшем фрагменте.|Too many regions. Try a smaller crop.|Zu viele Bereiche. Kleineren Ausschnitt wählen.|Hay demasiadas áreas. Prueba con un recorte menor.|Trop de zones. Essayez une sélection plus petite.|区域过多，请尝试较小的选区。
+Сначала выберите один снимок.|Select one screenshot first.|Zuerst einen Screenshot auswählen.|Selecciona primero una captura.|Sélectionnez d’abord une capture.|请先选择一张截图。
+Тема удалена|Theme deleted|Design gelöscht|Tema eliminado|Thème supprimé|主题已删除
+Символы Windows, замены из Mono|Windows symbols with Mono fallback|Windows-Symbole mit Mono-Ersatz|Símbolos de Windows con suplencia de Mono|Symboles Windows complétés par Mono|Windows 符号，缺失时使用 Mono
+Частота кадров GIF|GIF frame rate|GIF-Bildrate|Fotogramas por segundo en GIF|Fréquence d’images GIF|GIF 帧率
+Ширина GIF|GIF width|GIF-Breite|Ancho del GIF|Largeur GIF|GIF 宽度
+Перетащите строку или нажмите Ctrl + ↑ / ↓. Пробел меняет видимость. Ctrl + Z отменяет правку.|Drag a row or press Ctrl + ↑ / ↓. Space toggles visibility. Ctrl + Z undoes a change.|Zeile ziehen oder Strg + ↑ / ↓ drücken. Leertaste blendet ein oder aus. Strg + Z macht Änderungen rückgängig.|Arrastra una fila o pulsa Ctrl + ↑ / ↓. Espacio cambia la visibilidad. Ctrl + Z deshace el cambio.|Déplacez une ligne à la souris ou avec Ctrl + ↑ / ↓. Espace affiche ou masque. Ctrl + Z annule une modification.|拖动行或按 Ctrl + ↑ / ↓ 调整顺序。空格键切换显示状态。Ctrl + Z 撤销更改。
+Текст и номера|Text and numbers|Text und Nummern|Texto y números|Texte et numéros|文字与编号
+Фигуры и линии|Shapes and lines|Formen und Linien|Formas y líneas|Formes et lignes|形状与线条
+Варианты масштаба|Zoom presets|Zoomstufen|Escalas disponibles|Niveaux de zoom|缩放预设
+На этом экране|On this display|Hier verfügbar|En esta pantalla|Sur cet écran|此屏幕
+zoom dpi размер окна Alt+0|zoom dpi window size Alt+0|Zoom DPI Fenstergröße Alt+0|escala dpi tamaño ventana Alt+0|zoom dpi taille fenêtre Alt+0|缩放 DPI 窗口大小 Alt+0
+акцент рамка hover|accent border hover|Akzent Rahmen Mauszeiger|acento marco puntero|accent cadre survol|强调色 边框 悬停
+название логотип title|name logo title|Name Logo Titel|nombre logo título|nom logo titre|名称 标志 标题
+Акцент при наведении на «Снимок области»|Tint the region on hover|Region beim Zeigen hervorheben|Resaltar la región al pasar el puntero|Accentuer la zone au survol|鼠标悬停时强调选区
+Вернуть исходные|Restore original|Zurücksetzen|Restaurar colores|Rétablir les couleurs|恢复原色
+Подобрать цвет текста|Adjust text color|Textfarbe anpassen|Ajustar color del texto|Ajuster le texte|调整文字颜色
+Свой цвет|Custom color|Eigene Farbe|Color personalizado|Couleur personnalisée|自定义颜色
+Запись восстановлена частично. Исходные части сохранены.|Recording partially recovered. Original segments were kept.|Aufnahme teilweise wiederhergestellt. Die Originalteile bleiben erhalten.|Grabación recuperada en parte. Se conservaron los fragmentos originales.|Enregistrement récupéré en partie. Les segments d’origine sont conservés.|录制内容仅恢复了一部分。原始片段已保留。
+Не удалось прочитать части записи. Исходные файлы сохранены.|Could not read the recording segments. The original files were kept.|Aufnahmeteile konnten nicht gelesen werden. Die Originaldateien bleiben erhalten.|No se pudieron leer los fragmentos de la grabación. Se conservaron los archivos originales.|Impossible de lire les segments de l’enregistrement. Les fichiers d’origine sont conservés.|无法读取录制片段。原始文件已保留。

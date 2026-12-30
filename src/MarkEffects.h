@@ -63,7 +63,7 @@ static bool maskedEffect(const MarkCanvas &s,const Mark &m,RECT r,RECT bounds,bo
 // Storage is proportional to one scanline, not the number of image pixels.
 BOOL markPaintLights(MarkCanvas *surface,const Mark *marks,int count,const RECT *area){
     if(!surface||!surface->pixels||!marks||count<0||count>256||surface->w<1||surface->h<1||
-        (area&&IsRectEmpty(area)))return FALSE;
+        (area&&!markAreaValid(*area)))return FALSE;
     const MarkCanvas &s=*surface;
     MarkMask masks[256]={};
     int n=0,light=0;

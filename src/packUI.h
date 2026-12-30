@@ -1,5 +1,5 @@
 // In-process settings. New controls use the existing fonts, chrome and owner-drawn sheets.
-enum {PK_FOLDER=440,PK_LIST,PK_SIZE,PK_HEAD,PK_LABELS,PK_COLORS,PK_PARENT,PK_MORE,PK_FONTS,PK_SHAPE,PK_ICONS,PK_END};
+enum {PK_FOLDER=440,PK_LIST,PK_SIZE,PK_HEAD,PK_LABELS,PK_COLORS,PK_PARENT,PK_MORE,PK_FONTS,PK_SHAPE,PK_ICONS,PK_EDITOR,PK_BASE,PK_END};
 #define PK_TIMER 7090
 static int iconNotice;
 static HANDLE importProcess;
@@ -72,6 +72,17 @@ static int packBuiltinIndex(int mode){
     for(int i=0;i<PK_BUILTINS;i++)if(builtinPacks[i].mode==mode)return i;
     return -1;
 }
+enum {
+    IW_EDITOR, IW_BASE, IW_SAME
+};
+static LPCWSTR iconWord(int id){
+    static const LPCWSTR labels[][LANG_COUNT]={
+        {L"Значки редактора", L"Editor icons", L"Editor-Symbole", L"Iconos del editor", L"Icônes de l’éditeur", L"编辑器图标"},
+        {L"Если значка нет в наборе", L"Missing icon fallback", L"Fehlende Symbole", L"Iconos ausentes", L"Icônes manquantes", L"缺失图标时使用"},
+        {L"Как в основном окне", L"Match main window", L"Wie im Hauptfenster", L"Igual que la ventana", L"Comme la fenêtre", L"与主窗口一致"}
+    };
+    return labels[id][currentLanguage];
+}
 static int packOptionPreview(HDC dc,int index,int height){
     if(index<0||index>=PK_BUILTINS)return 12;
     // Keep the small original grid crisp. Never load an imported folder for a menu preview.
@@ -84,6 +95,10 @@ static int packOptionPreview(HDC dc,int index,int height){
     return 86;
 }
 static LPCWSTR packTitle(int id){
+    if(id==PK_EDITOR||id==PK_BASE){
+        int k=packBuiltinIndex(id==PK_BASE?ip.fallback:ip.editor);
+        return k<0?iconWord(IW_SAME):P(builtinPacks[k].title);
+    }
     switch(id){
         case PK_FOLDER:return P(3);
         case PK_LIST:{
@@ -109,15 +124,16 @@ static void packControls(void){
     item(7,RESETLOOK,T(137),786,66,190,30,-1);
     item(7,LOAD_LOOK,T(265),586,648,190,38,-1);
     item(7,SAVE_LOOK,T(264),786,648,190,38,-1);
-    item(8,PK_HEAD,packTitle(PK_HEAD),741,531,235,32,-1);
-    item(LOOK_ICONS,PK_LIST,packTitle(PK_LIST),710,339,266,32,-1);
-    item(LOOK_ICONS,PK_LABELS,packTitle(PK_LABELS),920,398,56,30,-1);
-    item(LOOK_ICONS,PK_FOLDER,packTitle(PK_FOLDER),742,648,234,34,-1);
+    item(8,PK_HEAD,packTitle(PK_HEAD),741,549,235,32,-1);
+    item(LOOK_ICONS,PK_LIST,packTitle(PK_LIST),710,317,266,32,-1);
+    item(LOOK_ICONS,PK_LABELS,packTitle(PK_LABELS),920,435,56,30,-1);
+    for(int i=0;i<2;i++)item(LOOK_ICONS,PK_EDITOR+i,iconWord(i),741,356+i*39,235,32,-1);
+    item(LOOK_ICONS,PK_FOLDER,packTitle(PK_FOLDER),742,605,234,34,-1);
 }
 static void packLabels(void){
     for(int i=0;i<ui.n;i++)if(ui.items[i].id>=PK_FOLDER&&ui.items[i].id<PK_END){
         HWND b=ui.items[i].w;int id=ui.items[i].id;
-        SetWindowTextW(b,packTitle(id));
+        SetWindowTextW(b,id>=PK_EDITOR?iconWord(id-PK_EDITOR):packTitle(id));
         if(id==PK_LIST)EnableWindow(b,!importProcess);
     }
 }
@@ -131,18 +147,19 @@ static void placePack(int id,int *x,int *width){
 }
 static void paintIcons(HDC d){
     int left=ui.left,right=ui.right,span=right-left;
-    row(d,326,58,P(4),NULL,282);
-    row(d,384,58,P(7),NULL,90);
-    box(d,left,450,span,162,radiusFor(24),ui.flat,ui.edge);
-    drawRect(d,left+16,531,span-32,1,ui.line);
+    row(d,313,39,P(4),NULL,278);
+    for(int i=0;i<2;i++)row(d,352+i*39,39,iconWord(i),NULL,250);
+    row(d,430,39,P(7),NULL,72);
+    box(d,left,487,span,98,radiusFor(24),ui.flat,ui.edge);
+    drawRect(d,left+16,536,span-32,1,ui.line);
     const int samples[2][12]={
         {0,1,2,3,4,5,6,7,8,9,10,11},
         {36,39,40,41,42,43,44,45,46,47,52,53}
     };
     int start=left+min(166,span/4);
-    int room=right-start-20,items=max(1,min(12,room/28));
+    int room=right-start-20,items=max(1,min(12,room/30));
     for(int line=0;line<2;line++){
-        int cy=490+line*81,size=line?20:16;
+        int cy=512+line*49,size=16;
         textAt(d,left+16,cy-22,start-left-24,22,P(line?9:10),ui.body,ui.fg,0);
         WCHAR value[24];
         StringCchPrintfW(value,24,L"%d %s",size,currentLanguage==0?L"пкс":currentLanguage==5?L"像素":L"px");
@@ -150,13 +167,13 @@ static void paintIcons(HDC d){
         for(int i=0;i<items;i++){
             int x=start+MulDiv(room-size,i,max(1,items-1));
             int code=samples[line][i];
-            if(!packBlit(d,code,-1,u(x),u(cy-size/2),min(128,u(size)),ui.fg,255)){
+            if(!packBlit(d,code,line?ip.editor:-1,u(x),u(cy-size/2),min(128,u(size)),ui.ink,255)){
                 if(roles[code].legacy>=0)sizedGlyph(d,roles[code].legacy,x,cy-size/2,size);
                 else packBlit(d,code,1,u(x),u(cy-size/2),min(128,u(size)),ui.fg,255);
             }
         }
     }
-    if(iconNotice)textAt(d,left,612,span,23,P(iconNotice),ui.small,ui.dim,0);
+    if(iconNotice)textAt(d,left,600,span-246,45,P(iconNotice),ui.small,ui.dim,0);
 }
 static void appearanceLink(HDC dc,int id,int w,int h,BOOL over,double heat);
 static void drawPackButton(HDC dc,int id,int w,int h,BOOL over,double heat,int slot){
@@ -165,7 +182,7 @@ static void drawPackButton(HDC dc,int id,int w,int h,BOOL over,double heat,int s
     if(id==PK_LABELS){
         drawSwitch(dc,slot,!ui.edit.v[SIDEBAR_SLIM],heat);return;
     }
-    if(id==PK_LIST||id==PK_HEAD||id==PK_FOLDER){
+    if(id==PK_LIST||id==PK_HEAD||id==PK_FOLDER||id>=PK_EDITOR){
         buttonBox(dc,0,0,w,h,r,fill,ui.edge,FALSE);
         if(id==PK_FOLDER){
             if(!packBlit(dc,11,-1,u(13),u((h-16)/2),u(16),ui.fg,255))glyph(dc,roles[11].legacy,13,(h-16)/2);

@@ -1,6 +1,14 @@
 #pragma once
 enum { VIDEO_ID=650, VIDEO_MP4_TAB=VIDEO_ID+VID_COUNT, VIDEO_GIF_TAB, VIDEO_ADV_TAB, VIDEO_RECOVER };
+#include "RecordWords.h"
+_Static_assert(VIDEO_RECOVER+1==VIDEO_RINGS,"Update recording control ranges");
 static int videoTab;
+static BOOL videoDetails;
+typedef struct {
+    VideoPrefs options;
+    BOOL gif,cursor,clicks;
+} VideoSummary;
+static BOOL liveRecordingPrefs(VideoSummary *session);
 static void recPickEdges(HDC dc,RECT r);
 static void recDropDashes(void);
 static LPCWSTR videoLabel(int n){
@@ -28,7 +36,7 @@ static LPCWSTR videoLabel(int n){
         {L"Баланс",L"Balanced",L"Ausgewogen",L"Equilibrado",L"Équilibré",L"均衡"},
         {L"Выше качество",L"Higher quality",L"Höhere Qualität",L"Mayor calidad",L"Qualité supérieure",L"更高质量"},
         {L"%d с",L"%d s",L"%d s",L"%d s",L"%d s",L"%d 秒"},
-        {L"%d кадр/с",L"%d fps",L"%d fps",L"%d fps",L"%d i/s",L"%d 帧/秒"},
+        {L"%d кадров/с",L"%d fps",L"%d fps",L"%d fps",L"%d i/s",L"%d 帧/秒"},
         {L"До %d цветов",L"Up to %d colors",L"Bis zu %d Farben",L"Hasta %d colores",L"Jusqu’à %d couleurs",L"最多 %d 色"},
         {L"Свои",L"Custom",L"Benutzerdefiniert",L"Personalizado",L"Personnalisé",L"自定义"},
         {L"Сжатие",L"Compression",L"Komprimierung",L"Compresión",L"Compression",L"压缩"},
@@ -77,37 +85,44 @@ static LPCWSTR videoChoice(int k,int value,WCHAR buf[64]){
 static void videoControls(void){
     // Logical order is also keyboard traversal order.
     for(int k=0;k<VID_MP4_FPS;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
+    item(10,VIDEO_RINGS,recordWord(VW_CLICKS),0,0,56,30,-1);
+    for(int k=VID_MIC;k<VID_COUNT;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,56,30,-1);
     for(int k=VID_MP4_PRESET;k<=VID_GIF_PRESET;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
     item(10,VIDEO_MP4_TAB,L"MP4",0,0,99,32,-1);
     item(10,VIDEO_GIF_TAB,L"GIF",0,0,99,32,-1);
     item(10,VIDEO_ADV_TAB,L"MP4 +",0,0,99,32,-1);
     item(10,VIDEO_RECOVER,videoLabel(42),0,0,206,32,-1);
-    for(int k=VID_HEVC;k<VID_COUNT;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
+    for(int k=VID_HEVC;k<=VID_BITRATE;k++)item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
     for(int f=0;f<2;f++)for(int j=0;j<3;j++){
         int k=videoFields[f][j];item(10,VIDEO_ID+k,videoTitle(k),0,0,206,32,-1);
     }
 }
 static void videoEnter(void){
     SetDlgItemTextW(mainWnd,VIDEO_RECOVER,videoLabel(42));
+    SetDlgItemTextW(mainWnd,VIDEO_RINGS,recordWord(VW_CLICKS));
     for(int k=0;k<VID_COUNT;k++)SetDlgItemTextW(mainWnd,VIDEO_ID+k,videoTitle(k));
 }
 static void videoLeave(void){if(!recordActive())recDropDashes();}
-enum { VID_TOP_Y=112, VID_TAB_Y=524 };
-static const int videoY[VID_COUNT]={204,244,284,324,563,655,563,655,603,603,407,459,562,600,638,676};
+enum { VID_TOP_Y=112, VID_TAB_Y=504, VID_FIRST=206, VID_STEP=38 };
+static const int videoY[VID_COUNT]={206,244,282,282,548,642,548,642,590,590,401,450,548,594,358,358};
 static BOOL videoPlace(int id,int *x,int *y,int *width,int *height){
-    if(id==VIDEO_RECOVER){*x=ui.left;*y=VID_TAB_Y;*width=min(242,ui.right-ui.left-222);*height=32;return videoTab==2;}
+    int l=ui.left,r=ui.right,mid=(l+r)/2;
+    if(id==VIDEO_RECOVER){*x=r-206;*y=650;*width=206;*height=32;return videoDetails&&videoTab==2;}
     if(id>=VIDEO_MP4_TAB&&id<=VIDEO_ADV_TAB){
-        *x=ui.right-206+(id-VIDEO_MP4_TAB)*70;*y=VID_TAB_Y;*width=66;*height=32;return TRUE;
+        *x=r-236+(id-VIDEO_MP4_TAB)*80;*y=VID_TAB_Y;*width=76;*height=33;return TRUE;
     }
+    if(id==VIDEO_RINGS){*x=r-56;*y=324;*width=56;*height=30;return TRUE;}
     int k=id-VIDEO_ID;if(k<0||k>=VID_COUNT)return FALSE;
-    if(k>=VID_HEVC&&videoTab!=2)return FALSE;
-    if(videoTab==2&&k>=VID_MP4_FPS&&k<VID_MP4_PRESET)return FALSE;
-    if(k>=VID_MP4_FPS&&k<VID_MP4_PRESET&&k!=videoFields[videoTab][0]&&
-        k!=videoFields[videoTab][1]&&k!=videoFields[videoTab][2])return FALSE;
+    if(k==VID_HEVC||k==VID_BITRATE){if(!videoDetails||videoTab!=2)return FALSE;}
+    if(k>=VID_MP4_FPS&&k<VID_MP4_PRESET){
+        if(!videoDetails||videoTab==2)return FALSE;
+        if(k!=videoFields[videoTab][0]&&k!=videoFields[videoTab][1]&&k!=videoFields[videoTab][2])return FALSE;
+    }
     BOOL toggle=k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND;
     *width=toggle?56:206;*height=toggle?30:32;
-    int rowHeight=k>=VID_HEVC?38:k<=VID_MP4_FPS||k==VID_GIF_FPS?40:52;
-    *x=ui.right-*width;*y=videoY[k]+(rowHeight-*height)/2;
+    int rowHeight=k<=VID_SHADE||k==VID_MIC||k==VID_SOUND?38:k==VID_MP4_PRESET||k==VID_GIF_PRESET?49:
+        k==VID_HEVC||k==VID_BITRATE?46:k==VID_MP4_FPS||k==VID_GIF_FPS?42:52;
+    *x=(k==VID_FRAME||k==VID_MIC?mid-10:r)-*width;*y=videoY[k]+(rowHeight-*height)/2;
     return TRUE;
 }
 // A tiny illustration painted in the page's own DC. No capture, timer or thumbnail.
@@ -131,54 +146,121 @@ static void videoExample(HDC d){
         RestoreDC(d,saved);
     }
     if(videoValue(p,VID_FRAME))recPickEdges(d,r);
+    if(ui.edit.clickRings){
+        HBRUSH clear=GetStockObject(HOLLOW_BRUSH);
+        HPEN ring=CreatePen(PS_SOLID,max(1,u(2)),ui.activePage);
+        if(ring){
+            HGDIOBJ old=SelectObject(d,ring),brush=SelectObject(d,clear);
+            Ellipse(d,u(x+121),u(y+26),u(x+145),u(y+50));
+            SelectObject(d,brush);SelectObject(d,old);DeleteObject(ring);
+        }
+    }
     if(videoPointer(p,ui.edit.v[CURSOR])){
         // This is a shared system cursor, not the annotation tool's icon.
         DrawIconEx(d,u(x+132),u(y+37),LoadCursorW(NULL,IDC_ARROW),u(27),u(27),0,NULL,DI_NORMAL);
     }
 }
+// Read only effective fields. The encoder ignores CRF with a manual bit rate
+// and never starts an audio stream for GIF.
+static LPCWSTR videoAudioName(const VideoPrefs *v,BOOL gif){
+    if(gif)return workspaceWord(WS_SILENT);
+    int m=videoValue(v,VID_MIC),s=videoValue(v,VID_SOUND);
+    return m&&s?recordWord(VW_BOTH):workspaceWord(m?WS_MIC:s?WS_SYSTEM:WS_SILENT);
+}
+static void videoDescription(const VideoSummary *state,WCHAR format[160],WCHAR tracks[192],WCHAR profile[160]){
+    const VideoPrefs *v=&state->options;
+    BOOL gif=state->gif;
+    int fpsKey=gif?VID_GIF_FPS:VID_MP4_FPS,widthKey=gif?VID_GIF_WIDTH:VID_MP4_WIDTH;
+    int quality=gif?VID_GIF_COLORS:videoValue(v,VID_BITRATE)?VID_BITRATE:VID_MP4_CRF;
+    WCHAR fps[64],width[64],value[64],codec[64];
+    LPCWSTR rate=videoChoice(fpsKey,videoValue(v,fpsKey),fps);
+    LPCWSTR cap=videoChoice(widthKey,videoValue(v,widthKey),width);
+    LPCWSTR q=videoChoice(quality,videoValue(v,quality),value);
+    LPCWSTR encoder=gif?workspaceWord(WS_SILENT):videoChoice(VID_HEVC,videoValue(v,VID_HEVC),codec);
+    StringCchPrintfW(format,160,L"%s · %s · %s · %s",gif?L"GIF":L"MP4",encoder,rate,q);
+    StringCchPrintfW(tracks,192,L"%s · %s · %s",videoAudioName(v,gif),
+        state->cursor?workspaceWord(WS_CURSOR):recordWord(VW_HIDDEN),
+        state->clicks?workspaceWord(WS_CLICKS):recordWord(VW_HIDE));
+    StringCchPrintfW(profile,160,L"%s  ·  %s  ·  %s",rate,cap,q);
+}
+static VideoSummary nextRecording(const Settings *s,BOOL gif){
+    return (VideoSummary){s->video,gif,videoPointer(&s->video,s->v[CURSOR]),s->clickRings};
+}
+static void videoPreview(HDC d){
+    VideoSummary current={0};
+    BOOL live=liveRecordingPrefs(&current);
+    VideoSummary next=nextRecording(&ui.edit,live?current.gif:videoTab==1);
+    WCHAR format[160],tracks[192],profile[160],line[240];
+    int l=ui.left,w=ui.right-l-220;
+    BOOL illustrate=!live||w>=550;
+    if(live){
+        // Leave room for rate and codec even with the sidebar expanded.
+        if(!illustrate)w=ui.right-l;
+        videoDescription(&current,format,tracks,profile);
+        StringCchPrintfW(line,240,L"%s  ·  %s",formWord(FR_LIVE),format);
+        textAt(d,l,105,w,23,line,ui.small,ui.activePage,0);
+        textAt(d,l,127,w,21,tracks,ui.small,ui.fg,0);
+        videoDescription(&next,format,tracks,profile);
+        StringCchPrintfW(line,240,L"%s  ·  %s",formWord(FR_NEXT),format);
+        textAt(d,l,151,w,23,line,ui.small,ui.dim,0);
+        textAt(d,l,173,w,21,tracks,ui.small,ui.dim,0);
+    }else{
+        videoDescription(&next,format,tracks,profile);
+        textAt(d,l,109,w,22,formWord(FR_NEXT),ui.heading,ui.fg,0);
+        textAt(d,l,135,w,22,format,ui.body,ui.activePage,0);
+        textAt(d,l,158,w,22,tracks,ui.small,ui.fg,0);
+        textAt(d,l,180,w,20,recordWord(VW_KEYS),ui.small,ui.dim,0);
+    }
+    if(illustrate)videoExample(d);
+}
 static void videoPaint(HDC d){
-    int x=ui.left,width=ui.right-x-222;
-    textAt(d,x,VID_TOP_Y,width,24,videoLabel(8),ui.heading,ui.fg,0);
-    for(int i=0;i<2;i++){
-        int y=VID_TOP_Y+28+24*i;
-        textAt(d,x,y,46,21,i?L"Esc":L"Enter",ui.body,ui.accent,0);
-        textAt(d,x+51,y,width-51,21,videoLabel(9+i),ui.body,ui.fg,0);
-    }
-    videoExample(d);divider(d,videoY[VID_DELAY]);
-    for(int k=0;k<VID_MP4_FPS;k++)row(d,videoY[k],40,videoTitle(k),NULL,k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND?66:218);
-    section(d,378,videoLabel(26));
+    int x=ui.left,r=ui.right,span=r-x,mid=(r+x)/2;
+    videoPreview(d);formCard(d,VID_FIRST,VID_STEP*5);
+    for(int i=1;i<=4;i++)formRule(d,VID_FIRST+VID_STEP*i);
+    for(int k=0;k<2;k++)textAt(d,x,videoY[k],span-214,38,videoTitle(k),ui.body,ui.fg,0);
+    textAt(d,x,282,mid-x-72,38,recordWord(VW_FRAME),ui.body,ui.fg,0);
+    textAt(d,mid+10,282,r-mid-70,38,recordWord(VW_DIM),ui.body,ui.fg,0);
+    textAt(d,x,320,span-66,38,recordWord(VW_CLICKS),ui.body,ui.fg,0);
+    WCHAR audio[96];
+    StringCchPrintfW(audio,96,L"MP4 · %s",videoTitle(VID_MIC));
+    textAt(d,x,358,mid-x-72,38,audio,ui.body,ui.fg,0);
+    StringCchPrintfW(audio,96,L"MP4 · %s",videoTitle(VID_SOUND));
+    textAt(d,mid+10,358,r-mid-70,38,audio,ui.body,ui.fg,0);
+    formCard(d,401,98);formRule(d,450);
     for(int f=0;f<2;f++){
-        WCHAR label[192],text[3][64];LPCWSTR item[3];
-        for(int j=0;j<3;j++){
-            int k=videoFields[f][j];
-            item[j]=videoChoice(k,videoValue(&ui.edit.video,k),text[j]);
-        }
-        if(!f&&videoValue(&ui.edit.video,VID_BITRATE))item[2]=videoChoice(VID_BITRATE,videoValue(&ui.edit.video,VID_BITRATE),text[2]);
-        StringCchPrintfW(label,ARRAYSIZE(label),L"%s   ·   %s   ·   %s",item[0],item[1],item[2]);
-        row(d,videoY[VID_MP4_PRESET+f],52,videoLabel(11+f),label,218);
+        WCHAR format[160],tracks[192],profile[160];
+        VideoSummary summary=nextRecording(&ui.edit,f);
+        videoDescription(&summary,format,tracks,profile);
+        int y=videoY[VID_MP4_PRESET+f];
+        textAt(d,x,y+3,span-216,21,f?recordWord(VW_SILENT):videoLabel(11),ui.body,ui.fg,0);
+        textAt(d,x,y+23,span-216,22,profile,ui.small,ui.dim,0);
     }
-    if(videoTab!=2)textAt(d,x,VID_TAB_Y,width,32,videoLabel(27),ui.heading,ui.fg,0);
-    divider(d,videoY[VID_MP4_FPS]);
+    textAt(d,x,VID_TAB_Y,span-248,33,videoLabel(27),ui.heading,ui.fg,0);
+    if(!videoDetails)return;
+    formCard(d,548,videoTab==2?92:146);
     if(videoTab==2){
-        for(int k=VID_HEVC;k<VID_COUNT;k++)row(d,videoY[k],38,videoTitle(k),NULL,k>=VID_MIC?66:218);
+        formRule(d,594);
+        textAt(d,x,548,span-216,46,videoTitle(VID_HEVC),ui.body,ui.fg,0);
+        textAt(d,x,594,span-216,46,videoTitle(VID_BITRATE),ui.body,ui.fg,0);
         return;
     }
-    row(d,videoY[VID_MP4_FPS],40,videoLabel(4),NULL,218);
+    formRule(d,590);formRule(d,642);
+    textAt(d,x,548,span-216,42,videoLabel(4),ui.body,ui.fg,0);
     int limit=videoValue(&ui.edit.video,videoTab?VID_GIF_WIDTH:VID_MP4_WIDTH);
     WCHAR example[96];
     if(limit){
-        // Mirror the Lanczos resize and even H.264 frame padding in recCodec.
         int height=MulDiv(2160,limit,3840);
         if(!videoTab)height+=height&1;
-        StringCchPrintfW(example,ARRAYSIZE(example),L"%s   3840 × 2160   →   %d × %d",videoLabel(32),limit,height);
+        StringCchPrintfW(example,96,L"%s   3840 × 2160   →   %d × %d",videoLabel(32),limit,height);
     }
-    row(d,videoY[VID_MP4_WIDTH],52,videoLabel(28),limit?example:videoLabel(29),218);
-    row(d,videoY[VID_MP4_CRF],52,videoLabel(videoTab?7:5),
-        videoTab?videoLabel(14):videoValue(&ui.edit.video,VID_BITRATE)?videoLabel(46):videoLabel(13),218);
+    textAt(d,x,593,span-216,22,videoLabel(28),ui.body,ui.fg,0);
+    textAt(d,x,615,span-216,23,limit?example:videoLabel(29),ui.small,ui.dim,0);
+    textAt(d,x,645,span-216,22,videoLabel(videoTab?7:5),ui.body,ui.fg,0);
+    textAt(d,x,667,span-216,23,videoTab?videoLabel(14):videoValue(&ui.edit.video,VID_BITRATE)?videoLabel(46):videoLabel(13),ui.small,ui.dim,0);
 }
 static BOOL videoDraw(HDC dc,int id,int w,int h,BOOL hover){
     if(id>=VIDEO_MP4_TAB&&id<=VIDEO_ADV_TAB){
-        BOOL selected=videoTab==id-VIDEO_MP4_TAB;
+        BOOL selected=videoDetails&&videoTab==id-VIDEO_MP4_TAB;
         COLORREF fill=hover?ui.hi:ui.fill;
         buttonBox(dc,0,0,w,h,radiusFor(h),selected?mix(fill,ui.accent,15):fill,selected?ui.accent:ui.edge,selected);
         labelAt(dc,0,0,w,h,id==VIDEO_MP4_TAB?L"MP4":id==VIDEO_ADV_TAB?L"MP4 +":L"GIF",ui.fg,DT_CENTER);return TRUE;
@@ -189,13 +271,9 @@ static BOOL videoDraw(HDC dc,int id,int w,int h,BOOL hover){
     }
     int k=id-VIDEO_ID;if(k<0||k>=VID_COUNT)return FALSE;
     int v=videoValue(&ui.edit.video,k);
-    if(k==VID_FRAME||k==VID_SHADE||k==VID_MIC||k==VID_SOUND){
-        COLORREF track=v?ui.accent:hover?ui.dim:ui.edge,dot=v?ui.bg:ui.fg;
-        box(dc,12,5,42,21,11,track,track);
-        box(dc,v?36:15,8,15,15,8,dot,dot);
-    }else{
+    {
         BOOL open=menuAnchor==GetDlgItem(mainWnd,id);
-        buttonBox(dc,0,0,w,h,radiusFor(h),open?mix(ui.fill,ui.accent,9):hover?ui.hi:ui.fill,open?mix(ui.fill,ui.accent,57):ui.edge,open);
+        buttonBox(dc,0,0,w,h,radiusFor(h),open?mix(formFill(),ui.accent,12):hover?ui.hi:mix(formFill(),ui.fg,6),open?mix(ui.fill,ui.accent,57):ui.edge,open);
         WCHAR buf[64];textAt(dc,12,0,w-38,h,videoChoice(k,v,buf),ui.body,ui.fg,0);
         if(open||!packDraw(dc,L"common/dropdown",u(w-21),u((h-14)/2),u(14),ui.dim))
             textAt(dc,w-24,0,21,h,open?L"\xE70E":L"\xE70D",ui.symbol,open?ui.accent:ui.dim,DT_CENTER);
@@ -204,8 +282,10 @@ static BOOL videoDraw(HDC dc,int id,int w,int h,BOOL hover){
 }
 static BOOL videoAction(HWND w,int id){
     if(id==VIDEO_RECOVER){movieDialog(NULL);return TRUE;}
+    if(id==VIDEO_RINGS){ui.edit.clickRings=!ui.edit.clickRings;requestSave();repaint();return TRUE;}
     if(id>=VIDEO_MP4_TAB&&id<=VIDEO_ADV_TAB){
-        videoTab=id-VIDEO_MP4_TAB;moveItems();return TRUE;
+        videoDetails=!videoDetails||videoTab!=id-VIDEO_MP4_TAB;
+        videoTab=id-VIDEO_MP4_TAB;moveItems();repaint();return TRUE;
     }
     int k=id-VIDEO_ID;if(k<0||k>=VID_COUNT)return FALSE;
     int value=videoValue(&ui.edit.video,k);

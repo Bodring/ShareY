@@ -4,13 +4,37 @@
 #undef wWinMain
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"Line %d failed: %s\n",__LINE__,#x);exit(1);}}while(0)
 static Session session;
+static int closeAnswer,closePrompts,closeSaves;
+static BOOL allowSave;
+static int closeChoice(HWND w){
+    CHECK(!w&&ed.modal);closePrompts++;return closeAnswer;
+}
+static BOOL saveChoice(HWND w,BOOL flattened){
+    CHECK(!w&&!flattened&&!ed.modal);closeSaves++;
+    if(!allowSave||!writeDocument(L"saved-on-close.sharey"))return FALSE;
+    rememberDocument();return TRUE;
+}
+static void closeTest(void){
+    CHECK(unsavedMarkup());ed.modal=TRUE;
+    CHECK(!tryProjectClose(NULL,closeChoice,saveChoice)&&!closePrompts);
+    ed.modal=FALSE;closeAnswer=IDCANCEL;
+    CHECK(!tryProjectClose(NULL,closeChoice,saveChoice)&&unsavedMarkup()&&!closeSaves);
+    closeAnswer=IDNO;
+    CHECK(tryProjectClose(NULL,closeChoice,saveChoice)&&unsavedMarkup()&&!closeSaves);
+    closeAnswer=IDYES;
+    CHECK(!tryProjectClose(NULL,closeChoice,saveChoice)&&unsavedMarkup()&&closeSaves==1);
+    allowSave=TRUE;
+    CHECK(tryProjectClose(NULL,closeChoice,saveChoice)&&!unsavedMarkup()&&closeSaves==2);
+    CHECK(tryProjectClose(NULL,closeChoice,saveChoice)&&closePrompts==4&&closeSaves==2);
+    puts("S21-08 project close while busy, cancel, discard, failed save, real save, clean close OK");
+}
 static void openFixture(LPCWSTR path){
     session=(Session){.cmd=SY_REGION,.tool=4};
     projectView=(RECT){0,0,1024,720};
     shot.ctl=&session;shot.decision=(HANDLE)1;shot.quick=TRUE;
     CHECK(importProject(&session,path));
     shot.haveFrame=TRUE;ed.scale=100;
-    beginLaunchBar();shot.mark=selectionMark();
+    beginLaunchBar();shot.mark=selectionMark();CHECK(!unsavedMarkup());
 }
 static void original(void){
     CHECK(session.width==240&&session.height==160&&ed.n==2);
@@ -64,6 +88,25 @@ static void nativeProject(void){
     CHECK(ed.doc.count==19);
     puts("Native BGRA, 18 annotations, embedded bitmap, lasso, clone, PNG export OK");
 }
+static void compatibleMasks(LPCWSTR fixture){
+    stopEarly();openFixture(fixture);
+    CHECK(scanReady()&&ed.n==2);
+    ScanReply *reply=calloc(1,sizeof(*reply));CHECK(reply);reply->count=1;
+    reply->masks[0]=(RECT){17,10,120,51};
+    CHECK(scanMasks(NULL,lb.desktop,reply)==SCAN_DONE);free(reply);
+    ruler.start=(POINT){10,153};ruler.end=(POINT){70,153};ruler.fixed=TRUE;
+    rulerValue(ruler.start,ruler.end,ruler.text);CHECK(rulerAdd(NULL));
+    CHECK(writeDocument(L"masked.sharey")&&exportDocument(L"flat.png"));
+    stopEarly();openFixture(L"masked.sharey");
+    CHECK(ed.n==5&&ed.list[2].tool==5&&ed.list[3].tool==7&&ed.list[4].tool==11);
+    CHECK(ed.list[2].style.fillAlpha==255&&!ed.list[2].style.fill&&!ed.list[2].style.radius);
+    CHECK(ed.list[2].a.x==17&&ed.list[2].a.y==10&&ed.list[2].b.x==120&&ed.list[2].b.y==51);
+    Scratch check={0};CHECK(composite(&check,lb.desktop,NULL));
+    for(int y=10;y<51;y++)for(int x=17;x<120;x++)CHECK(check.c.pixels[y*240+x]==0xff000000);
+    dropScratch(&check);
+    CHECK(exportDocument(L"second.png"));
+    puts("Compatible mask and measurement, editable round trip and flattened export OK");
+}
 int wmain(int argc,WCHAR **args){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(argc==2&&paths()&&loadIcons());
     openFixture(args[1]);original();truncated(args[1]);
@@ -77,7 +120,11 @@ int wmain(int argc,WCHAR **args){
     setFocusMark(NULL,2);
     CHECK(recordDelta(1,FALSE,FALSE));enterText(focusedMark());
     changeText(L"Ёж 🐾!");leaveText(NULL,FALSE);
-    undoMark(NULL,FALSE);original();undoMark(NULL,TRUE);
+    CHECK(unsavedMarkup());undoMark(NULL,FALSE);original();CHECK(!unsavedMarkup());
+    undoMark(NULL,TRUE);CHECK(unsavedMarkup()&&exportDocument(L"edited.png")&&unsavedMarkup());
+    closeTest();
+    rememberDocument();CHECK(!unsavedMarkup());undoMark(NULL,FALSE);CHECK(unsavedMarkup());
+    undoMark(NULL,TRUE);CHECK(!unsavedMarkup());
     CHECK(writeDocument(L"windows.sharey"));stopEarly();
     openFixture(L"windows.sharey");
     CHECK(!wcscmp(ed.list[1].text,L"Ёж 🐾!")&&ed.list[0].locked&&ed.list[0].image);
@@ -91,5 +138,5 @@ int wmain(int argc,WCHAR **args){
     CHECK(ed.caret==PROJECT_TEXT&&ed.buffer[PROJECT_TEXT-1]==L'Я');
     leaveText(NULL,FALSE);CHECK(writeDocument(L"long2.sharey"));
     puts("65536 UTF-16 units retained, larger replacement refused without losing original OK");
-    nativeProject();stopEarly();return 0;
+    nativeProject();compatibleMasks(args[1]);stopEarly();return 0;
 }

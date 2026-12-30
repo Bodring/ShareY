@@ -121,7 +121,7 @@ static BOOL barPlace(int id,int *x,int *y,int *w){
 // Check actual ink coverage, including custom packs. Only add a contrasting
 // backing to icons which would otherwise vanish against this particular button.
 static COLORREF barPlate(int i,int icon,COLORREF ink,COLORREF bg){
-    HBITMAP image=packBitmap(35+i,-1,icon,ink);
+    HBITMAP image=packBitmap(35+i,ip.editor,icon,ink);
     BITMAP bm;
     if(!image||!GetObjectW(image,sizeof(bm),&bm)||!bm.bmBits||bm.bmBitsPixel!=32)return CLR_INVALID;
     int bgLum=(299*GetRValue(bg)+587*GetGValue(bg)+114*GetBValue(bg))/1000;
@@ -130,8 +130,8 @@ static COLORREF barPlate(int i,int icon,COLORREF ink,COLORREF bg){
     return mix(bg,plate<0?RGB(0,0,0):RGB(255,255,255),48);
 }
 static void barIcon(HDC d,int id,int x,int y,int size,BOOL on){
-    COLORREF ink=ui.fg;
-    if(!packBlit(d,35+id,-1,u(x),u(y),u(size),ink,on?255:116))
+    COLORREF ink=ui.ink;
+    if(!packBlit(d,35+id,ip.editor,u(x),u(y),u(size),ink,on?255:116))
         packBlit(d,35+id,1,u(x),u(y),u(size),ink,on?255:116);
 }
 #include "ToolbarDrag.h"

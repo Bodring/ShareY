@@ -1,7 +1,42 @@
 #pragma once
-static void freeDelta(MarkDelta *d){
-    for(int i=0;i<d->count;i++)releaseMark(&d->items[i].m);
+// Imported bitmaps can be shared by duplicates, saved checkpoints and several
+// history entries. Project-owned images never enter ed.images.
+static BOOL imageInUse(void *image,int history){
+    for(int i=0;i<ed.n;i++)if(ed.list[i].image==image)return TRUE;
+    for(int i=0;i<checkpoint.count;i++)if(checkpoint.layers[i].image==image)return TRUE;
+    for(int i=0;i<history;i++){
+        const MarkDelta *d=ed.changes+i;
+        for(int j=0;j<d->count;j++)if(d->items[j].m.image==image)return TRUE;
+    }
+    return FALSE;
+}
+static void releaseUnusedImages(void){
+    for(int i=ed.imageN-1;i>=0;i--){
+        if(imageInUse(ed.images[i],ed.used))continue;
+        ed.freeImage(ed.images[i]);
+        ed.imageBytes-=(UINT64)ed.imageSize[i].cx*ed.imageSize[i].cy*4;
+        int last=--ed.imageN;
+        ed.images[i]=ed.images[last];ed.imageSize[i]=ed.imageSize[last];
+        ed.images[last]=NULL;ed.imageSize[last]=(SIZE){0};
+    }
+}
+static BOOL canAddImage(void){
+    if(ed.imageN==(int)ARRAYSIZE(ed.images))releaseUnusedImages();
+    if(ed.imageN<(int)ARRAYSIZE(ed.images))return TRUE;
+    // The next successful edit discards redo. Do not discard it on cancel
+    // or on a failed import just to make room for a possible new image.
+    if(ed.cursor<ed.used)for(int i=0;i<ed.imageN;i++)
+        if(!imageInUse(ed.images[i],ed.cursor))return TRUE;
+    return FALSE;
+}
+static BOOL freeDelta(MarkDelta *d){
+    BOOL images=FALSE;
+    for(int i=0;i<d->count;i++){
+        if(d->items[i].m.image)images=TRUE;
+        releaseMark(&d->items[i].m);
+    }
     free(d->items);free(d->order);*d=(MarkDelta){0};
+    return images;
 }
 static RECT pickBox(void){
     Mark *m=focusedMark();return m?markLocalBox(m):ed.pick.frame;
@@ -40,7 +75,9 @@ static void setFocusMark(HWND w,int pos){
 static MarkDelta *lastChange(void){return ed.cursor?ed.changes+ed.cursor-1:NULL;}
 static void finishChange(void){if(ed.cursor)lastChange()->after=ed.pick;}
 static void trimRedo(void){
-    while(ed.used>ed.cursor)freeDelta(ed.changes+--ed.used);
+    BOOL images=FALSE;
+    while(ed.used>ed.cursor)images|=freeDelta(ed.changes+--ed.used);
+    if(images)releaseUnusedImages();
 }
 static size_t markBytes(const Mark *m){
     return sizeof(*m)+sizeof(POINT)*(size_t)m->count+(m->text?(wcslen(m->text)+1)*sizeof(WCHAR):0);
@@ -57,14 +94,17 @@ static void pushDelta(MarkDelta d){
     ed.modified=TRUE;ed.repeatKey=0;trimRedo();
     size_t cost=d.cost;
     for(int i=0;i<ed.used;i++)cost+=ed.changes[i].cost;
+    BOOL images=FALSE;
     while(ed.used&&(ed.used>=MARK_HISTORY||cost>64u*1024*1024)){
-        cost-=ed.changes[0].cost;freeDelta(ed.changes);
+        cost-=ed.changes[0].cost;images|=freeDelta(ed.changes);
         memmove(ed.changes,ed.changes+1,(--ed.used)*sizeof(d));
     }
+    if(images)releaseUnusedImages();
     d.before=d.after=ed.pick;
     ed.changes[ed.used++]=d;ed.cursor=ed.used;repaintHistory(shot.early);
 }
 static BOOL recordBatch(const BYTE *mask,BOOL add,BOOL remove){
+    if(add&&remove)return FALSE;
     int n=0;
     for(int i=0;i<MAX_MARKS;i++)if(mask[i])n++;
     if(!n||!ed.changes)return FALSE;
@@ -72,8 +112,10 @@ static BOOL recordBatch(const BYTE *mask,BOOL add,BOOL remove){
     if(!d.items)return FALSE;
     for(int i=0;i<MAX_MARKS;i++)if(mask[i]){
         MarkEntry *e=d.items+d.count++;e->pos=i;
-        if(!add&&(i>=ed.n||!dupMark(&e->m,ed.list+i))){freeDelta(&d);return FALSE;}
-        d.cost+=markBytes(&e->m);
+        // A removal moves the original into the reserved slot after the
+        // whole batch is validated. Only an in-place edit needs a copy.
+        if(!add&&(i>=ed.n||(!remove&&!dupMark(&e->m,ed.list+i)))){freeDelta(&d);return FALSE;}
+        d.cost+=markBytes(remove?ed.list+i:&e->m);
     }
     pushDelta(d);return TRUE;
 }

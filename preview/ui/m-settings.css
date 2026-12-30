@@ -1,0 +1,280 @@
+/* Preferences use the same gutters, surfaces, radio groups and toggles as Capture. */
+#desk .work-page .config-page{max-width:1100px}
+#desk .config-page .page-title .plain{padding-inline:10px}
+#desk .config-page .config-part+.config-part,#desk .config-page :is(.config-intro,.config-about)+.config-part{margin-top:var(--stack)}
+#desk .config-page .config-list{padding-inline:var(--pad)}
+#desk .config-list>:not(:first-child){border-top:1px solid var(--m-stroke)}
+#desk .config-page .config-list :is(.config-row,.config-nav,.pref-toggle){display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:58px;padding:11px 0;border-radius:0;width:100%;text-align:left;color:var(--text);letter-spacing:-.15px;font-size:14px;line-height:1.37;white-space:normal}
+#desk .config-page .config-list small{display:block;margin-top:3px;font-size:12.5px}
+#desk .config-page .config-list .config-nav{gap:12px;position:relative}
+#desk .config-page .config-nav>span{flex:1}
+#desk .config-page .config-nav>svg{width:16px;height:16px;color:var(--m-hint)}
+/* The hover surface fits inside the group and leaves a real inset around labels. */
+#desk .config-page .config-list :is(.config-nav,.pref-toggle){--row-inset:clamp(8px,1.2cqw,11px);width:calc(100% + 2 * var(--row-inset));padding-inline:var(--row-inset);margin-inline:calc(-1 * var(--row-inset))}
+#desk .config-page .config-list>:is(.config-nav,.pref-toggle):not(:first-child),#desk .config-page .config-list .paired .pref-toggle+.pref-toggle{border-top-color:transparent}
+#desk .config-page .config-list>:is(.config-nav,.pref-toggle):not(:first-child)::before{content:"";position:absolute;inset:-1px var(--row-inset) auto;height:1px;background:var(--m-stroke)}
+#desk .config-page .config-list :is(.config-nav,.pref-toggle)::after{content:"";position:absolute;inset:5px 0;border-radius:9px;pointer-events:none;transition:background-color .13s}
+#desk .config-page .config-list :is(.config-nav,.pref-toggle):enabled:hover::after{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#desk .config-page .config-list :is(.config-nav,.pref-toggle):enabled:active::after{background:color-mix(in srgb,var(--accent) 11%,transparent)}
+#desk .config-page .config-list :is(.config-nav,.pref-toggle):focus-visible{outline:none}
+#desk .config-page .config-list :is(.config-nav,.pref-toggle):focus-visible::after{box-shadow:inset 0 0 0 2px var(--accent)}
+#desk .config-row:has(.dest-options)>div:first-child{max-width:54ch}
+#desk .config-row .dest-options button{font-size:13px;padding-inline:12px}
+#desk .config-page .profile-return{margin-top:17px}
+#desk .config-page .profile-return .plain-link{margin-left:-7px;font-size:13px;min-height:35px;color:var(--m-label)}
+#desk .config-page .profile-return .plain-link svg{margin-left:2px}
+#desk .config-page .config-row .binding-name svg{color:var(--m-hint)}
+#desk .binding-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pad)}
+#desk .binding-grid .config-row{min-width:0}
+#desk .binding-grid .keys{flex:none}
+#desk .binding-grid .config-note{max-width:44ch}
+#desk .config-page .config-list .config-row:has(.dest-options){padding-block:17px}
+#desk .work-page .config-page .config-list:has(.dest-options) .config-row small{line-height:1.5}
+#desk .config-page .config-row .switch-group button{white-space:normal}
+#desk .config-list .config-row .keys{align-items:center}
+@container capture (width < 870px){
+ #desk .binding-grid{grid-template-columns:minmax(0,1fr);gap:var(--stack)}
+ #desk .config-page .config-list .config-row:has(.dest-options){flex-direction:column;align-items:flex-start;gap:12px}
+ #desk .config-row:has(.dest-options)>div:first-child{max-width:none}
+ #desk .work-page .config-page .config-list:has(.dest-options) .config-row small{min-height:0}
+}
+#desk .config-page .config-list .pref-toggle{position:relative}
+#desk .config-page .config-list .switch-group button:focus-visible{outline-offset:1px}
+#desk .config-page .config-nav:hover>svg{color:var(--m-labelink)}
+#desk .config-page .page-select{width:200px;max-width:52%}
+#desk .config-page .config-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#desk .config-page .config-presets button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;color:var(--text);gap:3px;min-width:0;text-align:left;white-space:normal;border:1px solid var(--m-stroke);background:var(--m-card);border-radius:var(--r);padding:clamp(13px,1.8cqw,19px)}
+#desk .config-page .config-presets button:hover{background:var(--m-lift);border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+#desk .config-page .config-presets button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 10%,var(--m-card));border-color:var(--accent)}
+#desk .config-page .config-presets button span{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#desk .config-page .config-presets svg{width:16px;height:16px;color:var(--accent);visibility:hidden}
+#desk .config-page .config-presets [aria-pressed=true] svg{visibility:visible}
+#desk .config-page .config-presets b{font-size:14px;font-weight:600}
+#desk .config-page .config-presets small{font-size:12px}
+#desk .config-page .config-intro{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);min-height:178px}
+#desk .config-page .config-sample{position:relative;overflow:hidden;background:var(--m-strip)}
+#desk .config-page .cfg-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#desk .config-page .region-sample .config-sample{container:scene / size}
+#desk .config-page .region-crop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(78cqw,calc(66cqh * var(--shape)));aspect-ratio:var(--shape);border:1.5px solid white;box-shadow:0 0 0 600px rgb(0 0 0 / var(--dim))}
+#desk .config-page .region-crop i{width:6px;height:6px;background:white;box-shadow:0 0 0 1px #15152433;border-radius:1.5px;position:absolute}
+#desk .region-crop i:nth-child(odd){left:-3.5px}
+#desk .region-crop i:nth-child(even){right:-3.5px}
+#desk .region-crop i:nth-child(-n+2){top:-3.5px}
+#desk .region-crop i:nth-child(n+3){bottom:-3.5px}
+#desk .region-crop .sample-cursor{position:absolute;width:18px;height:20px;bottom:13%;right:17%;filter:drop-shadow(0 1px 2px #10132180)}
+#desk .region-crop .sample-mark{position:absolute;width:44%;height:65%;left:24%;top:16%}
+#desk .config-page .intro-text{align-self:center;padding:var(--pad);min-width:0}
+#desk .config-page .intro-text h2{font-size:19px;letter-spacing:-.5px;overflow-wrap:anywhere}
+#desk .config-page .intro-text p{max-width:46ch;margin-top:6px}
+#desk .config-page .video-sample .switch-group:has([data-cfg-quality]){display:grid;grid-template-columns:repeat(4,max-content);max-width:100%;width:fit-content}
+@container (width < 815px){#desk .config-page .video-sample .switch-group:has([data-cfg-quality]){grid-template-columns:1fr 1fr;width:100%}}
+#desk .config-page .intro-text p+.switch-group{margin-top:18px}
+#desk .config-page .intro-text .bar-header{margin-bottom:7px}
+#desk .config-page .file-sample.config-intro{min-height:0;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;padding:var(--pad);gap:var(--pad)}
+#desk .file-sample .file-thumb{position:relative;overflow:hidden;width:clamp(106px,15cqw,162px);aspect-ratio:1.65;min-width:0;border-radius:10px}
+#desk .config-page .file-thumb img{width:100%;height:100%;object-fit:cover}
+#desk .config-page .file-path{display:flex;flex-direction:column;min-width:0}
+#desk .config-page .file-path small{margin-bottom:6px}
+#desk .config-page .file-sample h2{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+#desk .config-page .file-sample h2 span{display:flex;align-items:center;flex-wrap:nowrap;min-width:0;gap:7px;font-size:13px;color:var(--m-label);font-weight:400;letter-spacing:-.14px}
+#desk .config-page .file-sample h2 :is(img,svg){flex:none}
+#desk .config-page .file-sample h2 svg{width:13px;height:13px}
+#desk .config-page .file-sample h2 .trim{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#desk .config-page .file-sample h2>span{white-space:nowrap;overflow:hidden}
+#desk .config-page .file-path .file-folder{min-width:0;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#desk .config-page .config-row>div:first-child{min-width:0}
+#desk .config-page .config-row small.full-path{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:rtl;text-align:left;unicode-bidi:plaintext}
+#desk .file-sample .pcmd{white-space:nowrap}
+#desk .file-sample h2 b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#desk .config-page .storage-main .pcmd{flex:none}
+#desk .config-page .file-sample .file-path h2{gap:8px}
+#desk .config-page .file-sample h2 b{font-size:18px;font-weight:600;letter-spacing:-.45px}
+@container capture (width < 715px){
+ #desk .config-page .file-sample.config-intro{grid-template-columns:minmax(0,1fr) auto}
+ #desk .config-page .file-sample .file-thumb{display:none}
+}
+@container capture (width < 515px){
+ #desk .config-page .file-sample.config-intro{grid-template-columns:minmax(0,1fr);gap:12px}
+ #desk .file-sample .pcmd{justify-self:start}
+ #desk .config-page .file-sample h2 b{font-size:16px}
+}
+#desk .config-page .paired{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--pad) * 2);position:relative}
+#desk .config-page .paired::after{content:"";position:absolute;inset:14px auto 14px 50%;border-right:1px solid var(--m-stroke)}
+#desk .config-page .binding-name{display:flex;align-items:center;gap:12px}
+#desk .config-page .config-meter{display:flex;align-items:center;gap:14px;max-width:56%;width:310px}
+#desk .config-page .config-meter output{min-width:53px;text-align:right;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--m-labelink)}
+#desk .config-meter input{margin:0;padding:0;appearance:none;min-width:48px;flex:1;cursor:pointer;height:29px;background:transparent;border-radius:6px}
+#desk .config-meter input::-webkit-slider-runnable-track{height:5px;background:linear-gradient(to right,var(--accent) var(--progress),color-mix(in srgb,var(--text) 15%,transparent) var(--progress));border-radius:4px}
+#desk .config-meter input::-webkit-slider-thumb{appearance:none;margin-top:-4.5px;width:14px;height:14px;background:var(--accent);border:2px solid var(--m-card);box-shadow:0 0 0 1px var(--accent);border-radius:50%}
+#desk .config-meter input:hover::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 13%,transparent)}
+#desk .config-meter input::-moz-range-progress{background:var(--accent);height:5px}
+#desk .config-meter input::-moz-range-track{background:var(--m-stroke);height:5px}
+#desk .config-meter input::-moz-range-thumb{background:var(--accent);border:2px solid var(--m-card);border-radius:50%}
+#desk .config-page :is(.config-note,.config-credit){margin-top:20px}
+#desk .config-page .config-about{position:relative;padding:clamp(22px,4cqw,42px) var(--pad);display:flex;gap:18px;align-items:center;isolation:isolate;background:var(--m-card)}
+#desk .config-page .config-about::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,var(--m-card) 38%,transparent 94%),var(--about-art) right 46% / 64% auto no-repeat;opacity:.9}
+#desk .config-page .config-about p{max-width:33ch;color:var(--m-label)}
+#desk .config-page .config-note{line-height:1.55;max-width:76ch}
+#desk .config-credit summary{display:list-item;width:fit-content;line-height:1.45;padding:6px 0}
+#desk .config-credit summary:hover{color:var(--text)}
+#desk .config-credit summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+@container capture (width < 650px){
+ #desk .config-page .config-about::before{opacity:.4;background-size:auto,cover}
+ #desk .config-page .config-about p{max-width:24ch}
+}
+#desk .config-page .config-about img{width:36px;height:36px}
+#desk .config-page .config-about h2{font-size:24px;margin:0 0 4px;letter-spacing:-.8px}
+#desk .config-credit summary{font-size:13px;color:var(--m-labelink);cursor:pointer}
+#desk .config-credit pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;font-family:inherit;color:var(--m-hint)}
+@container capture (width < 780px){
+ #desk .config-page .config-presets{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #desk .config-page .config-presets button span{margin-bottom:6px}
+ #desk .config-page .config-intro{grid-template-columns:30% minmax(0,1fr)}
+ #desk .config-page .intro-text .switch-group button{padding-inline:9px}
+}
+@container capture (width < 590px){
+ #desk .config-page .config-intro{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(105px,32cqw,150px) auto}
+ #desk .config-page .paired{display:block}
+ #desk .config-page .paired::after{display:none}
+ #desk .config-page .paired .pref-toggle+.pref-toggle::before{content:"";position:absolute;inset:0 var(--row-inset) auto;height:1px;background:var(--m-stroke)}
+ #desk .config-page .config-list :is(.config-row,.config-nav,.pref-toggle){min-height:51px;gap:12px;font-size:13px}
+ #desk .config-page .config-row:has(.config-meter,.switch-group){flex-direction:column;align-items:flex-start;gap:7px}
+ #desk .config-page .config-meter{width:100%;max-width:100%}
+ #desk .config-page .config-presets{gap:8px}
+ #desk .config-page .config-presets b{font-size:13px}
+ #desk .config-page .config-presets small{font-size:11.5px}
+ #desk .config-page .intro-text .switch-group button{white-space:normal;padding-inline:6px}
+ #desk .config-page .intro-text h2{font-size:16px}
+ #desk .config-page .page-title .plain{margin:0;padding:0 4px}
+}
+@container capture (width < 435px){
+ #desk .config-page .config-row:has(.page-select){flex-direction:column;align-items:flex-start;gap:7px}
+ #desk .config-page .page-select{width:100%;max-width:100%}
+ #desk .config-page .page-title .plain img{display:none}
+ #desk .config-page .config-row .binding-name{gap:7px}
+ #desk .config-page .config-presets button{padding:11px}
+ #desk .config-page .config-row .keys{gap:2px}
+ #desk .config-page .config-row .keys kbd{padding:1px 4px;font-size:11px}
+}
+
+@container capture (width < 515px){
+ #desk .config-page .config-row .dest-options{width:100%;flex-wrap:nowrap}
+ #desk .config-page .config-row .dest-options button{flex:1 1 0;padding:6px 3px;font-size:12px}
+ #desk .config-page .config-row .switch-group:not(.dest-options){max-width:100%}
+ #desk .config-page .config-row .switch-group:not(.dest-options) button{padding:6px 8px}
+ #desk .config-page .config-list :is(.config-nav,.pref-toggle)::after{inset:4px 0}
+ #desk .config-page .config-about{gap:12px}
+ #desk .config-page .config-about h2{font-size:20px}
+ #desk .config-page .config-about p{font-size:12px}
+}
+
+#desk .hdr-sample .config-sample:not(.compare-light) :is(.hdr-labels,.hdr-result){display:none}
+#desk .hdr-sample .hdr-result{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+#desk .hdr-sample .hdr-result::after{content:"";position:absolute;left:50%;inset-block:0;width:1px;background:#ffffffd4}
+#desk .hdr-sample .hdr-labels{position:absolute;inset:auto 10px 10px;display:flex;justify-content:space-between;gap:7px}
+#desk .hdr-sample .hdr-labels span{color:white;line-height:1.3;font-size:11px;background:#0e1020b8;backdrop-filter:blur(8px);padding:4px 7px;border-radius:6px}
+#desk .config-page .pcmd[data-cfg-reset][data-undo=true]{color:var(--m-labelink)}
+#desk .config-page .pcmd[data-cfg-reset]:disabled{opacity:.65;color:var(--m-hint)}
+#desk .config-page .pcmd[data-cfg-reset]:disabled img{filter:grayscale(1)}
+#desk .config-page .config-list .pref-toggle:is(:focus-visible,:hover) span,#desk .config-page .config-list .config-nav:is(:focus-visible,:hover)>*{position:relative;z-index:1}
+
+#desk .config-page .page-title:has(.bind-tabs){flex-wrap:wrap;gap:13px 20px}
+#desk .config-page .bind-tabs{max-width:100%;flex:none}
+#desk .binding-name img{flex:none}
+#desk .binding-grid .keys{gap:4px}
+#desk .binding-grid .keys kbd{line-height:1.2;white-space:nowrap}
+#desk:not(.light) .binding-name img.dark-ink{filter:invert(1) brightness(.95)}
+@container capture (width < 510px){
+ #desk .config-page .bind-tabs{display:grid;grid-template-columns:1.12fr .84fr 1.05fr .89fr;width:100%;gap:1px}
+ #desk .config-page .bind-tabs button{padding-inline:4px;font-size:12px;min-width:0}
+ #desk .binding-grid .config-row{gap:8px;padding-inline:9px}
+ #desk .binding-grid .keys{gap:2px}
+ #desk .binding-grid .keys kbd{min-width:0;padding-inline:4px}
+}
+@container capture (width < 345px){
+ #desk .config-page .bind-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+#desk .bind-standard{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:9px;font-size:13px;line-height:1.35;border-top:1px solid var(--m-stroke)}
+#desk .bind-dialog .bind-standard{min-height:54px;flex-wrap:wrap;gap:6px;margin-top:4px}
+#desk .bind-standard [data-bind=default]{font-size:13px;color:var(--text);padding-inline:12px}
+#desk .bind-standard [data-bind=default]:disabled,#desk .bind-standard [data-bind=default]:disabled+span,
+#desk .bind-standard [data-bind=default]:enabled~small{display:none}
+#desk .bind-dialog .bind-standard small{color:var(--m-hint);font-size:12.5px}
+#desk .bind-standard :is(small,button+span){color:var(--m-hint);font-size:12.5px}
+#desk .bind-dialog .key-hint{min-height:2.9em;line-height:1.45;margin:9px 0 0}
+#desk .bind-dialog .key-entry:focus{outline:none}
+#desk .bind-dialog .key-entry kbd{font-size:15px}
+#desk .bind-legend [data-host=defaults]{font-size:13px}
+#desk .bind-legend{align-items:center;flex-wrap:wrap}
+#desk .binding-grid .binding-edit .keys{flex-wrap:wrap;justify-content:flex-end;max-width:57%;row-gap:4px}
+#desk .binding-grid .binding-edit .keys kbd{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#desk #command-list .find-binding{height:auto;min-height:39px;padding-block:7px}
+#desk #command-list .find-binding .keys{flex-wrap:wrap;justify-content:flex-end;max-width:51%}
+#desk #command-list .find-binding .keys kbd{display:inline-block;padding:2px 4px;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--m-stroke);background:color-mix(in srgb,var(--text) 5%,transparent)}
+#desk #command-list .find-binding>span:not(.keys){line-height:1.33;overflow-wrap:anywhere}
+#desk .command-panel .find-binding>span:not(.keys){min-width:0;white-space:normal;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;flex:1}
+#desk .command-panel .find-binding small{font-size:12px;color:var(--m-hint);line-height:1.35;white-space:normal;margin:0}
+#desk .dialog .dlg-parent{color:var(--m-hint);font-size:12px;margin:0 0 2px;max-width:100%;line-height:17px;padding-inline:0;min-height:20px}
+#desk .dialog .dlg-parent:hover{color:var(--m-labelink);background:transparent}
+#desk .dialog .dlg-parent svg{width:12px;height:12px}
+
+
+/* Setting changes keep a constant right edge. The reset affordance belongs to the row. */
+#desk .setting-line{position:relative;min-width:0}
+#desk .setting-line .pref-toggle>span{min-width:0}
+#desk .setting-line:has(.restore-line:not([hidden])) .pref-toggle>span{padding-right:26px}
+#desk .config-page .restore-line{height:28px;width:28px;display:grid;place-items:center;padding:0;border-radius:7px;visibility:visible;opacity:0;transition:opacity .13s;pointer-events:none;flex:none}
+#desk .config-page .restore-line[hidden]{display:none}
+#desk .setting-line .restore-line{position:absolute;right:43px;top:50%;translate:0 -50%}
+#desk .config-page .config-row .restore-line{float:right;margin:-4px 0 -4px 5px}
+#desk .config-page :is(.config-row,.setting-line):is(:focus-within,:hover) .restore-line{opacity:.82;pointer-events:auto}
+#desk .config-page :is(.config-row,.setting-line) .restore-line:is(:focus-visible,:hover){opacity:1;background:var(--m-lift)}
+#desk .config-page .restore-line:focus-visible{outline:2px solid var(--accent)}
+@media (hover:none){#desk .config-page .restore-line{opacity:.8;pointer-events:auto}}
+@container capture (width<660px){#desk .config-page .paired .setting-line+.setting-line{border-top:1px solid var(--m-stroke)}}
+#desk #notice:not([hidden]){display:flex;align-items:center;gap:15px;padding:9px 15px;line-height:1.45;bottom:19px;min-height:40px;max-width:min(502px,calc(100% - 48px));width:max-content;background:var(--menu-paper);color:var(--text);border:1px solid var(--edge);box-shadow:0 6px 24px #0002,0 2px 5px #0001;border-radius:10px;backdrop-filter:blur(26px)}
+#desk #notice span{overflow-wrap:anywhere;min-width:0}
+#desk #notice:has(button){pointer-events:auto;padding:6px 7px 6px 14px}
+#desk #notice button{padding:6px 10px;background:var(--sel);color:var(--m-labelink);font-weight:600;flex:none}
+#desk #notice button:hover{background:var(--m-lift)}
+#desk:has(.shade) #notice{display:none}
+
+
+#desk .config-list details.config-more{background:none;padding:0;margin:0}
+#desk .config-more>summary{display:flex;align-items:center;gap:10px;min-height:58px;padding:11px 0;cursor:pointer;list-style:none;line-height:1.37;font-size:14px;letter-spacing:-.15px}
+#desk .config-more>summary small{font-size:12.5px;color:var(--m-hint)}
+#desk .config-more>summary svg{width:15px;height:15px;flex:none;stroke:var(--m-label);transition:transform .14s}
+#desk .config-more[open]>summary svg{transform:rotate(90deg)}
+#desk .config-more>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+#desk .config-more>:not(summary){border-top:1px solid var(--m-stroke)}
+
+
+/* Post-capture feedback. Each monitor quadrant is a hit target. */
+#desk .sample-panel{display:grid;grid-template-columns:minmax(140px,.82fr) minmax(278px,1.4fr);gap:clamp(20px,4cqw,46px);padding:22px 0;align-items:center}
+#desk .sample-display{display:grid;gap:6px;justify-items:center;color:var(--m-hint)}
+#desk .sample-desk{display:grid;position:relative;grid-template-columns:1fr 1fr;aspect-ratio:1.74;width:min(100%,212px);border-radius:10px;border:2px solid color-mix(in srgb,var(--m-hint) 45%,transparent);padding:2px 2px 10px;background:linear-gradient(152deg,var(--m-frame),color-mix(in srgb,var(--accent) 14%,var(--m-frame)))}
+#desk .sample-desk:after{content:"";position:absolute;inset:auto 3px 3px;height:5px;background:color-mix(in srgb,var(--text) 12%,transparent);border-radius:2px 2px 6px 6px}
+#desk .sample-desk button{padding:5px;justify-content:start;align-items:start;margin:0;border-radius:6px}
+#desk .sample-desk button:nth-of-type(even){justify-content:end}
+#desk .sample-desk button:nth-of-type(n+3){align-items:end}
+#desk .sample-desk button i{width:var(--sample);aspect-ratio:1.4;background:color-mix(in srgb,var(--text) 15%,transparent);border:1px solid color-mix(in srgb,var(--text) 13%,transparent);border-radius:4px}
+#desk .sample-desk button[aria-pressed=true] i{background:var(--accent);box-shadow:0 1px 6px #15141c33}
+#desk .sample-desk button:hover i{border-color:var(--accent)}
+#desk .sample-desk button:focus-visible{outline:2px solid var(--accent)}
+#desk .sample-settings{min-width:0;display:grid;gap:12px}
+#desk .sample-settings b{font-size:14px;font-weight:600}
+#desk .sample-settings .switch-group{max-width:100%;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#desk .sample-settings .switch-group button{padding-inline:5px;font-size:13px}
+#desk .sample-settings .config-meter{width:100%;max-width:none}
+@container capture (width<560px){#desk .sample-panel{grid-template-columns:1fr;gap:12px;padding:14px 0}#desk .sample-settings .switch-group button{font-size:12px}}
+
+/* Classic links stay subordinate to the disclosure title. */
+#desk .config-page .config-list [data-group=classicTools][open]{padding-bottom:7px}
+#desk .config-page .config-list [data-group=classicTools] .config-nav{
+ margin-inline:0;width:100%;border-top:0;padding-block:9px;padding-inline:25px 10px;
+ gap:10px;min-height:50px;font-size:13px
+}
+#desk .config-page .config-list [data-group=classicTools] .config-nav::after{inset:1px 0}
+#desk .config-page .config-list [data-group=classicTools] .config-nav small{font-size:12px}
+#desk .config-page .config-list [data-group=classicTools][open]>summary small{display:none}

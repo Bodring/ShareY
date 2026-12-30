@@ -22,7 +22,7 @@ try {
 }finally{Pop-Location}
 Push-Location $Folder
 try{
-    $null=New-Item -ItemType HardLink -Path "$Folder\ffmpeg.exe" -Target $encoder
+    Copy-Item -LiteralPath $encoder -Destination "$Folder\ffmpeg.exe" -ErrorAction Stop
     $runner='"'+(Join-Path $Engine 'LiteCapture.exe')+'"'
     $checks=foreach($id in 'basic',0,1,2,3,4){
         $name=if($id -eq 'basic'){'basic'}else{"audio$id"}

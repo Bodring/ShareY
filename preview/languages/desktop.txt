@@ -1,0 +1,28 @@
+Авто · PNG / JPEG|Auto · PNG / JPEG|Auto · PNG / JPEG|Auto · PNG / JPEG|Auto · PNG / JPEG|自动 · PNG / JPEG
+Качество и сжатие|Quality and compression|Qualität und Komprimierung|Calidad y compresión|Qualité et compression|质量与压缩
+Открыть проект|Open project|Projekt öffnen|Abrir proyecto|Ouvrir un projet|打开项目
+Расширение|Browser extension|Browsererweiterung|Extensión|Extension|浏览器扩展
+Снимок в буфере|Image on clipboard|Bild in der Zwischenablage|Imagen en el portapapeles|Image du presse-papiers|剪贴板中的图片
+Вид окна|Window layout|Fensterlayout|Diseño de ventana|Disposition de la fenêtre|窗口布局
+Время показа|Display time|Anzeigedauer|Tiempo de visualización|Durée d’affichage|显示时间
+Другая копия ShareY|Another copy of ShareY|Andere ShareY-Kopie|Otra copia de ShareY|Autre copie de ShareY|另一份 ShareY
+Звук завершения|Completion sound|Abschlusston|Sonido al terminar|Son de fin|完成提示音
+Звук затвора|Shutter sound|Auslöseton|Sonido del obturador|Son de l’obturateur|快门声
+Здесь появится первый снимок.|Your first capture will appear here.|Die erste Aufnahme erscheint hier.|La primera captura aparecerá aquí.|La première capture apparaîtra ici.|首张截图会显示在此处。
+История|History|Verlauf|Historial|Historique|历史记录
+История выключена.|History is off.|Verlauf ist deaktiviert.|Historial desactivado.|Historique désactivé.|历史记录已关闭。
+Миниатюра после захвата|Thumbnail after capture|Vorschau nach der Aufnahme|Miniatura tras capturar|Aperçu après capture|截图后显示缩略图
+Не подключено|Not connected|Nicht verbunden|Sin conexión|Non connecté|未连接
+Ошибка|Error|Fehler|Error|Erreur|错误
+Перемещать панель инструментов|Move the toolbar automatically|Werkzeugleiste automatisch verschieben|Mover la barra automáticamente|Déplacer automatiquement la barre|自动移动工具栏
+Пипетка и HDR|Color picker and HDR|Pipette und HDR|Cuentagotas y HDR|Pipette et HDR|取色器与 HDR
+Подключить расширение|Connect extension|Erweiterung verbinden|Conectar extensión|Connecter l’extension|连接扩展
+Показывать клики|Show clicks|Klicks anzeigen|Mostrar clics|Afficher les clics|显示点击
+Сочетание занято другой программой|Another app is using this shortcut|Tastenkürzel von anderer App belegt|Otra aplicación usa este atajo|Raccourci utilisé par une autre application|快捷键已被其他程序占用
+Формат цвета|Color format|Farbformat|Formato del color|Format de couleur|颜色格式
+Файл изменён или перемещён.|The file has changed or moved.|Die Datei wurde geändert oder verschoben.|Se ha modificado o movido el archivo.|Le fichier a été modifié ou déplacé.|文件已更改或移动。
+Не удалось выполнить действие.|The action failed.|Aktion fehlgeschlagen.|No se pudo realizar la acción.|Échec de l’action.|操作失败。
+Нет доступа к файлу или папке.|Access to the file or folder was denied.|Kein Zugriff auf Datei oder Ordner.|Acceso al archivo o carpeta denegado.|Accès au fichier ou dossier refusé.|无法访问文件或文件夹。
+Файл скопирован|File copied|Datei kopiert|Archivo copiado|Fichier copié|文件已复制
+Выберите доступную локальную папку вне каталога программы.|Choose an accessible folder outside the application directory.|Wählen Sie einen lokalen Ordner außerhalb des Programmordners.|Elija una carpeta local fuera de la carpeta del programa.|Choisissez un dossier local hors du dossier de l’application.|选择程序目录外的本地文件夹。
+Откройте этот файл в редакторе.|Open this file in the editor.|Öffnen Sie diese Datei im Editor.|Abra el archivo en el editor.|Ouvrez ce fichier dans l’éditeur.|请在编辑器中打开此文件。

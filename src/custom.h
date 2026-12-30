@@ -43,12 +43,12 @@ static void extraControls(void){
     for(int i=0;i<9;i++){
         WCHAR name[20];item(8,CAPSTYLE+i,customText(OPT+CAPTION_OPT,i,name),0,0,200,46,-1);
     }
-    item(8,OPT+HEAD_HEIGHT,T(236),836,397,140,32,-1);
-    item(8,OPT+HEAD_SIZE,T(237),836,441,140,32,-1);
-    toggle(8,HEAD_SIDE,T(238),486);
-    toggle(8,SHOW_LOGO,T(239),579);
-    toggle(8,SHOW_TITLE,T(240),623);
-    toggle(8,HEAD_CENTER,T(241),667);
+    item(8,OPT+HEAD_HEIGHT,T(236),836,389,140,32,-1);
+    item(8,OPT+HEAD_SIZE,T(237),836,429,140,32,-1);
+    toggle(8,HEAD_SIDE,T(238),470);
+    toggle(8,SHOW_LOGO,T(239),590);
+    toggle(8,SHOW_TITLE,T(240),630);
+    toggle(8,HEAD_CENTER,T(241),670);
     item(8,RESET_TITLE,T(242),786,66,190,30,-1);
 }
 typedef struct {int height,width,base,fold,nav,navWidth,logo,title,end;BOOL showName;} HeadLayout;
@@ -80,10 +80,14 @@ static int headIndex(int id){
     return id==CLOSEBTN?0:id==MINBTN?1:2;
 }
 static BOOL headerChild(int id){
-    return (id>=MINBTN&&id<=CLOSEBTN)||id==NAVBACK||id==NAVFORWARD||id==SIDEBAR_FOLD;
+    return id==OPEN_PALETTE||(id>=MINBTN&&id<=CLOSEBTN)||id==NAVBACK||id==NAVFORWARD||id==SIDEBAR_FOLD;
 }
 static void customPosition(Item *p,HeadLayout a,int *x,int *y){
     int id=p->id;
+    if(id==OPEN_PALETTE){
+        p->cx=76;p->cy=min(27,a.height-6);
+        *x=a.end-86;*y=(a.height-p->cy)/2;return;
+    }
     if(id==NAVBACK||id==NAVFORWARD||id==SIDEBAR_FOLD){
         
         *x=id==SIDEBAR_FOLD?a.fold:a.nav+(id==NAVBACK?0:a.navWidth+2);
@@ -93,6 +97,7 @@ static void customPosition(Item *p,HeadLayout a,int *x,int *y){
     }
 }
 static void headerText(HDC d,HeadLayout a,int widthAvailable,BOOL sample){
+    if(!sample)a.end-=86;
     // The logo and caption belong to the draggable title bar, with no
     // focusable child, hover highlight, tooltip or menu command.
     if(ui.edit.v[SHOW_LOGO]){
@@ -163,6 +168,7 @@ static void paintCaption(HDC dc,int id,int w,int h,BOOL hover){
     captionGlyph(dc,id,w,h,hover,ui.edit.v[CAPTION_OPT],ui.edit.v[HEAD_SIZE]);
 }
 static void resetHeader(void){
+    ui.edit.theme.unified=FALSE;
     ui.edit.v[CAPTION_OPT]=0;
     for(int k=HEAD_HEIGHT;k<=HEAD_CENTER;k++)ui.edit.v[k]=meta[k].def;
 }

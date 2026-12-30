@@ -12,3 +12,10 @@ static inline uint32_t syScreenSurfaceBytes(int32_t width,int32_t height,int32_t
 static inline uint32_t syScreenFrameBytes(int32_t width,int32_t height){
     return syScreenSurfaceBytes(width,height,4);
 }
+// A RECT can span the signed coordinate boundary on a virtual desktop.
+// Validate the differences before using them as signed GDI dimensions.
+static inline uint32_t syScreenRectBytes(int32_t left,int32_t top,int32_t right,int32_t bottom){
+    int64_t width=(int64_t)right-left,height=(int64_t)bottom-top;
+    if(width<=0||height<=0||width>INT32_MAX||height>INT32_MAX)return 0;
+    return syScreenFrameBytes((int32_t)width,(int32_t)height);
+}

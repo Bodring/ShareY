@@ -1,0 +1,74 @@
+Все темы|All themes|Alle Designs|Todos los temas|Tous les thèmes|所有主题
+Общие цвета|Shared colors|Gemeinsame Farben|Colores compartidos|Couleurs communes|共用颜色
+Менять цвета сразу в светлом и тёмном режимах.|Apply colors to both light and dark modes.|Farben für beide Modi ändern.|Cambiar los colores en ambos modos.|Changer les couleurs dans les deux modes.|同时更改浅色和深色模式的颜色。
+Перенос оформления|Transfer appearance|Design übertragen|Transferir apariencia|Transférer l’apparence|迁移外观
+Общая тема и акцент для обеих схем|Use the same theme and accent for both modes|Gleiches Design und gleiche Akzentfarbe für beide Modi|Usar el mismo tema y acento en ambos modos|Même thème et même couleur d’accentuation pour les deux modes|两种模式使用同一主题和强调色
+Тёмная|Dark|Dunkel|Oscuro|Sombre|深色
+Светлая|Light|Hell|Claro|Clair|浅色
+Сохранить тему|Save theme|Design speichern|Guardar tema|Enregistrer le thème|保存主题
+Такое название уже есть. Можно заменить цвета или создать отдельную копию.|This name is in use. Update the colors or save a copy.|Name bereits vergeben. Farben aktualisieren oder Kopie speichern.|El nombre ya existe. Actualiza los colores o guarda una copia.|Ce nom existe déjà. Remplacez les couleurs ou créez une copie.|名称已存在。请更新颜色或保存副本。
+Удалить тему?|Delete theme?|Design löschen?|¿Eliminar tema?|Supprimer le thème ?|删除主题？
+Текст плохо различим. Нужен контраст 4,5 ∶ 1 или выше.|Text is hard to read. Use a contrast ratio of at least 4.5 ∶ 1.|Text schwer lesbar. Ein Kontrast von mindestens 4,5 ∶ 1 ist erforderlich.|El texto se lee mal. El contraste debe ser de al menos 4,5 ∶ 1.|Le texte est peu lisible. Utilisez un contraste d’au moins 4,5 ∶ 1.|文字难以辨认。对比度至少应为 4.5 ∶ 1。
+Введите три или шесть цифр HEX, например #A8F или #AA88FF.|Enter a 3- or 6-digit HEX code such as #A8F or #AA88FF.|3 oder 6 Hex-Ziffern eingeben, z. B. #A8F oder #AA88FF.|Introduce 3 o 6 dígitos HEX, como #A8F o #AA88FF.|Saisissez 3 ou 6 chiffres HEX, par exemple #A8F ou #AA88FF.|请输入 3 或 6 位十六进制颜色值，例如 #A8F 或 #AA88FF。
+Удалить из моих тем|Remove from my themes|Aus meinen Designs entfernen|Quitar de mis temas|Retirer de mes thèmes|从我的主题中移除
+Моя тема|My theme|Mein Design|Mi tema|Mon thème|我的主题
+Скопировать HEX|Copy HEX|HEX kopieren|Copiar HEX|Copier le code HEX|复制 HEX
+Выбрать цвет с экрана|Pick color from screen|Farbe vom Bildschirm wählen|Elegir color de la pantalla|Prélever une couleur à l’écran|从屏幕取色
+Мои темы|My themes|Meine Designs|Mis temas|Mes thèmes|我的主题
+Создать тему|Create theme|Design erstellen|Crear tema|Créer un thème|创建主题
+Создать|Create|Erstellen|Crear|Créer|创建
+Обе схемы появятся в списке «Мои темы» после нажатия «Готово».|Both modes will appear in My themes when you select Done.|Beide Modi erscheinen nach „Fertig“ unter „Meine Designs“.|Ambos modos se mostrarán en Mis temas al pulsar Listo.|Les deux modes apparaîtront dans Mes thèmes une fois la configuration terminée.|点击“完成”后，两种模式都会出现在“我的主题”中。
+Сохранить копию|Save a copy|Kopie speichern|Guardar copia|Enregistrer une copie|保存副本
+Удалить|Delete|Löschen|Eliminar|Supprimer|删除
+Подобрать цвета|Fix contrast|Kontrast anpassen|Ajustar colores|Ajuster les couleurs|调整对比度
+На этом экране помещается|Fits this display at|Auf diesem Bildschirm bis|En esta pantalla hasta|Sur cet écran jusqu’à|本屏幕可用
+Язык интерфейса|Language|Sprache|Idioma|Langue|界面语言
+Вернуть 100% · Alt + 0|Reset to 100% · Alt + 0|Auf 100 % zurücksetzen · Alt + 0|Volver al 100 % · Alt + 0|Rétablir 100 % · Alt + 0|恢复到 100% · Alt + 0
+Уменьшить масштаб|Zoom out|Verkleinern|Alejar|Zoom arrière|缩小
+Масштаб интерфейса|Interface scale|Skalierung|Escala de interfaz|Échelle de l’interface|界面缩放
+Увеличить масштаб|Zoom in|Vergrößern|Acercar|Zoom avant|放大
+Вернуть 100%|Reset to 100%|Auf 100 %|Volver al 100 %|Rétablir 100 %|恢复到 100%
+Снимки и записи экрана|Screenshots and recordings|Screenshots und Videos|Capturas y grabaciones|Captures et vidéos|截图与录屏
+Северное сияние · декабрь 2026.png|Northern Lights · December 2026.png|Nordlicht · Dezember 2026.png|Aurora boreal · diciembre de 2026.png|Aurore boréale · décembre 2026.png|极光 · 2026年12月.png
+Пользовательский набор доступен в классическом окне. В Preview показан классический набор.|Open the classic window to use your custom set. Preview shows Classic icons.|Eigene Symbole sind im klassischen Fenster verfügbar. Preview zeigt klassische Symbole.|El conjunto personal está disponible en la ventana clásica. Preview muestra el clásico.|Votre jeu personnalisé est disponible dans la fenêtre classique. Preview affiche le jeu classique.|自定义图标集在经典窗口中可用。预览版显示经典图标。
+Windows · Segoe использует линейные замены для фигур, части инструментов разметки и команд без системного символа.|Windows · Segoe uses outline icons for shapes, some annotation tools and actions without a system symbol.|Windows · Segoe verwendet für Formen, einige Werkzeuge und Befehle ohne Systemsymbol Kontursymbole.|Windows · Segoe usa iconos lineales para formas, algunas anotaciones y acciones sin símbolo del sistema.|Windows · Segoe utilise des icônes filaires pour les formes, certains outils et les commandes sans symbole système.|Windows · Segoe 为形状、部分标注工具及没有系统符号的命令使用线性图标。
+Компоновка окна|Window layout|Fensterlayout|Diseño de la ventana|Disposition de la fenêtre|窗口布局
+Цветовая тема|Color theme|Farbdesign|Tema de color|Thème de couleur|配色主题
+Цвет акцента|Accent color|Akzentfarbe|Color de acento|Couleur d’accentuation|强调色
+Подсветка области|Region highlight|Bereich hervorheben|Resaltar región|Surbrillance de zone|区域高亮
+Компоновка окна, тема и цвет акцента.|Window layout, theme and accent color.|Fensterlayout, Design und Akzentfarbe.|Diseño, tema y color de acento.|Disposition, thème et couleur d’accentuation.|窗口布局、主题和强调色。
+Оформление не удалось записать в профиль Preview.|Could not save appearance to the Preview profile.|Darstellung konnte nicht im Preview-Profil gespeichert werden.|No se pudo guardar el aspecto en el perfil de Preview.|Impossible d’enregistrer l’apparence dans le profil Preview.|无法将外观保存到预览版配置。
+Рабочая область с отступами|Inset workspace|Arbeitsfläche mit Rand|Área con márgenes|Espace de travail en retrait|带边距的工作区
+Колонка|Column|Spalte|Columna|Colonne|分栏
+Меню во всю высоту окна|Full-height sidebar|Menü in voller Höhe|Menú de altura completa|Menu sur toute la hauteur|通高侧栏
+Отдельное меню|Floating sidebar|Freies Menü|Menú flotante|Menu flottant|独立侧栏
+Панель под общей шапкой|Sidebar below the title bar|Menü unter der Titelleiste|Menú bajo el título|Menu sous la barre de titre|标题栏下方的侧栏
+Сиреневый|Lilac|Flieder|Lila|Lilas|淡紫色
+Синий|Blue|Blau|Azul|Bleu|蓝色
+Бирюзовый|Teal|Türkis|Turquesa|Turquoise|青色
+Зелёный|Green|Grün|Verde|Vert|绿色
+Янтарный|Amber|Bernstein|Ámbar|Ambre|琥珀色
+Коралловый|Coral|Koralle|Coral|Corail|珊瑚色
+Розовый|Pink|Rosa|Rosa|Rose|粉色
+Режим интерфейса|Appearance mode|Darstellungsmodus|Modo de interfaz|Mode d’apparence|界面模式
+Только рамка|Outline|Nur Rahmen|Solo borde|Contour|仅边框
+Рамка и фон|Outline and fill|Mit Hintergrund|Borde y fondo|Contour et fond|边框和背景
+Сохранить оформление?|Save appearance?|Darstellung speichern?|¿Guardar aspecto?|Enregistrer l’apparence ?|保存外观？
+Остаться|Stay|Bleiben|Quedarme|Rester|留在此页
+Акцент, фон и текст|Accent, background and text|Akzent, Hintergrund und Text|Acento, fondo y texto|Accent, fond et texte|强调色、背景和文字
+Связать день и ночь|Link light and dark modes|Hell und Dunkel koppeln|Vincular claro y oscuro|Lier les modes clair et sombre|关联深色和浅色模式
+Своя палитра…|Custom colors…|Eigene Farben…|Personalizar…|Personnaliser…|自定义颜色…
+При наведении на «Снимок области»|When hovering over Capture region|Beim Zeigen auf „Bereich“|Al pasar por Capturar región|Au survol de Capturer une zone|悬停在区域截图上时
+Изменения будут видны во всех разделах ShareY.|Changes apply throughout ShareY.|Änderungen gelten in ganz ShareY.|Los cambios se aplican a todo ShareY.|Les changements s’appliquent à tout ShareY.|更改将应用于整个 ShareY。
+Поиск команд, настроек и файлов|Search commands, settings and files|Befehle, Optionen und Dateien suchen|Buscar comandos, ajustes y archivos|Commandes, réglages et fichiers|搜索命令、设置和文件
+Поиск команд и файлов|Search commands and files|Befehle und Dateien suchen|Buscar comandos y archivos|Commandes et fichiers|搜索命令和文件
+В режиме «Только буфер» формат файла недоступен.|File format is unavailable in Clipboard only mode.|Bei „Nur Zwischenablage“ ist kein Dateiformat nötig.|El formato de archivo no está disponible al usar solo el portapapeles.|Le format est indisponible en mode Presse-papiers uniquement.|仅复制到剪贴板时无法选择文件格式。
+Предпросмотр захвата|Capture preview|Aufnahmevorschau|Vista previa de captura|Aperçu de capture|截图预览
+Удерживайте кнопку или пробел, чтобы увидеть исходное оформление|Hold this button or Space to see the original appearance|Taste oder Leertaste gedrückt halten, um das Original zu sehen|Mantén pulsado el botón o la barra espaciadora para ver el aspecto original|Maintenez ce bouton ou Espace pour voir l’apparence initiale|按住此按钮或空格键查看原始外观
+Подписи|Labels|Beschriftungen|Etiquetas|Libellés|标签
+Только логотип|Logo only|Nur Logo|Solo logotipo|Logo seul|仅徽标
+Заголовок окна|Window title|Fenstertitel|Título de la ventana|Titre de la fenêtre|窗口标题
+Сбросить оформление|Reset appearance|Zurücksetzen|Restablecer aspecto|Réinitialiser|重置外观
+Шрифт интерфейса|Interface font|Schriftart|Fuente de interfaz|Police de l’interface|界面字体
+До|Before|Vorher|Antes|Avant|之前
+Выделить|Select|Auswählen|Seleccionar|Sélectionner|选择

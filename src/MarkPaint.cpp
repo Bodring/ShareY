@@ -69,17 +69,87 @@ static DWORD mean(const MarkCanvas &s,RECT r){
     if(!n)return 0xff000000;
     return rgb((unsigned)((red+n/2)/n),(unsigned)((green+n/2)/n),(unsigned)((blue+n/2)/n));
 }
-// A large smart eraser can span many repaint tiles. The original pixels are
-// immutable for exactly one capture; never keep the samples across sessions.
-struct Average {const DWORD *frame;int stride;RECT area;DWORD value;};
-static Average averages[16];
-static unsigned averageSlot;
-static DWORD eraserColor(const MarkCanvas &s,RECT b){
-    for(const auto &v:averages)
-        if(v.frame==s.source&&v.stride==s.sourceW&&EqualRect(&v.area,&b))return v.value;
-    Average &v=averages[averageSlot++%16];
-    v={s.source,s.sourceW,b,mean(s,b)};
-    return v.value;
+// Reconstruct from opposing borders of the immutable frame. Perpendicular
+// changes that line up on both borders are likely a stroke or divider. They
+// should cross the entire patch rather than fading at its centre.
+static int channelDistance(DWORD a,DWORD b){
+    int d=0;
+    for(int shift=0;shift<=16;shift+=8)d=hi(d,abs(int((a>>shift)&255)-int((b>>shift)&255)));
+    return d;
+}
+struct RepairSpan {
+    DWORD a,b;
+    int confidence;
+    bool through;
+};
+static RepairSpan repairSpan(const MarkCanvas &s,RECT b,int index,bool horizontal){
+    int nearSide=(horizontal?b.left:b.top)-1,farSide=horizontal?b.right:b.bottom;
+    int limit=horizontal?s.sourceW:s.sourceH;
+    int start=horizontal?b.top:b.left,end=horizontal?b.bottom:b.right;
+    auto read=[&](int pos,int step){
+        return horizontal?*sample(s,pos,step):*sample(s,step,pos);
+    };
+    if(nearSide<0&&farSide>=limit)return {0,0,0,false};
+    if(nearSide<0||farSide>=limit){
+        DWORD edge=read(nearSide<0?farSide:nearSide,index);
+        return {edge,edge,3,false};
+    }
+    DWORD first=read(nearSide,index),last=read(farSide,index);
+    int error=channelDistance(first,last);
+    bool through=false;
+    for(int k=-1;k<=1;k+=2){
+        int next=index+k;
+        if(next<start||next>=end)continue;
+        DWORD n1=read(nearSide,next),n2=read(farSide,next);
+        if(error<32&&channelDistance(n1,n2)<32&&channelDistance(first,n1)>40&&channelDistance(last,n2)>40)
+            through=true;
+    }
+    return {first,last,4+1536/(8+error),through};
+}
+static DWORD repairColor(RepairSpan span,int position,int length){
+    if(span.a==span.b)return span.a|0xff000000u;
+    unsigned t=unsigned((int64_t(position+1)*255+length/2)/(length+1));
+    return mixPixels(span.a,span.b,t);
+}
+static bool repair(const MarkCanvas &s,RECT box,RECT dst){
+    const int width=box.right-box.left,height=box.bottom-box.top;
+    const int columns=dst.right-dst.left;
+    // A full-image selection has no context. Use one flat background from
+    // the outer corners. Erasing is cosmetic, never a privacy operation.
+    if(width==s.sourceW&&height==s.sourceH){
+        DWORD a=mixPixels(*sample(s,0,0),*sample(s,width-1,0),128);
+        DWORD b=mixPixels(*sample(s,0,height-1),*sample(s,width-1,height-1),128);
+        DWORD bg=mixPixels(a,b,128);
+        for(int y=dst.top;y<dst.bottom;y++)for(int x=dst.left;x<dst.right;x++)*pixel(s,x,y)=bg;
+        return true;
+    }
+    RepairSpan *vertical=(RepairSpan*)malloc(sizeof(RepairSpan)*size_t(columns));
+    if(!vertical)return false;
+    for(int i=0;i<columns;i++)vertical[i]=repairSpan(s,box,dst.left+i,false);
+    for(int y=dst.top;y<dst.bottom;y++){
+        DWORD *dest=pixel(s,dst.left,y);
+        RepairSpan across=repairSpan(s,box,y,true);
+        int dy=lo(24,lo(y-box.top+1,box.bottom-y));
+        for(int i=0;i<columns;i++){
+            int x=i+dst.left;
+            RepairSpan down=vertical[i];
+            if(across.through&&!down.through)dest[i]=repairColor(across,x-box.left,width);
+            else if(down.through&&!across.through)dest[i]=repairColor(down,y-box.top,height);
+            else{
+                int dx=lo(24,lo(x-box.left+1,box.right-x));
+                int wh=across.confidence*dy,wv=down.confidence*dx;
+                // A continuous cross-axis slope is more reliable than
+                // extrapolation from one side when clipped by a screen edge.
+                if(wh&&wv){
+                    if(across.confidence==3)wh=0;
+                    else if(down.confidence==3)wv=0;
+                }
+                DWORD h=repairColor(across,x-box.left,width),v=repairColor(down,y-box.top,height);
+                dest[i]=mixPixels(h,v,(wv*255+(wh+wv)/2)/(wh+wv));
+            }
+        }
+    }
+    free(vertical);return true;
 }
 static void fillBlock(const MarkCanvas &s,RECT b,DWORD shade){
     for(int y=b.top;y<b.bottom;++y){
@@ -168,9 +238,7 @@ static bool effect(const MarkCanvas &s,const Mark &m,RECT r,RECT bounds,bool ren
             for(int x=x0;x<x1;++x,++src,++dst)*dst=mixPixels(*dst,*src,a);
         }
     }else if(m.tool==18){
-        // A rendered crop has its own transient pixels. Its address can be
-        // reused between exports, unlike the immutable preview framebuffer.
-        fillBlock(s,d,rendered?mean(s,box):eraserColor(s,box));
+        return repair(s,box,d);
     }else if(m.tool==19){
         blur(s,box,d,amount);
     }else if(m.tool==20){
@@ -638,7 +706,6 @@ BOOL markPaintStart(void){
     return Gdiplus::GdiplusStartup(&gdipToken,&input,nullptr)==Gdiplus::Ok;
 }
 void markPaintStop(void){
-    memset(averages,0,sizeof(averages));
     for(auto &v:faces){free(v.pixels);v={};}
     if(gdipToken){Gdiplus::GdiplusShutdown(gdipToken);gdipToken=0;}
 }
@@ -685,6 +752,19 @@ BOOL markTextCaret(const Mark *m,int index,RECT *caret){
     return TRUE;
 }
 static BOOL paintVector(const MarkCanvas &s,const Mark *m,RECT box,const RECT *area){
+    // A fully opaque square mask never blends the original along its edges.
+    // Round outwards when a dense source is scaled relative to the editor.
+    if(m->tool==5&&!m->angle&&!m->style.radius&&!m->style.width&&m->style.fillAlpha==255){
+        RECT view=area?*area:RECT{s.x,s.y,s.x+s.w,s.y+s.h},hit;
+        if(!IntersectRect(&hit,&view,&box))return TRUE;
+        int w=view.right-view.left,h=view.bottom-view.top;
+        int x0=int(int64_t(hit.left-view.left)*s.w/w),y0=int(int64_t(hit.top-view.top)*s.h/h);
+        int x1=int((int64_t(hit.right-view.left)*s.w+w-1)/w),y1=int((int64_t(hit.bottom-view.top)*s.h+h-1)/h);
+        COLORREF fill=m->style.fill;
+        DWORD value=rgb(GetRValue(fill),GetGValue(fill),GetBValue(fill));
+        for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++)s.pixels[size_t(y)*s.w+x]=value;
+        return TRUE;
+    }
     if(!markPaintStart())return FALSE;
     Gdiplus::Bitmap tile(s.w,s.h,4*s.w,PixelFormat32bppRGB,(BYTE*)s.pixels);
     if(tile.GetLastStatus()!=Gdiplus::Ok)return FALSE;
@@ -707,6 +787,36 @@ static BOOL paintVector(const MarkCanvas &s,const Mark *m,RECT box,const RECT *a
     }
     return draw(g,*m,box);
 }
+// GDI+ rounds a rotated path in single precision after translating to the
+// destination. Giving each repaint a different origin changes some edge
+// coverage. Keep the raster origin tied to the mark for preview AND export.
+// Only touched cells are allocated, independent of the area of a 4K desktop.
+static BOOL stableVector(const MarkCanvas &s,const Mark *m,RECT box){
+    if(!m->angle)return paintVector(s,m,box,nullptr);
+    RECT extent=turnedBox(box,m->angle);
+    int margin=hi(28,clamp(m->style.width,0,40)*(m->tool==8?4:1)+8);
+    InflateRect(&extent,margin,margin);
+    RECT clip={s.x,s.y,s.x+s.w,s.y+s.h},overlap;
+    if(!IntersectRect(&overlap,&clip,&extent))return TRUE;
+    constexpr int step=512,halo=4;
+    int w=lo(step,extent.right-extent.left)+2*halo;
+    int h=lo(step,extent.bottom-extent.top)+2*halo;
+    MarkCanvas tile=s;tile.w=w;tile.h=h;
+    tile.pixels=(DWORD*)calloc(size_t(w)*h,sizeof(DWORD));
+    if(!tile.pixels)return FALSE;
+    BOOL ok=TRUE;
+    int left=extent.left+(overlap.left-extent.left)/step*step;
+    int top=extent.top+(overlap.top-extent.top)/step*step;
+    for(int y=top;ok&&y<overlap.bottom;y+=step)for(int x=left;ok&&x<overlap.right;x+=step){
+        tile.x=x-halo;tile.y=y-halo;
+        RECT cell={hi(x,overlap.left),hi(y,overlap.top),lo(x+step,overlap.right),lo(y+step,overlap.bottom)};
+        size_t bytes=size_t(cell.right-cell.left)*sizeof(DWORD);
+        for(int row=cell.top;row<cell.bottom;row++)memcpy(pixel(tile,cell.left,row),pixel(s,cell.left,row),bytes);
+        ok=paintVector(tile,m,box,nullptr);
+        if(ok)for(int row=cell.top;row<cell.bottom;row++)memcpy(pixel(s,cell.left,row),pixel(tile,cell.left,row),bytes);
+    }
+    free(tile.pixels);return ok;
+}
 BOOL markPaint(MarkCanvas *surface,const Mark *m){
     if(!surface||!m||!surface->pixels||surface->w<=0||surface->h<=0||surface->w>32768||surface->h>32768)return FALSE;
     const MarkCanvas &s=*surface;
@@ -714,14 +824,31 @@ BOOL markPaint(MarkCanvas *surface,const Mark *m){
     RECT bounds={s.x,s.y,s.x+s.w,s.y+s.h};
     if(m->tool==14||(m->tool>=18&&m->tool<=22)){
         if(m->tool==22)return markPaintLights(surface,m,1,nullptr);
+        if(!s.source||s.sourceW<1||s.sourceH<1)return FALSE;
         if(!maskedEffect(s,*m,box,bounds))return FALSE;
         if(m->tool!=21||!m->style.width||!m->style.alpha)return TRUE;
     }
-    return paintVector(s,m,box,nullptr);
+    return stableVector(s,m,box);
+}
+
+// Each unrotated mosaic reads a complete cell before filling that cell.
+// Its source may alias the destination only if no previous layer painted
+// there. Spotlight masks are applied after every other layer.
+static bool independentMosaics(const Mark *marks,const RECT *dst,int count){
+    for(int i=0;i<count;i++){
+        if(IsRectEmpty(dst+i))continue;
+        if(marks[i].tool!=20||marks[i].angle)return false;
+        for(int k=0;k<i;k++){
+            if(marks[k].tool==22)continue;
+            RECT overlap;
+            if(marks[k].tool!=20||IntersectRect(&overlap,dst+i,dst+k))return false;
+        }
+    }
+    return true;
 }
 
 BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area){
-    if(!surface||!surface->pixels||!marks||count<1||count>256||IsRectEmpty(&area))return FALSE;
+    if(!surface||!surface->pixels||!marks||count<1||count>256||!markAreaValid(area))return FALSE;
     const MarkCanvas &out=*surface;
     int w=out.w,h=out.h,aw=area.right-area.left,ah=area.bottom-area.top;
     if(w<=0||h<=0||w>32767||h>32767||uint64_t(w)*h>67108864)return FALSE;
@@ -743,6 +870,7 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
             if(IsRectEmpty(&r))return FALSE;
             dst[i]=r;
             RECT full={0,0,w,h},needed=turnedBox(r,m.angle),clipped;
+            if(m.tool==18)InflateRect(&needed,1,1);
             if(!IntersectRect(&clipped,&full,&needed)){dst[i]={};continue;}
             UnionRect(&samples,&samples,&clipped);
             if(m.tool==14){
@@ -757,7 +885,12 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
         RECT r={px(visible.left),py(visible.top),px(visible.right),py(visible.bottom)};
         if(IsRectEmpty(&r))return FALSE;
         dst[i]=r;
-        UnionRect(&samples,&samples,&r);
+        RECT needed=r;
+        if(m.tool==18){
+            RECT full={0,0,w,h};
+            InflateRect(&needed,1,1);IntersectRect(&needed,&needed,&full);
+        }
+        UnionRect(&samples,&samples,&needed);
         if(m.tool==14){
             int x=m.src.x+(visible.left-box.left),y=m.src.y+(visible.top-box.top);
             if(x<area.left||y<area.top||area.right-x<visible.right-visible.left||
@@ -769,20 +902,21 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
             UnionRect(&samples,&samples,&sampleBox);
         }
     }
-    // Normal vector-only captures need no additional image buffer. For
-    // sampling effects retain only their shared footprint, before any mark.
+    // Keep an immutable copy of the shared sampling footprint only when
+    // another layer or another pass over the same pixels can overwrite it.
     MarkCanvas s=out;
-    s.x=-samples.left;s.y=-samples.top;
-    s.sourceW=samples.right-samples.left;s.sourceH=samples.bottom-samples.top;
+    s.x=s.y=0;s.source=out.pixels;s.sourceW=w;s.sourceH=h;
     DWORD *copy=nullptr;
-    if(!IsRectEmpty(&samples)){
+    if(!IsRectEmpty(&samples)&&!independentMosaics(marks,dst,count)){
+        s.x=-samples.left;s.y=-samples.top;
+        s.sourceW=samples.right-samples.left;s.sourceH=samples.bottom-samples.top;
         size_t row=size_t(s.sourceW)*sizeof(DWORD);
         copy=(DWORD*)malloc(row*s.sourceH);
         if(!copy)return FALSE;
         for(int y=0;y<s.sourceH;y++)
             memcpy(copy+size_t(y)*s.sourceW,out.pixels+size_t(samples.top+y)*w+samples.left,row);
+        s.source=copy;
     }
-    s.source=copy;
     RECT bounds={s.x,s.y,s.x+w,s.y+h};
     BOOL ok=TRUE;
     for(int i=0;i<count&&ok;i++){
@@ -801,7 +935,10 @@ BOOL markPaintRendered(MarkCanvas *surface,const Mark *marks,int count,RECT area
             }
             if(!ok||m.tool!=21||!m.style.width||!m.style.alpha)continue;
         }
-        ok=paintVector(out,&m,markBox(m),&area);
+        if(m.angle&&aw==w&&ah==h){
+            MarkCanvas local=out;local.x=area.left;local.y=area.top;
+            ok=stableVector(local,&m,markBox(m));
+        }else ok=paintVector(out,&m,markBox(m),&area);
     }
     free(copy);return ok&&markPaintLights(surface,marks,count,&area);
 }

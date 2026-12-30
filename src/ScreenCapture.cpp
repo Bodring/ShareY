@@ -96,7 +96,7 @@ struct Surface {
         if(dib)DeleteObject(dib);
     }
     uint32_t *select(Box a,HANDLE section){
-        if(!dc)return nullptr;
+        if(!dc||dib||!syScreenFrameBytes(a.w,a.h))return nullptr;
         BITMAPINFO bi{};
         auto& h=bi.bmiHeader;
         h.biSize=sizeof(h);h.biWidth=a.w;h.biHeight=-a.h;
@@ -140,6 +140,7 @@ struct Frame {
 static_assert(sizeof(Frame)==16);
 template<class Overlay>
 static int readFrame(HDC source,Box area,HANDLE shared,DWORD operation,Overlay overlay,Frame *out){
+    if(!out)return Invalid;
     *out={};
     DWORD bytes=syScreenFrameBytes(area.w,area.h);
     if(!source||!valid(area)||!bytes)return Invalid;
@@ -187,8 +188,9 @@ static bool matchesRedraw(const uint32_t *base,const uint32_t *dense,int w,int h
     return miss*20<samples&&details>8;
 }
 API int windowRedraw(HWND window,const Box *request,int scale,const uint32_t *base,Frame *out){
-    if(!request||!out||!valid(*request)||(scale!=1&&scale!=2))return Invalid;
+    if(!out)return Invalid;
     *out={};
+    if(!request||!valid(*request)||(scale!=1&&scale!=2))return Invalid;
     Box a=*request;
     if(!syScreenFrameBytes(a.w,a.h)||IsIconic(window)||!IsWindowVisible(window)||IsHungAppWindow(window))return Unavailable;
     RECT r{};
@@ -233,11 +235,12 @@ API int screenBounds(int active,Box *out){
     if(!active){*out=all;return Ok;}
     POINT point;
     MONITORINFO info{};info.cbSize=sizeof(info);
-    if(!GetCursorPos(&point)||!GetMonitorInfoW(MonitorFromPoint(point,MONITOR_DEFAULTTONEAREST),&info))
+    if(!GetCursorPos(&point)||!GetMonitorInfoW(MonitorFromPoint(point,MONITOR_DEFAULTTONULL),&info))
         return Unavailable;
     RECT r=info.rcMonitor;
     if(r.left<all.x||r.top<all.y||r.right>all.x+all.w||r.bottom>all.y+all.h||
        r.left>=r.right||r.top>=r.bottom)return Changed;
+    if(GetSystemMetrics(SM_CMONITORS)>1&&same(all,{r.left,r.top,r.right-r.left,r.bottom-r.top}))return Changed;
     *out={r.left,r.top,r.right-r.left,r.bottom-r.top};
     return Ok;
 }
@@ -282,7 +285,7 @@ API int screenGrab(const Box *request,int full,int cursor,HANDLE section,Frame *
     return grab(request,full,cursor,section,frame,nullptr);
 }
 API int screenGrabHdr(const Box *request,int full,int cursor,HANDLE section,Frame *frame,hdr::Stats *stats){
-    if(!stats)return Invalid;
+    if(!stats){if(frame)*frame={};return Invalid;}
     *stats={};
     return grab(request,full,cursor,section,frame,stats);
 }

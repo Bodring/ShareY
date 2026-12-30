@@ -51,7 +51,7 @@ static void pollLatestOcr(HWND w){
         if(GetTickCount64()-latestOcr.started<65000)return;
     }else if(!GetExitCodeProcess(latestOcr.process,&code))code=OCR_FAILED;
     stopLatestOcr(w);
-    if(!code)playCaptureSound();
+    if(!code){playCaptureSound();feedback(noticeWord(NT_TEXT),NULL,-1,FALSE);}
     else report(w,ocrLabel(currentLanguage,code>=OCR_EMPTY&&code<=OCR_CHANGED?code:OCR_FAILED));
 }
 static BOOL recognizeShot(ShotData *p,DWORD sequence){
@@ -68,13 +68,20 @@ static BOOL recognizeShot(ShotData *p,DWORD sequence){
     latestOcr.started=GetTickCount64();latestOcr.process=job.process;
     job.process=NULL;alShutdownJob(&job);return TRUE;
 }
-static void startLatestOcr(HWND w){
-    if(latestOcr.process)return;
+static void startFileOcr(HWND w,LPCWSTR path){
+    if(latestOcr.process){report(w,ocrLabel(currentLanguage,OCR_BUSY));return;}
     OcrRequest request={.language=currentLanguage,.sequence=GetClipboardSequenceNumber()};
-    if(!ocrSource(request.path)){report(w,ocrLabel(currentLanguage,OCR_NO_FILE));return;}
+    if(!path||alKind(path)!=1||!alSafeFile(path)||FAILED(StringCchCopyW(request.path,MAX_PATH,path))){
+        report(w,ocrLabel(currentLanguage,OCR_NO_FILE));return;
+    }
     latestOcr.started=GetTickCount64();
     latestOcr.process=alStartOcr(&request,FALSE);
     if(!latestOcr.process||!SetTimer(w,OCR_POLL,40,NULL)){
         stopLatestOcr(w);report(w,ocrLabel(currentLanguage,OCR_FAILED));
     }
+}
+static void startLatestOcr(HWND w){
+    WCHAR path[MAX_PATH];
+    if(!ocrSource(path)){report(w,ocrLabel(currentLanguage,OCR_NO_FILE));return;}
+    startFileOcr(w,path);
 }

@@ -115,7 +115,9 @@ internal static partial class LiteCapture {
             // A remote-only staging path is private to the delivery queue.
             if((AfterFlags&AF_PREVIEW)!=0&&string.Equals(Marshal.PtrToStringUni(IntPtr.Add(shared,FileOffset)),file,StringComparison.OrdinalIgnoreCase)){
                 using var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
-                PublishPreview(source,null,input);
+                // The file is already published. A larger PNG is valid on
+                // disk but cannot fit the optional after-capture card.
+                if(input.Length<=MaxPreviewBytes)PublishPreview(source,null,input);
             }
             CaptureChime();
             return;
@@ -127,6 +129,7 @@ internal static partial class LiteCapture {
     // No camera, clipboard, sound, profile, window or global shortcuts.
     // Isolate PNG time from screen capture, decoding and disk I/O. Alternate
     // distinct synthetic frames and verify every decoded pixel on every run.
+#if !PREVIEW_SHIPPING
     static unsafe int CheckPngPerformance(){
         testing=true;
         try{
@@ -208,5 +211,6 @@ internal static partial class LiteCapture {
             return 0;
         }catch(Exception ex){Trace(ex.ToString());return 16;}
     }
+#endif
 }
 

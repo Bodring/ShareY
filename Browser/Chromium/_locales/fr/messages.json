@@ -1,0 +1,44 @@
+{
+  "description": {
+    "message": "Capturez une partie de la page en haute résolution et modifiez-la sur votre ordinateur dans ShareY."
+  },
+  "error_page": {
+    "message": "Ouvrez une page web ordinaire."
+  },
+  "error_capture": {
+    "message": "Impossible de capturer cet onglet. Patientez un instant et réessayez."
+  },
+  "error_host": {
+    "message": "Impossible de joindre ShareY. Vérifiez l’installation du module de communication avec le navigateur."
+  },
+  "error_changed": {
+    "message": "L’onglet ou la zone visible a changé. Sélectionnez de nouveau la zone."
+  },
+  "error_zoom": {
+    "message": "Réinitialisez le zoom tactile et sélectionnez de nouveau la zone."
+  },
+  "error_large": {
+    "message": "Sélectionnez une zone plus petite ou réduisez l’échelle."
+  },
+  "error_render": {
+    "message": "Le navigateur n’a pas pu afficher cette zone. Essayez une autre zone ou une autre échelle."
+  },
+  "error_preview": {
+    "message": "ShareY n’a pas pu ouvrir l’aperçu de la page."
+  },
+  "error_selection": {
+    "message": "Vérifiez la taille de la sélection ou réduisez l’échelle."
+  },
+  "error_annotations": {
+    "message": "Les effets et leurs zones sources doivent rester dans la sélection."
+  },
+  "error_save": {
+    "message": "ShareY n’a pas pu enregistrer l’image."
+  },
+  "error_unconfirmed": {
+    "message": "ShareY n’a pas confirmé l’enregistrement. Vérifiez le résultat avant de réessayer."
+  },
+  "error_busy": {
+    "message": "Fermez les outils de développement et réessayez."
+  }
+}

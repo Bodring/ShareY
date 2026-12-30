@@ -1,0 +1,44 @@
+{
+  "description": {
+    "message": "Einen Seitenausschnitt in hoher Auflösung aufnehmen und lokal in ShareY bearbeiten."
+  },
+  "error_page": {
+    "message": "Öffnen Sie eine normale Webseite."
+  },
+  "error_capture": {
+    "message": "Der Tab konnte nicht aufgenommen werden. Warten Sie kurz und versuchen Sie es erneut."
+  },
+  "error_host": {
+    "message": "ShareY ist nicht erreichbar. Prüfen Sie die Installation der Browseranbindung."
+  },
+  "error_changed": {
+    "message": "Der Tab oder der sichtbare Bereich hat sich geändert. Wählen Sie den Bereich erneut aus."
+  },
+  "error_zoom": {
+    "message": "Setzen Sie den Zoom der Fingergeste zurück und wählen Sie den Bereich erneut aus."
+  },
+  "error_large": {
+    "message": "Wählen Sie einen kleineren Bereich oder Maßstab."
+  },
+  "error_render": {
+    "message": "Der Browser konnte diesen Bereich nicht darstellen. Ändern Sie den Ausschnitt oder den Maßstab."
+  },
+  "error_preview": {
+    "message": "ShareY konnte die Seitenvorschau nicht öffnen."
+  },
+  "error_selection": {
+    "message": "Prüfen Sie die Größe der Auswahl oder reduzieren Sie den Maßstab."
+  },
+  "error_annotations": {
+    "message": "Die Effekte und ihre Quellbereiche müssen innerhalb der Auswahl liegen."
+  },
+  "error_save": {
+    "message": "ShareY konnte das Bild nicht speichern."
+  },
+  "error_unconfirmed": {
+    "message": "ShareY hat das Speichern nicht bestätigt. Prüfen Sie das Ergebnis vor einem erneuten Versuch."
+  },
+  "error_busy": {
+    "message": "Schließen Sie die Entwicklertools und versuchen Sie es erneut."
+  }
+}

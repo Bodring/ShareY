@@ -1,0 +1,60 @@
+/* Context belongs above the stream. An empty strip occupies no height. */
+#desk .g-summary{margin-right:var(--gallery-edge);flex:none;max-height:min(134px,28cqh);overflow-y:auto}
+#desk .g-summary:empty{display:none}
+#desk .g-summary .ocr-link{display:flex;align-items:center;gap:8px;color:var(--m-labelink);height:32px;padding-inline:6px;margin:6px 0 0}
+#desk .collection-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;color:var(--m-hint);line-height:1.35;font-size:13px}
+#desk .collection-status .pcmd{min-height:30px;padding:0 10px;flex:none;font-size:12.5px}
+#desk .source-dialog{width:min(542px,calc(100% - 28px))}
+#desk .source-info{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:13px 0;font-size:14px}
+#desk .source-info+.source-info{border-top:1px solid var(--m-stroke)}
+#desk .source-info .pcmd{flex:none}
+#desk .source-info small{display:block;color:var(--m-hint);font-size:13px;line-height:1.45;margin-top:4px}
+#desk .pv-sources{max-height:47cqh;overflow:auto}
+#desk .pv-progress{height:8px;width:100%;display:block;accent-color:var(--accent)}
+#desk .export-running summary{cursor:pointer;font-size:13px;color:var(--m-labelink)}
+#desk .export-dialog .pcmd{flex:none}
+#desk .g-page .g-path{margin-right:var(--gallery-edge)}
+#desk .work-page .page-title :is(.bind-tabs,.rec-top .switch-group,.g-head-tools .switch-group) button{min-height:27px}
+#desk .work-page .page-title h1{display:flex;align-items:center;min-height:35px}
+#desk .work-page .page-title{align-items:flex-start}
+#desk .rec-page .rec-top{min-height:35px}
+@container capture (width<575px){
+ #desk .rec-page .page-title .rec-top{flex:1 1 100%;justify-content:space-between}
+ #desk .rec-page .page-title .rec-top .pcmd{padding-left:0}
+ #desk .work-page .page-title .bind-tabs{flex:1 1 100%}
+ #desk .work-page .page-title :is(.bind-tabs,.rec-top .switch-group) button{min-height:30px}
+}
+#desk .g-tools [data-g-menu=more]{min-width:28px}
+#desk .g-tools [data-g-menu=more] svg{width:17px;height:17px}
+#desk .g-footer [data-g=actions]{width:33px;min-width:32px;padding-inline:0}
+#desk .file-menu .menuTitle{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#desk .file-menu [data-g-cmd] span{flex:1;min-width:0}
+#desk .file-menu [data-g-cmd] kbd{margin-left:auto;flex:none}
+#desk .calendar-head button[data-cal-year]{flex:1;gap:4px;min-width:76px;justify-content:center}
+#desk .calendar-head button[data-cal-year] svg{width:13px}
+#desk .calendar-year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-block:10px 4px}
+#desk .calendar-year-grid button{flex-direction:column;align-items:flex-start;gap:4px;min-height:51px;padding:7px 9px;font-size:13px;border-radius:8px;background:var(--m-control);color:var(--text)}
+#desk .calendar-year-grid button[aria-pressed=true]{color:var(--m-labelink);background:var(--m-lift)}
+#desk .calendar-year-grid button small{color:var(--m-hint);font-size:11px}
+#desk .calendar-year-grid button:disabled{opacity:.32;background:transparent}
+#desk .calendar-year-grid button:hover:enabled{background:var(--m-lift)}
+
+#desk .g-page .g-image img.show-all{object-fit:contain;background:color-mix(in srgb,var(--m-card),var(--m-frame) 30%)}
+#desk .pop.file-menu :is([data-g-cmd],[data-g-more]){min-height:32px;padding-inline:10px;font-size:13px;gap:10px}
+
+#desk .file-menu [data-g-more] svg{width:15px;height:15px}
+#desk .file-menu .rule{margin-block:4px}
+#desk .file-menu .menuTitle{padding-block:6px 8px}
+#desk .export-dialog #export-value{min-width:0;flex:1}
+#desk .export-dialog #export-value small,#desk .delivery-dialog .pv-progress-info small.pv-path{
+ display:block;direction:rtl;unicode-bidi:plaintext;text-align:left;color:var(--m-hint);font-size:12.5px;line-height:1.5;margin-top:4px;
+ white-space:nowrap;text-overflow:ellipsis;overflow:hidden
+}
+#desk .delivery-dialog .pv-progress-info small.pv-path{unicode-bidi:isolate}
+#desk .export-dialog #export-value small{unicode-bidi:isolate}
+@container gallery (width < 615px){
+ #desk .work-page .gallery-desk .g-page .g-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;border:0}
+ #desk .work-page .gallery-desk .g-page .g-nav .g-tools{display:flex;gap:4px;justify-content:flex-end}
+ #desk .gallery-desk .g-page .g-tabs{gap:18px}
+ #desk .gallery-desk .g-page .g-nav .g-tabs button{min-height:38px}
+}

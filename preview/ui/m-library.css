@@ -1,0 +1,6 @@
+.pv-dialog{width:min(474px,calc(100% - 24px))}
+.pv-dialog p,.pv-warn{font-size:13px;line-height:1.55;color:var(--muted);margin:12px 0;white-space:pre-line;overflow-wrap:anywhere}
+.pv-dialog .config-row{padding-inline:0}
+.pv-dialog .page-dialog-acts{margin-top:20px}
+.pv-dialog .pv-warn{max-height:160px;overflow:auto}
+.first-use .plain-link{margin-inline-start:12px}

@@ -1,0 +1,8 @@
+Авто (1–20 с)|Auto (1–20 s)|Automatisch (1–20 s)|Automático (1–20 s)|Auto (1–20 s)|自动（1–20 秒）
+Коррекция отключена для всех мониторов.|Correction is off for all displays.|Die Korrektur ist für alle Monitore deaktiviert.|Corrección desactivada en todas las pantallas.|Correction désactivée sur tous les écrans.|所有显示器均已关闭校正。
+Коррекция отключена. Сохранено правило «{0}».|Correction is off. Saved rule “{0}”.|Korrektur aus. Gespeicherte Regel „{0}“.|Corrección desactivada. Regla guardada «{0}».|Correction désactivée. Règle enregistrée « {0} ».|校正已关闭。已保存规则“{0}”。
+По общему правилу коррекция включена всегда.|Uses the global setting. Correction is always on.|Globale Einstellung. Korrektur immer aktiv.|Según el ajuste general, se corrige siempre.|Selon le réglage global, la correction est toujours active.|跟随全局设置，始终启用校正。
+По общему правилу коррекция включается автоматически.|Uses the global setting. Correction is automatic.|Globale Einstellung. Automatische Korrektur.|El ajuste general aplica la corrección automática.|Selon le réglage global, la correction est automatique.|跟随全局设置，自动启用校正。
+Автоматическая коррекция|Automatic correction|Automatische Korrektur|Corrección automática|Correction automatique|自动校正
+Всегда корректировать|Always correct|Immer korrigieren|Corregir siempre|Toujours corriger|始终校正
+Ниже CRF — выше качество.|Lower CRF gives higher quality.|Niedriger CRF, höhere Qualität.|Menor CRF, mayor calidad.|CRF bas, qualité élevée.|CRF 越低，质量越高。

@@ -44,6 +44,10 @@ static void alOcr(AlFile *file){
     HANDLE process=alStartOcr(&request,TRUE);
     if(process)CloseHandle(process);else report(mainWnd,T(207));
 }
+static void alResetFilters(void){
+    al->filter=al->tab=al->period=0;al->searchText=FALSE;al->calendar=0;
+    SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();SetFocus(mainWnd);
+}
 static void alOptions(POINT pt){
     const int days[]={0,7,30,90};
     WCHAR labels[4][96];
@@ -61,10 +65,8 @@ static void alOptions(POINT pt){
     }
     int cmd=alMenu(items,ARRAYSIZE(items),pt);
     if(al&&cmd>=4510&&cmd<=4514){
-        if(cmd==4514){
-            al->filter=al->tab=al->period=0;al->searchText=FALSE;
-            SetDlgItemTextW(mainWnd,AL_FIND,L"");
-        }else alPeriod(cmd-4510);
+        if(cmd==4514){alResetFilters();return;}
+        alPeriod(cmd-4510);
         alReset();return;
     }
     if(!al||cmd<4500||cmd>4504)return;
@@ -111,7 +113,14 @@ static void alExport(AlFile *one,POINT pt){
     }
     alRedraw();
 }
-enum { AL_STAR_ONE=4401,AL_STAR_MANY,AL_ADD_SET,AL_TIMELINE,AL_REMOVE_SET,AL_CLOUD,AL_TOGGLE,AL_OCR,AL_EXPORT,AL_TRIM,AL_ACTION_CAP=16 };
+enum { AL_STAR_ONE=4401,AL_STAR_MANY,AL_ADD_SET,AL_TIMELINE,AL_REMOVE_SET,AL_CLOUD,AL_TOGGLE,AL_OCR,AL_EXPORT,AL_TRIM,AL_PREVIEW,AL_PIXELS,AL_EDIT,AL_PIN,AL_COMPARE,AL_COPY_AS,AL_ACTION_CAP=26 };
+static void alCopyAs(AlFile *f,POINT pt){
+    AlWorker *w=al->w;WCHAR *key=f->path;
+    Entry items[]={{4610,3,0,L"Base64"},{4611,3,0,L"Data URI"},{4612,3,0,L"Markdown   ·   file:///"}};
+    int cmd=alMenu(items,ARRAYSIZE(items),pt);
+    if(cmd<4610||cmd>4612||!al||w!=al->w||!(f=alByPath(key)))return;
+    alShowImage(f,VIEW_BASE64+cmd-4610);
+}
 static int alActionList(Entry items[AL_ACTION_CAP],BOOL starred,AlFile *hit){
     BOOL many=(!hit||hit->selected)&&al->selected>1;
     int n=0;
@@ -124,7 +133,15 @@ static int alActionList(Entry items[AL_ACTION_CAP],BOOL starred,AlFile *hit){
     if(hit)items[n++]=(Entry){AL_TOGGLE,7,0,gw(hit->selected?GW_UNSELECT:GW_SELECT)};
     items[n++]=(Entry){301,15,0,many?discovery(GUIDE_FILES):galleryLabel(301)};
     items[n++]=(Entry){302,3,0,many?discovery(GUIDE_PATHS):galleryLabel(302)};
-    if(!many&&(hit?hit->kind==1:al->selectedImages==1))items[n++]=(Entry){AL_OCR,3,0,gw(GW_OCR)};
+    if(many&&alPair())items[n++]=(Entry){AL_COMPARE,7,0,gl(GL_COMPARE)};
+    if(!many&&(hit?hit->kind==1:al->selectedImages==1)){
+        items[n++]=(Entry){AL_PIXELS,3,0,gl(GL_IMAGE)};
+        items[n++]=(Entry){AL_COPY_AS,3,0,gl(GL_AS)};
+        items[n++]=(Entry){AL_PREVIEW,7,0,gl(GL_PREVIEW)};
+        items[n++]=(Entry){AL_OCR,3,0,gw(GW_OCR)};
+        items[n++]=(Entry){AL_EDIT,7,0,gl(GL_MARKUP)};
+        items[n++]=(Entry){AL_PIN,7,0,gl(GL_OVER)};
+    }
     if(al->copies.done==al->copies.count&&(many||!hit?al->selectedImages>0:hit->kind==1))
         items[n++]=(Entry){AL_EXPORT,7,0,gj(GJ_EXPORT)};
     if(!many){
@@ -160,6 +177,12 @@ static void alContext(int idx,POINT pt){
     case AL_ADD_SET:alBooks(pt,TRUE,one);break;
     case AL_TIMELINE:al->tab=al->filter=al->period=0;SetDlgItemTextW(mainWnd,AL_FIND,L"");alReset();
         al->at=alWhich(f->date/100);al->focus=f;al->jump=f;break;
+    case AL_PREVIEW:alPreview(f);break;
+    case AL_COMPARE:alShowImage(NULL,VIEW_COMPARE);break;
+    case AL_EDIT:alShowImage(f,VIEW_EDIT);break;
+    case AL_PIN:alShowImage(f,VIEW_PIN);break;
+    case AL_PIXELS:alShowImage(f,VIEW_COPY);break;
+    case AL_COPY_AS:alCopyAs(f,pt);break;
     case AL_OCR:alOcr(f);break;
     case AL_TRIM:movieDialog(f->path);break;
     case AL_EXPORT:alExport(one,pt);break;

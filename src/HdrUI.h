@@ -34,7 +34,7 @@ static LPCWSTR hdrT(int id){
     };
     return labels[id][currentLanguage];
 }
-typedef struct { ULONGLONG key; WCHAR label[64]; int status; BOOL clone; } HdrMonitor;
+typedef struct { ULONGLONG key; WCHAR label[64]; int status; BOOL clone; WCHAR source[CCHDEVICENAME]; } HdrMonitor;
 static struct { HdrMonitor screens[24];int n,selected,copied;DWORD *scene; } hdrPage;
 static HdrMonitor *hdrMonitor(void){return &hdrPage.screens[hdrPage.selected];}
 static int hdrMode(void){return ui.edit.v[HDR]?ui.edit.hdr.force:HDR_OFF;}
@@ -69,6 +69,11 @@ static void hdrDetect(void){
             for(UINT32 i=0;i<n;i++){
                 HdrMonitor *view=&hdrPage.screens[i];
                 DISPLAYCONFIG_PATH_TARGET_INFO target=p[i].targetInfo;
+                DISPLAYCONFIG_SOURCE_DEVICE_NAME source={0};
+                source.header=(DISPLAYCONFIG_DEVICE_INFO_HEADER){DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,sizeof(source),
+                    p[i].sourceInfo.adapterId,p[i].sourceInfo.id};
+                if(!DisplayConfigGetDeviceInfo(&source.header))
+                    StringCchCopyW(view->source,ARRAYSIZE(view->source),source.viewGdiDeviceName);
                 DISPLAYCONFIG_TARGET_DEVICE_NAME dev={0};
                 dev.header=(DISPLAYCONFIG_DEVICE_INFO_HEADER){DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,sizeof(dev),target.adapterId,target.id};
                 if(!DisplayConfigGetDeviceInfo(&dev.header))view->key=hdrDisplayHash(dev.monitorDevicePath);

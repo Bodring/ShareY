@@ -1,0 +1,20 @@
+#desk .storage-main>span,#desk #path-row span{display:flex;align-items:center;gap:6px;flex:none}
+#desk #path-row{padding-block:0 15px;border-top:0}
+#desk #path-row input::selection{background:color-mix(in srgb,var(--accent) 36%,var(--m-strip));color:var(--text)}
+#desk .config-page .storage-main.editing :is([data-path=edit],small){display:none}
+#desk .config-page .config-list .storage-main.editing{flex-direction:row;align-items:center;justify-content:space-between}
+#desk .config-page .storage-main.editing>div{width:auto}
+#desk #path-row input{padding:9px 12px;width:100%;border-radius:8px;min-width:0;line-height:1.4;border:1px solid var(--m-stroke);background:var(--m-strip);color:var(--text);font:inherit;font-size:14px;user-select:text}
+#desk #path-row input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#desk #path-row>div,#desk .naming-examples>div{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:10px}
+#desk #path-row small{line-height:1.45;color:var(--m-hint);margin:0}
+#desk #path-row .alert{color:var(--danger,var(--text))}
+#desk .naming-examples{font-size:13px;padding-block:5px 14px;line-height:1.45;color:var(--m-label)}
+#desk .naming-examples b{overflow-wrap:anywhere;min-width:0;color:var(--text);text-align:right;font-weight:500;user-select:text}
+#desk .naming-examples span{flex:none}
+@container capture (width < 570px){
+ #desk #path-row>div,#desk .config-page .storage-main,#desk .naming-examples>div{flex-direction:column;align-items:stretch;gap:8px}
+ #desk .naming-examples b{text-align:left}
+ #desk .storage-main>span,#desk #path-row span{justify-content:flex-end}
+ #desk .storage-main>div{width:100%}
+}

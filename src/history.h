@@ -18,13 +18,20 @@ typedef struct { int key,n,cap; AlDir *dirs; AlFile *files; BOOL loaded;
     int bars[16],matches; } AlMonth;
 typedef struct AlMark { struct AlMark *next; DWORD mask; WCHAR path[1]; } AlMark;
 typedef struct {
+    BOOL present;
+    DWORD volume,high,low,bytes;
+    LARGE_INTEGER created,written,changed;
+} AlIndexStamp;
+typedef struct {
+    AlIndexStamp stamp;
     WCHAR folders[AL_ROOTS][MAX_PATH],names[AL_BOOKS][AL_NAME_LEN];
     AlMark *marks[257];
-    BOOL damaged;
+    BOOL damaged,ambiguous;
 } AlPrefs;
 typedef struct {
     HANDLE heap,wake; HWND owner; LONG refs,stop,done;
     AlPrefs prefs;
+    struct AlReadMarks *readMarks;
     AlMonth *months,batch; int count,cap;
     int layout,job,month,side;
     SYSTEMTIME captured;
@@ -52,48 +59,8 @@ static BOOL alGrow(AlWorker *w,void **p,int *cap,int n,size_t size){
     if(!next)return FALSE;
     *p=next;*cap=more;return TRUE;
 }
-static int alKind(LPCWSTR path){
-    LPCWSTR e=PathFindExtensionW(path);
-    const LPCWSTR images[]={L".png",L".jpg",L".jpeg",L".bmp",L".webp",L".avif",L".heic",L".tiff",L".tif"};
-    const LPCWSTR movies[]={L".mp4",L".webm",L".mkv",L".mov",L".avi",L".m4v"};
-    if(!lstrcmpiW(e,L".gif"))return 2;
-    for(UINT i=0;i<ARRAYSIZE(images);i++)if(!lstrcmpiW(e,images[i]))return 1;
-    for(UINT i=0;i<ARRAYSIZE(movies);i++)if(!lstrcmpiW(e,movies[i]))return 3;
-    return 0;
-}
-static BOOL alLocal(LPCWSTR path){
-    if(!path||!iswalpha(path[0])||path[1]!=':'||path[2]!='\\'||wcspbrk(path+2,L"/:*?\"<>|"))return FALSE;
-    WCHAR volume[]={path[0],L':',L'\\',0};
-    UINT type=GetDriveTypeW(volume);
-    return type==DRIVE_FIXED||type==DRIVE_REMOVABLE||type==DRIVE_RAMDISK;
-}
-static BOOL alSafeDir(LPCWSTR path){
-    if(!alLocal(path))return FALSE;
-    WCHAR copy[MAX_PATH];if(FAILED(StringCchCopyW(copy,MAX_PATH,path)))return FALSE;
-    for(WCHAR *part=copy+3;*part;){
-        WCHAR *end=wcschr(part,L'\\');if(end)*end=0;
-        if(!*part||!wcscmp(part,L".")||!wcscmp(part,L".."))return FALSE;
-        DWORD a=GetFileAttributesW(copy);
-        if(a==INVALID_FILE_ATTRIBUTES||!(a&FILE_ATTRIBUTE_DIRECTORY)||(a&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_OFFLINE)))return FALSE;
-        if(!end)break;*end=L'\\';part=end+1;
-    }
-    return TRUE;
-}
-static BOOL alSafeFile(LPCWSTR path){
-    WCHAR dir[MAX_PATH];
-    if(!alKind(path)||FAILED(StringCchCopyW(dir,MAX_PATH,path))||!PathRemoveFileSpecW(dir)||!alSafeDir(dir))return FALSE;
-    DWORD a=GetFileAttributesW(path);
-    return a!=INVALID_FILE_ATTRIBUTES&&!(a&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_OFFLINE));
-}
-static AlMark *alMark(AlWorker *w,LPCWSTR path,BOOL create){
-    unsigned hash=0;
-    for(LPCWSTR c=path;*c;c++)hash=hash*31+towupper(*c);
-    AlMark **slot=&w->prefs.marks[hash%ARRAYSIZE(w->prefs.marks)];
-    for(AlMark *p=*slot;p;p=p->next)if(!_wcsicmp(p->path,path))return p;
-    if(!create)return NULL;
-    AlMark *p=alAlloc(w,sizeof(*p)+sizeof(WCHAR)*wcslen(path));if(!p)return NULL;
-    wcscpy(p->path,path);p->next=*slot;*slot=p;return p;
-}
+#include "GalleryPaths.h"
+#include "GalleryIndex.h"
 // Only sources, album names and memberships are persisted. Never rewrite
 // the media files, and don't replace a corrupt or newer index on save.
 static BOOL alPrefsFile(AlWorker *w,BOOL save){
@@ -102,37 +69,19 @@ static BOOL alPrefsFile(AlWorker *w,BOOL save){
        FAILED(StringCchPrintfW(tmp,MAX_PATH,L"%s.%lu.tmp",path,GetCurrentProcessId())))return FALSE;
     AlPrefs *p=&w->prefs;
     if(!save){
-        DWORD attr=GetFileAttributesW(path);
-        if(attr==INVALID_FILE_ATTRIBUTES){
-            // The profile directory itself does not exist before the first save.
-            DWORD error=GetLastError();return error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND;
-        }
-        if(attr&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_OFFLINE))return FALSE;
-        FILE *f=_wfopen(path,L"rt, ccs=UTF-8");if(!f)return FALSE;
-        WCHAR row[MAX_PATH+32];BOOL ok=fgetws(row,ARRAYSIZE(row),f)&&!wcscmp(row,L"ShareY.Gallery.1\n");
-        while(ok&&fgetws(row,ARRAYSIZE(row),f)){
-            WCHAR *val=wcschr(row,L'\t'),*eol=wcschr(row,L'\n'),*end;
-            if(!val||!eol||val>=eol){ok=FALSE;break;}
-            *eol=0;*val++=0;
-            unsigned long i=wcstoul(row+1,&end,10);
-            if(*end||end==row+1||!*val||wcslen(val)>=MAX_PATH){ok=FALSE;break;}
-            if(*row=='D'&&i>0&&i<AL_ROOTS)wcscpy(p->folders[i],val);
-            else if(*row=='A'&&i<AL_BOOKS&&wcslen(val)<AL_NAME_LEN)wcscpy(p->names[i],val);
-            else if(*row=='P'&&i>0&&i<=0x7fffffff){
-                AlMark *mark=alMark(w,val,TRUE);if(mark)mark->mask=i;else ok=FALSE;
-            }else ok=FALSE;
-        }
-        ok=ok&&!ferror(f);fclose(f);return ok;
+        p->damaged=!alReadIndex(w,path);
+        return !p->damaged;
     }
+    if(w->readMarks)return FALSE; // never serialize a read-only expiry view
     if(p->damaged||(!CreateDirectoryW(dataDir,NULL)&&GetLastError()!=ERROR_ALREADY_EXISTS))return FALSE;
     FILE *f=_wfopen(tmp,L"wtx, ccs=UTF-8");if(!f)return FALSE;
     BOOL ok=fwprintf(f,L"ShareY.Gallery.1\n")>0;
-    for(int i=1;i<AL_ROOTS;i++)if(*p->folders[i])ok&=fwprintf(f,L"D%d\t%s\n",i,p->folders[i])>0;
-    for(int i=0;i<AL_BOOKS;i++)if(*p->names[i])ok&=fwprintf(f,L"A%d\t%s\n",i,p->names[i])>0;
+    for(int i=1;i<AL_ROOTS;i++)if(*p->folders[i])ok&=alIndexValue(p->folders[i])&&fwprintf(f,L"D%d\t%s\n",i,p->folders[i])>0;
+    for(int i=0;i<AL_BOOKS;i++)if(*p->names[i])ok&=alIndexValue(p->names[i])&&fwprintf(f,L"A%d\t%s\n",i,p->names[i])>0;
     for(UINT i=0;i<ARRAYSIZE(p->marks);i++)for(AlMark *m=p->marks[i];m;m=m->next)
-        if(m->mask)ok&=fwprintf(f,L"P%lu\t%s\n",m->mask,m->path)>0;
+        if(m->mask)ok&=m->mask<=0x7fffffff&&alIndexValue(m->path)&&fwprintf(f,L"P%lu\t%s\n",m->mask,m->path)>0;
     if(fclose(f))ok=FALSE;
-    if(ok&&MoveFileExW(tmp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return TRUE;
+    if(ok&&alPublishIndex(p,tmp,path))return TRUE;
     DeleteFileW(tmp);return FALSE;
 }
 static AlMonth *alBucket(AlWorker *w,int key){

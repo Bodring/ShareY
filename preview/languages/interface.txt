@@ -1,0 +1,51 @@
+Размеры и линии|Sizing and lines|Größen und Linien|Tamaños y líneas|Tailles et traits|尺寸与线条
+Размер всего текста|All text sizes|Alle Schriftgrößen|Tamaño de todo el texto|Taille de tout le texte|所有文字大小
+Высота и отступы|Heights and spacing|Höhen und Abstände|Alturas y márgenes|Hauteurs et espacements|高度和间距
+Толщина обводок|Border width|Randstärke|Grosor de bordes|Épaisseur des contours|边框粗细
+Текст по элементам|Text by element|Text je Element|Texto por elemento|Texte par élément|各元素文字
+Названия настроек|Setting names|Optionsnamen|Nombres de ajustes|Noms des options|设置名称
+Пояснения и подписи|Hints and captions|Hinweise und Legenden|Ayudas y leyendas|Aides et légendes|说明与标签
+Заголовки групп|Group headings|Gruppentitel|Títulos de grupo|Titres des groupes|分组标题
+Заголовок страницы|Page heading|Seitentitel|Título de página|Titre de la page|页面标题
+Кнопки|Buttons|Schaltflächen|Botones|Boutons|按钮
+Выпадающее меню|Drop-down menu|Dropdownmenü|Menú desplegable|Menu déroulant|下拉菜单
+Межбуквенный интервал|Letter spacing|Zeichenabstand|Espacio entre letras|Espacement des lettres|字间距
+Зазор между строками|Space between lines|Zeilenabstand|Espacio entre líneas|Interligne|行间距
+Контуры и цвет|Lines and color|Linien und Farbe|Líneas y color|Traits et couleur|线条与颜色
+Контраст границ|Border contrast|Randkontrast|Contraste de bordes|Contraste des contours|边框对比度
+Контраст разделителей|Divider contrast|Kontrast der Trennlinien|Contraste de separadores|Contraste des séparateurs|分隔线对比度
+Толщина разделителей|Divider width|Stärke der Trennlinien|Grosor de separadores|Épaisseur des séparateurs|分隔线粗细
+Толщина стрелок|Arrow weight|Pfeilstärke|Grosor de flechas|Épaisseur des flèches|箭头粗细
+Яркость пояснений|Caption brightness|Helligkeit der Hinweise|Brillo de las leyendas|Luminosité des légendes|说明文字亮度
+Яркость плашек|Card brightness|Helligkeit der Karten|Brillo de tarjetas|Luminosité des cartes|卡片亮度
+Строки и отступы|Rows and spacing|Zeilen und Abstände|Filas y márgenes|Lignes et espacements|行与间距
+Высота строки|Row height|Zeilenhöhe|Altura de fila|Hauteur de ligne|行高
+Высота поля|Field height|Feldhöhe|Altura de campo|Hauteur de champ|输入框高度
+Отступ внутри строки|Row padding|Innenabstand|Margen interior de fila|Marge dans la ligne|行内边距
+Между строками|Between rows|Zwischen Zeilen|Entre filas|Entre les lignes|行间空隙
+Перед заголовком|Above headings|Vor Überschriften|Antes del título|Avant les titres|标题上方间距
+Поля страницы|Page margins|Seitenränder|Márgenes de página|Marges de page|页面边距
+Ширина тумблера|Switch width|Schalterbreite|Ancho del interruptor|Largeur du bouton bascule|开关宽度
+Скругление полей|Field corner radius|Feldrundung|Redondeo de campos|Arrondi des champs|输入框圆角
+Навигация и значки|Navigation and icons|Navigation und Symbole|Navegación e iconos|Navigation et icônes|导航与图标
+Ширина панели|Sidebar width|Seitenleistenbreite|Ancho del panel|Largeur du panneau|侧栏宽度
+Шаг пунктов|Item spacing|Abstand der Einträge|Distancia entre opciones|Espacement des éléments|项目间距
+Размер значков|Icon size|Symbolgröße|Tamaño de iconos|Taille des icônes|图标大小
+Отступ от значка|Gap after icon|Abstand nach Symbol|Margen del icono|Écart après l’icône|图标右侧间距
+Выпадающие списки|Drop-down lists|Dropdownlisten|Listas desplegables|Listes déroulantes|下拉列表
+Высота пункта|Item height|Eintragshöhe|Altura de opción|Hauteur d’un élément|菜单项高度
+Пункт с пояснением|Item with caption|Eintrag mit Hinweis|Opción con descripción|Élément avec légende|带说明的菜单项
+Поля меню|Menu padding|Menüränder|Márgenes del menú|Marges du menu|菜单边距
+Удерживайте для сравнения.|Hold to compare.|Zum Vergleichen gedrückt halten.|Mantén pulsado para comparar.|Maintenez enfoncé pour comparer.|按住进行比较。
+Повторить изменение|Redo change|Änderung wiederholen|Rehacer cambio|Rétablir la modification|重做更改
+Вставить|Paste|Einfügen|Pegar|Coller|粘贴
+Скопировать параметры|Copy settings|Werte kopieren|Copiar ajustes|Copier les réglages|复制设置
+Исходные|Default|Standard|Inicial|Par défaut|默认
+Тоньше|Finer|Feiner|Fino|Plus fin|纤细
+Компактно|Compact|Kompakt|Compacto|Compact|紧凑
+Число сбрасывает настройку. Удерживайте «До».|Click a value to reset. Hold Before to compare.|Wert zum Zurücksetzen anklicken. Vorher halten.|Pulsa un valor para restablecerlo. Mantén «Antes».|Cliquez pour réinitialiser. Maintenez « Avant ».|点击数值重置。按住“之前”对比。
+Параметры загружены|Settings loaded|Werte geladen|Ajustes cargados|Réglages chargés|设置已载入
+Скопируйте параметры из настройки ShareY.|Copy settings from the ShareY tuning panel.|Werte aus der ShareY-Anpassung kopieren.|Copia los ajustes del panel de ShareY.|Copiez les réglages du panneau ShareY.|请从 ShareY 调整面板复制设置。
+Буфер обмена недоступен|Clipboard unavailable|Zwischenablage nicht verfügbar|Portapapeles no disponible|Presse-papiers indisponible|剪贴板不可用
+Не удалось сохранить параметры|Could not save settings|Speichern fehlgeschlagen|No se pudieron guardar los ajustes|Échec de l’enregistrement des réglages|无法保存设置
+Начертание|Font weight|Schriftstärke|Grosor de letra|Graisse|字重

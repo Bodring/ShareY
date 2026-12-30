@@ -175,7 +175,7 @@ Esc отменяет выделение. Внутри поля ввода или
 
 Стандартные сочетания
 Ctrl + Print Screen             Выделить область
-Print Screen                    Снять активный монитор
+Print Screen                    Снять только монитор под курсором
 Alt + Print Screen              Снять активное окно
 Shift + Print Screen            Записать видео MP4 (по умолчанию без звука)
 Ctrl + Shift + Print Screen     Записать GIF

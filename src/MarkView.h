@@ -36,17 +36,15 @@ static BOOL viewWheel(HWND w,POINT pt,int delta,WPARAM flags){
     if(!inStudio()||barHit(pt)||markBarHit(pt)||mbp.menu||!delta)return FALSE;
     int z=viewScale();
     if(!inProject()&&z==1&&!(flags&MK_CONTROL)){
-        if(IsRectEmpty(&assist.loupe)||ed.text)return FALSE;
-        assist.wheel+=delta;
-        int ticks=assist.wheel/WHEEL_DELTA;assist.wheel%=WHEEL_DELTA;
+        if(IsRectEmpty(&assist.loupe)||ed.text||GetKeyState(VK_MENU)<0)return FALSE;
+        int ticks=wheelTicks(&assist.wheel,delta);
         if(ticks){
-            assist.zoom=max(6,min(12,assist.zoom+ticks*2));
+            assist.zoom=loupeStep(assist.zoom,ticks,FALSE);
             assistMove(w,pt,TRUE,!shot.down&&!ed.n&&studioTool()==1);
         }
         return TRUE;
     }
-    ed.wheel+=delta;
-    int step=ed.wheel/WHEEL_DELTA;ed.wheel%=WHEEL_DELTA;
+    int step=wheelTicks(&ed.wheel,delta);
     if(step){
         if(flags&MK_CONTROL)changeView(w,z+step,pt,0,0);
         else changeView(w,z,pt,(flags&MK_SHIFT)?-step*64:0,(flags&MK_SHIFT)?0:-step*64);

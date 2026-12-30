@@ -85,12 +85,23 @@ static void recPickEdges(HDC dc,RECT r){
     FrameRect(dc,&r,(HBRUSH)GetStockObject(DC_BRUSH));
     SetDCBrushColor(dc,old);
 }
-static void recPaintBand(HDC dc,const RecBand *b){
+static BOOL recPaintBand(HDC dc,const RecBand *b){
     RECT local={0,0,b->box.right-b->box.left,b->box.bottom-b->box.top};
-    if(b->edge&&recPaintDashes(dc,local,b->origin,b->vertical))return;
+    if(b->edge&&recPaintDashes(dc,local,b->origin,b->vertical))return TRUE;
     COLORREF old=SetDCBrushColor(dc,b->edge?RGB(255,71,77):RGB(10,13,20));
-    FillRect(dc,&local,(HBRUSH)GetStockObject(DC_BRUSH));
+    BOOL ok=FillRect(dc,&local,(HBRUSH)GetStockObject(DC_BRUSH))!=0;
     SetDCBrushColor(dc,old);
+    return ok;
+}
+// One upload per stationary strip. The compositor retains the image while
+// the window is alive. Release the temporary DIB before creating the next one.
+static BOOL recPresentBand(const RecBand *b){
+    RecSurface surface={0};
+    if(!recMakeSurface(&surface,b->box.right-b->box.left,b->box.bottom-b->box.top))return FALSE;
+    BOOL ok=recPaintBand(surface.dc,b)&&GdiFlush()&&
+        recCommitSurface(b->window,&surface,b->edge?255:REC_SHADE_ALPHA,FALSE,NULL);
+    recDropSurface(&surface);
+    return ok;
 }
 static LRESULT CALLBACK recBandProc(HWND w,UINT msg,WPARAM a,LPARAM l){
     switch(msg){
@@ -100,12 +111,7 @@ static LRESULT CALLBACK recBandProc(HWND w,UINT msg,WPARAM a,LPARAM l){
     case WM_NCHITTEST:return HTTRANSPARENT;
     case WM_MOUSEACTIVATE:return MA_NOACTIVATE;
     case WM_ERASEBKGND:return 1;
-    case WM_PAINT:{
-        const RecBand *b=(const RecBand*)GetWindowLongPtrW(w,GWLP_USERDATA);
-        PAINTSTRUCT ps;HDC dc=BeginPaint(w,&ps);
-        if(b)recPaintBand(dc,b);
-        EndPaint(w,&ps);return 0;
-    }
+    case WM_PAINT:ValidateRect(w,NULL);return 0;
     case WM_DPICHANGED:return 0; // accept no automatic resizing into the recording
     case WM_DISPLAYCHANGE:ShowWindow(w,SW_HIDE);return 0;
     case WM_NCDESTROY:{
@@ -134,21 +140,20 @@ static BOOL CALLBACK recBandMonitor(HMONITOR mon,HDC dc,LPRECT screen,LPARAM cou
     RecBands *set=(RecBands*)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,sizeof(RecBands));
     if(!set)return FALSE;
     set->next=recIndicators;recIndicators=set;
-    recPlanBands(set,display,rec.area,videoValue(&cfg.video,VID_FRAME),videoValue(&cfg.video,VID_SHADE));
+    recPlanBands(set,display,rec.area,videoValue(rec.hasOptions?&rec.options:&cfg.video,VID_FRAME),videoValue(rec.hasOptions?&rec.options:&cfg.video,VID_SHADE));
     for(int i=0;i<set->count;i++){
         RecBand *b=&set->band[i];RECT r=b->box,actual;
         HWND w=CreateWindowExW(REC_BOUNDS_STYLE,REC_BOUNDS_CLASS,L"",WS_POPUP,
             r.left,r.top,r.right-r.left,r.bottom-r.top,NULL,NULL,inst,b);
         b->window=w;
-        if(!w||!GetWindowRect(w,&actual)||!EqualRect(&r,&actual)||
-           !SetLayeredWindowAttributes(w,0,b->edge?255:REC_SHADE_ALPHA,LWA_ALPHA))return FALSE;
+        if(!w||!recPresentBand(b)||!GetWindowRect(w,&actual)||!EqualRect(&r,&actual))return FALSE;
         (*(int*)count)++;
     }
     return TRUE;
 }
 static BOOL recShowBounds(void){
     recHideBounds();
-    if(testing||(!videoValue(&cfg.video,VID_FRAME)&&!videoValue(&cfg.video,VID_SHADE)))return TRUE;
+    if(testing||(!videoValue(rec.hasOptions?&rec.options:&cfg.video,VID_FRAME)&&!videoValue(rec.hasOptions?&rec.options:&cfg.video,VID_SHADE)))return TRUE;
     WNDCLASSW wc={0};wc.hInstance=inst;wc.lpfnWndProc=recBandProc;wc.lpszClassName=REC_BOUNDS_CLASS;
     if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return FALSE;
     int count=0;

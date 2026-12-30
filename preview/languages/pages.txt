@@ -1,0 +1,181 @@
+Автор|Author|Autor|Autor|Auteur|作者
+Без коррекции|No correction|Ohne Korrektur|Sin corrección|Sans correction|不校正
+Больше деталей|More detail|Mehr Details|Más detalle|Plus de détails|更多细节
+Быстрая оценка размера примера|Estimated sample size|Geschätzte Beispielgröße|Tamaño estimado de muestra|Taille estimée de l’exemple|示例大小估算
+В галерее|In gallery|In der Galerie|En la galería|Dans la galerie|在图库中
+Ввести путь|Enter path|Pfad eingeben|Introducir ruta|Saisir le chemin|输入路径
+Вид галереи|Gallery view|Galerieansicht|Vista de galería|Vue de la galerie|图库视图
+Вложенные папки для снимков|Screenshot subfolders|Screenshot-Unterordner|Subcarpetas de capturas|Sous-dossiers des captures|截图子文件夹
+Восстановить запись|Recover recording|Aufnahme retten|Recuperar grabación|Récupérer la vidéo|恢复录制
+Время захвата и память|Capture timing and memory|Aufnahmezeit und Speicher|Tiempo y memoria|Durée et mémoire|截图时间和内存
+Все группы|All groups|Alle Gruppen|Todos los grupos|Tous les groupes|所有分组
+Все записи|All recordings|Alle Aufnahmen|Todas las grabaciones|Tous les enregistrements|所有录屏
+Все типы|All types|Alle Typen|Tipos|Types|所有类型
+Все файлы|All files|Alle Dateien|Archivos|Fichiers|所有文件
+Выделить всё|Select all|Alle auswählen|Seleccionar todo|Tout sélectionner|全选
+Выделить на экране|Select on screen|Auf Bildschirm wählen|Elegir en pantalla|Choisir à l’écran|在屏幕上选择
+Выключен|Off|Aus|Desactivado|Désactivé|已关闭
+Выключены|Off|Aus|Desactivados|Désactivés|已关闭
+Выноска|Callout|Sprechblase|Globo|Bulle|气泡
+Высокое|High|Hoch|Alta|Élevée|高
+Глобальные сочетания|Global shortcuts|Globale Kürzel|Atajos globales|Raccourcis globaux|全局快捷键
+Год|Year|Jahr|Año|Année|年
+Граница сравнения|Comparison divider|Vergleichslinie|Divisor de comparación|Séparateur de comparaison|对比分界线
+Группа инструментов|Tool group|Werkzeuggruppe|Grupo de herramientas|Groupe d’outils|工具组
+Данные и настройки|Data and settings|Daten und Einstellungen|Datos y ajustes|Données et réglages|数据与设置
+Действие после выделения|After selection|Nach der Auswahl|Tras seleccionar|Après la sélection|选区后
+Диагностика|Diagnostics|Diagnose|Diagnóstico|Diagnostic|诊断
+Добавить к выделению|Add to selection|Zur Auswahl hinzufügen|Añadir a la selección|Ajouter à la sélection|添加到选区
+Завершить Preview|Quit Preview|Preview beenden|Salir de Preview|Quitter Preview|退出预览版
+Затемнение вокруг рамки|Dim outside frame|Umgebung abdunkeln|Oscurecer el exterior|Assombrir le contour|调暗选区外部
+Звук и указатель|Audio and pointer|Ton und Mauszeiger|Audio y cursor|Son et pointeur|音频和指针
+Импорт из INI…|Import INI…|INI importieren…|Importar INI…|Importer un INI…|导入 INI…
+Экспорт в INI…|Export INI…|INI exportieren…|Exportar INI…|Exporter un INI…|导出 INI…
+Имя снимка|Screenshot name|Dateiname|Nombre de captura|Nom de capture|截图名称
+Инструменты разметки|Annotation tools|Werkzeuge|Herramientas de anotación|Outils d’annotation|标注工具
+История и галерея|History and gallery|Verlauf und Galerie|Historial y galería|Historique et galerie|历史记录和图库
+Исходная|Original|Original|Original|Originale|原始
+Качество|Quality|Qualität|Calidad|Qualité|质量
+Кнопки подтверждения|Confirmation buttons|Bestätigungstasten|Botones de confirmación|Boutons de confirmation|确认按钮
+Компоненты и лицензии|Components and licenses|Komponenten und Lizenzen|Componentes y licencias|Composants et licences|组件和许可
+Коррекция включена|Correction on|Korrektur aktiv|Corrección activa|Correction activée|已启用校正
+Куда отправить снимок|Screenshot destination|Ziel für Screenshots|Destino de capturas|Destination des captures|截图保存位置
+Курсор в кадре|Cursor|Mauszeiger|Cursor|Pointeur|光标
+Курсор скрыт|Cursor hidden|Mauszeiger ausgeblendet|Cursor oculto|Pointeur masqué|已隐藏光标
+Лицензии|Licenses|Lizenzen|Licencias|Licences|许可
+Локальное сохранение|Local saving|Lokal speichern|Guardado local|Enregistrement local|本地保存
+Масштаб результата|Output scale|Bildskalierung|Escala de salida|Échelle de sortie|输出缩放
+Мозаика|Mosaic|Mosaik|Mosaico|Mosaïque|马赛克
+Набор инструментов|Tool set|Werkzeugsatz|Herramientas|Jeu d’outils|工具集
+Найти незавершённые|Find unfinished recordings|Unfertige suchen|Buscar grabaciones incompletas|Chercher les vidéos inachevées|查找未完成的录制
+Начало записи|Start recording|Aufnahmestart|Inicio de grabación|Début de l’enregistrement|开始录制
+Новая папка снимков и записей|New capture folder|Neuer Aufnahmeordner|Nueva carpeta de capturas|Nouveau dossier de captures|新截图与录制文件夹
+Номер|Number|Nummer|Número|Numéro|编号
+Об этом выпуске|About this release|Über diese Version|Acerca de esta versión|À propos de cette version|关于此版本
+Облако и отправка|Cloud and sharing|Cloud und Versand|Nube y envío|Cloud et partage|云端和发送
+Общие параметры|General settings|Grundeinstellungen|Ajustes generales|Réglages généraux|常规设置
+Окна|Windows|Fenster|Ventanas|Fenêtres|窗口
+Окно|Window|Fenster|Ventana|Fenêtre|窗口
+Определять окна под курсором|Detect windows under pointer|Fenster unter dem Zeiger erkennen|Detectar ventanas bajo el cursor|Détecter les fenêtres sous le pointeur|识别指针下的窗口
+Оригинал|Original|Original|Original|Original|原图
+Отдельный профиль рядом с приложением|Separate profile next to the app|Eigenes Profil neben der App|Perfil separado junto a la aplicación|Profil séparé dans le dossier de l’application|应用目录中的独立配置
+Отменить изменение|Undo change|Rückgängig|Deshacer cambio|Annuler la modification|撤销更改
+Оформление панели|Toolbar style|Leistenstil|Estilo de barra|Style de la barre|工具栏样式
+Очищать буфер обмена|Clear clipboard|Zwischenablage leeren|Vaciar portapapeles|Vider le presse-papiers|清空剪贴板
+Память|Memory|Speicher|Memoria|Mémoire|内存
+Папка снимков и записей|Capture folder|Aufnahmeordner|Carpeta de capturas|Dossier des captures|截图与录制文件夹
+Папки|Folders|Ordner|Carpetas|Dossiers|文件夹
+Папки галереи|Gallery folders|Galerieordner|Carpetas de galería|Dossiers de la galerie|图库文件夹
+Папки и обновление|Folders and refresh|Ordner und Aktualisierung|Carpetas y actualización|Dossiers et actualisation|文件夹和刷新
+Переместить|Move|Verschieben|Mover|Déplacer|移动
+Перо|Pen|Stift|Lápiz|Stylo|画笔
+Пиксельная сетка|Pixel grid|Pixelraster|Cuadrícula de píxeles|Grille de pixels|像素网格
+Подключить папку для просмотра|Add a folder to view|Ordner zum Anzeigen hinzufügen|Añadir una carpeta para ver|Ajouter un dossier à afficher|添加要查看的文件夹
+Подсветка кликов|Highlight clicks|Klicks hervorheben|Resaltar clics|Afficher les clics|突出显示点击
+Поиск в галерее|Search gallery|Galerie durchsuchen|Buscar en galería|Chercher dans la galerie|搜索图库
+Поиск по оформлению|Search appearance|Darstellung durchsuchen|Buscar en apariencia|Chercher dans l’apparence|搜索外观
+Показать экран|Show screen|Bildschirm zeigen|Ver pantalla|Afficher l’écran|显示屏幕
+Скрыть экран|Hide screen|Bildschirm ausblenden|Ocultar pantalla|Masquer l’écran|隐藏屏幕
+Пропорции области|Selection ratio|Seitenverhältnis|Proporción del área|Proportions de la zone|选区比例
+Порядок и видимость|Order and visibility|Reihenfolge und Sichtbarkeit|Orden y visibilidad|Ordre et visibilité|顺序和可见性
+Порядок и видимость разделов|Section order and visibility|Reihenfolge und Sichtbarkeit der Bereiche|Orden y visibilidad de secciones|Ordre et visibilité des sections|分区顺序和可见性
+После сжатия|Compressed|Komprimiert|Comprimido|Après compression|压缩后
+Последнее выделение области|Last selection|Letzter Bereich|Última selección|Dernière sélection|上次选区
+Последняя запись|Last recording|Letzte Aufnahme|Última grabación|Dernière vidéo|最近录屏
+Потяните разделитель и сравните детали|Drag the divider to compare details|Zum Vergleichen die Trennlinie ziehen|Arrastra el divisor para comparar|Faites glisser le séparateur pour comparer|拖动分界线比较细节
+Правила для мониторов|Monitor rules|Monitorregeln|Reglas por monitor|Règles par écran|显示器规则
+Правило для|Rule for|Regel für|Regla para|Règle pour|适用于
+Предпросмотр|Preview|Vorschau|Vista previa|Aperçu|预览
+Предпросмотр панели|Toolbar preview|Vorschau der Leiste|Vista de barra|Aperçu de la barre|工具栏预览
+Преобразование в SDR|Convert to SDR|In SDR umwandeln|Convertir a SDR|Convertir en SDR|转换为 SDR
+Проверить и сохранить|Check and save|Prüfen und speichern|Verificar y guardar|Vérifier et enregistrer|检查并保存
+Проверка создаст временный файл и сразу его удалит.|The check creates a temporary file and removes it immediately.|Die Prüfung erstellt eine temporäre Datei und löscht sie sofort.|La prueba crea y elimina un archivo temporal.|Le test crée un fichier temporaire et le supprime aussitôt.|检查会创建临时文件并立即删除。
+Проверять всегда|Always check|Immer prüfen|Comprobar siempre|Toujours vérifier|始终检查
+Программа|Application|Programm|Programa|Application|应用
+Профили|Profiles|Profile|Perfiles|Profils|配置
+Профиль качества|Quality preset|Qualitätsprofil|Perfil de calidad|Profil de qualité|质量预设
+Прямоугольная область|Rectangular region|Rechteckbereich|Región rectangular|Zone rectangulaire|矩形区域
+Путь к существующей папке|Path to an existing folder|Pfad zu einem vorhandenen Ordner|Ruta de carpeta existente|Chemin d’un dossier existant|已有文件夹路径
+Рабочий набор|Working set|Arbeitssatz|Memoria en uso|Mémoire résidente|工作集
+Разделы галереи|Gallery sections|Galeriebereiche|Secciones de galería|Sections de la galerie|图库分类
+Размер в пикселях|Size in pixels|Größe in Pixeln|Tamaño en píxeles|Dimensions en pixels|像素尺寸
+Размер записи после уменьшения|Scaled recording size|Skalierte Videogröße|Dimensiones tras reducir|Taille après réduction|缩小后的录制尺寸
+Размер миниатюр|Thumbnail size|Vorschaugröße|Tamaño de miniaturas|Taille des miniatures|缩略图大小
+Рамка области|Region border|Bereichsrahmen|Borde de región|Cadre de zone|区域边框
+Режим выделения|Selection mode|Auswahlmodus|Modo de selección|Mode de sélection|选择模式
+Результат|Result|Ergebnis|Resultado|Résultat|结果
+Сведения об автозапуске|Startup details|Autostart-Details|Información de inicio|Détails du démarrage|自动启动详情
+Свернуть настройки|Collapse settings|Einstellungen einklappen|Contraer ajustes|Replier les réglages|收起设置
+Сдвигать панель за границы выделения|Keep toolbar outside selection|Leiste außerhalb der Auswahl halten|Barra fuera de la selección|Garder la barre hors sélection|工具栏移到选区外
+Сжатие видео|Video compression|Videokomprimierung|Compresión de vídeo|Compression vidéo|视频压缩
+Скругление и дополнительные параметры классического редактора|Corners and more classic editor settings|Ecken und weitere Optionen im klassischen Editor|Esquinas y opciones del editor clásico|Coins et options de l’éditeur classique|圆角和经典编辑器的更多设置
+Скрывать название приложения|Hide app name|App-Namen ausblenden|Ocultar nombre de la app|Masquer le nom de l’application|隐藏应用名称
+Снять окно|Capture window|Fenster aufnehmen|Capturar ventana|Capturer la fenêtre|截取窗口
+Сортировка и группировка|Sort and group|Sortieren und gruppieren|Ordenar y agrupar|Trier et grouper|排序和分组
+Состав панели|Toolbar items|Werkzeuge|Elementos de barra|Outils de la barre|工具栏内容
+Сохраняется исходное разрешение.|The original resolution is preserved.|Originalauflösung bleibt erhalten.|Se conserva la resolución original.|La résolution d’origine est conservée.|保留原始分辨率。
+Сохранять тень окна|Include window shadow|Fensterschatten aufnehmen|Incluir sombra|Inclure l’ombre de fenêtre|保留窗口阴影
+Список|List|Liste|Lista|Liste|列表
+Сравнить изображение до и после|Compare before and after|Vorher und nachher vergleichen|Comparar antes y después|Comparer avant et après|比较处理前后的图像
+Сравнить на примере|Compare sample|Beispiel vergleichen|Comparar ejemplo|Comparer l’exemple|对比示例
+Схема экрана. Проведите мышью для выделения. Стрелки перемещают рамку, Shift со стрелками меняет размер.|Drag to select. Use arrows to move the frame and Shift with arrows to resize.|Zum Auswählen ziehen. Pfeile verschieben den Rahmen, Umschalt und Pfeile ändern die Größe.|Arrastra para seleccionar. Mueve con flechas y cambia el tamaño con Mayús y flechas.|Glissez pour sélectionner. Déplacez avec les flèches et redimensionnez avec Maj et les flèches.|拖动选择区域。用方向键移动，按住 Shift 加方向键调整大小。
+Считать QR-код|Read QR code|QR-Code lesen|Leer código QR|Lire le QR code|识别二维码
+Текст последнего снимка|Text from last capture|Text der letzten Aufnahme|Texto de la última captura|Texte de la dernière capture|最近截图中的文字
+Только для этой папки Preview.|Only for this Preview folder.|Nur für diesen Preview-Ordner.|Solo para esta carpeta de Preview.|Uniquement pour ce dossier Preview.|仅适用于此预览版文件夹。
+Только основной процесс. WebView2 и обработчики работают отдельно.|Main process only. WebView2 and workers run separately.|Nur Hauptprozess. WebView2 und Hilfsprozesse laufen separat.|Solo proceso principal. WebView2 y los procesos auxiliares van aparte.|Processus principal uniquement. WebView2 et les services sont séparés.|仅主进程。WebView2 和工作进程独立运行。
+Увеличивать окна и мониторы|Scale windows and monitors|Fenster und Monitore skalieren|Escalar ventanas y monitores|Agrandir fenêtres et écrans|放大窗口和显示器
+Фильтр|Filter|Filter|Filtro|Filtre|筛选
+Формат записи|Recording format|Aufnahmeformat|Formato|Format vidéo|录制格式
+Хранение и очистка|Retention and cleanup|Aufbewahrung und Bereinigung|Conservación y limpieza|Conservation et nettoyage|存储与清理
+Частная память|Private memory|Privater Speicher|Memoria privada|Mémoire privée|专用内存
+Через|After|Nach|Tras|Après|延迟
+Что записать|Recording source|Aufnahmequelle|Qué grabar|Source vidéo|录制内容
+Шкала дат|Date timeline|Zeitleiste|Línea temporal|Chronologie|日期时间轴
+Шрифты|Fonts|Schriften|Fuentes|Polices|字体
+Экономный|Smaller file|Sparsam|Ahorro|Économe|节省空间
+Экран для записи|Screen to record|Aufnahmebildschirm|Pantalla a grabar|Écran à enregistrer|要录制的屏幕
+Эта копия|This copy|Diese Kopie|Esta copia|Cet exemplaire|此副本
+на панели|on toolbar|in der Leiste|en la barra|dans la barre|在工具栏
+скрыто|hidden|ausgeblendet|oculto|masqué|已隐藏
+В SDR|To SDR|In SDR|A SDR|En SDR|转为 SDR
+быстрее|faster|schneller|más rápido|plus rapide|更快
+сильнее, без потерь|stronger, lossless|stärker, verlustfrei|mayor, sin pérdida|plus fort, sans perte|更小，无损
+пкс|px|px|px|px|像素
+сек|sec|Sek.|s|s|秒
+Скрытые инструменты доступны в меню «Ещё». Формы области используются при захвате.|Hidden tools are under More. Selection shapes are available during capture.|Ausgeblendete Werkzeuge stehen unter „Mehr“. Auswahlformen sind bei der Aufnahme verfügbar.|Las herramientas ocultas están en «Más». Las formas se usan al capturar.|Les outils masqués sont dans « Plus ». Les formes sont disponibles pendant la capture.|隐藏的工具位于“更多”中。选区形状在截图时可用。
+Здесь появятся восемь последних цветов, выбранных пипеткой в Preview.|The last eight colors sampled in Preview will appear here.|Hier erscheinen die letzten acht mit der Pipette in Preview gewählten Farben.|Aquí verás los ocho últimos colores elegidos con el cuentagotas en Preview.|Les huit dernières couleurs prélevées dans Preview apparaîtront ici.|此处将显示最近在 Preview 中拾取的八种颜色。
+При выравнивании объектов. Удерживайте Ctrl, чтобы временно отключить привязку.|Hold Ctrl while aligning objects to turn off snapping temporarily.|Beim Ausrichten von Objekten Strg halten, um das Einrasten vorübergehend auszuschalten.|Mantén Ctrl al alinear objetos para desactivar el ajuste temporalmente.|Maintenez Ctrl pendant l’alignement pour suspendre le magnétisme.|对齐对象时按住 Ctrl 可暂时关闭吸附。
+При отключении поиск по файлам, сканирование и списки недавних приостанавливаются. Файлы сохраняются.|Turning this off pauses file search, scanning and recent items. Your files are kept.|Beim Ausschalten werden Suche, Indizierung und Verlauf angehalten. Dateien bleiben erhalten.|Al desactivarlo, se pausan la búsqueda, el análisis y la lista de recientes. Se conservan los archivos.|La désactivation suspend la recherche, l’analyse et les listes récentes. Les fichiers sont conservés.|关闭后会暂停文件搜索、扫描和最近列表更新。文件会保留。
+Найти незавершённые MP4 в папке записей|Find unfinished MP4 files in the recordings folder|Unfertige MP4-Dateien im Aufnahmeordner suchen|Buscar MP4 sin terminar en la carpeta de grabaciones|Chercher les MP4 inachevés dans le dossier des enregistrements|在录制文件夹中查找未完成的 MP4
+общие настройки|global settings|globale Einstellungen|ajustes generales|réglages généraux|全局设置
+На дублируемых экранах действует общий режим.|Mirrored displays use the global mode.|Gespiegelte Bildschirme verwenden den globalen Modus.|Las pantallas duplicadas usan el modo general.|Les écrans dupliqués utilisent le mode général.|镜像显示器使用全局模式。
+Для снимка на нескольких экранах действует общий режим.|Captures spanning several displays use the global mode.|Bei Aufnahmen über mehrere Bildschirme gilt der globale Modus.|Las capturas que abarcan varias pantallas usan el modo general.|Le mode général s’applique aux captures sur plusieurs écrans.|跨屏截图使用全局模式。
+Масштаб результата, проценты|Output scale in percent|Ausgabeskalierung in Prozent|Escala de salida en porcentaje|Échelle de sortie en pourcentage|输出比例，百分比
+Для снимка увеличиваются готовые пиксели. Для PDF доступен повторный рендеринг страницы.|Screenshots are enlarged from existing pixels. PDF pages can be rendered again.|Screenshots werden auf Pixelbasis vergrößert. PDF-Seiten können neu gerendert werden.|Se amplían los píxeles de la captura. Las páginas PDF se pueden volver a renderizar.|Les pixels de la capture sont agrandis. Les pages PDF peuvent être recalculées.|截图会放大现有像素。PDF 页面可以重新渲染。
+PNG сохраняет все детали при любом сжатии.|PNG preserves all details at every compression level.|PNG behält alle Details bei jeder Komprimierungsstufe bei.|PNG conserva todos los detalles con cualquier nivel de compresión.|La compression PNG conserve tous les détails.|PNG 在任意压缩级别下均会保留所有细节。
+Скрыть Preview и показать разовый снимок выбранного экрана|Hide Preview and take a still of the selected display|Preview ausblenden und den gewählten Bildschirm einmal aufnehmen|Ocultar Preview y capturar una vez la pantalla elegida|Masquer Preview et afficher une capture de l’écran choisi|隐藏 Preview 并显示所选屏幕的单次截图
+Запускать Preview при входе в Windows|Start Preview when I sign in to Windows|Preview bei der Windows-Anmeldung starten|Iniciar Preview al entrar en Windows|Lancer Preview à l’ouverture de session Windows|登录 Windows 时启动 Preview
+Общие параметры ShareY для Windows и macOS|Shared ShareY settings for Windows and macOS|Gemeinsame ShareY-Einstellungen für Windows und macOS|Ajustes de ShareY compartidos entre Windows y macOS|Réglages ShareY communs à Windows et macOS|Windows 和 macOS 上的 ShareY 通用设置
+В INI входят настройки захвата, файлов, миниатюры, базовая тема и режим оформления.|The INI includes capture, file and thumbnail settings, the base theme and the appearance mode.|Die INI enthält Aufnahme-, Datei- und Vorschaueinstellungen sowie Basisthema und Farbmodus.|El INI incluye los ajustes de captura, archivos y miniaturas, el tema base y el modo de apariencia.|Le fichier INI contient les réglages de capture, des fichiers, de la miniature, le thème de base et le mode d’apparence.|INI 包含截图、文件、缩略图设置以及基础主题和外观模式。
+Профили, собственные цвета, папки, клавиши, автозапуск и подключения остаются на компьютере.|Profiles, custom colors, folders, shortcuts, startup options and connections stay on this PC.|Profile, eigene Farben, Ordner, Tastenkürzel, Autostart und Verbindungen bleiben auf diesem PC.|Los perfiles, colores propios, carpetas, atajos, inicio automático y conexiones se quedan en este equipo.|Les profils, couleurs personnalisées, dossiers, raccourcis, options de démarrage et connexions restent sur ce PC.|配置、定制颜色、文件夹、快捷键、启动设置和连接均保留在本机。
+Откроется профиль в Telegram.|Opens the Telegram profile.|Öffnet das Telegram-Profil.|Abre el perfil en Telegram.|Ouvre le profil Telegram.|打开 Telegram 个人资料。
+Значки, фотографии и авторы|Icons, photos and authors|Symbole, Fotos und Urheber|Iconos, fotos y autores|Icônes, photos et auteurs|图标、照片及作者
+ShareX, FFmpeg, WebView2, значки и шрифты|ShareX, FFmpeg, WebView2, icons and fonts|ShareX, FFmpeg, WebView2, Symbole und Schriften|ShareX, FFmpeg, WebView2, iconos y fuentes|ShareX, FFmpeg, WebView2, icônes et polices|ShareX、FFmpeg、WebView2、图标和字体
+ShareY · GPL-3.0. Полный текст находится в файле LICENSE в папке программы.|ShareY · GPL-3.0. See LICENSE in the application folder for the full text.|ShareY · GPL-3.0. Der vollständige Text steht in LICENSE im Programmordner.|ShareY · GPL-3.0. Consulta el texto completo en LICENSE en la carpeta del programa.|ShareY · GPL-3.0. Le texte complet se trouve dans LICENSE dans le dossier de l’application.|ShareY · GPL-3.0。完整文本见应用文件夹中的 LICENSE 文件。
+После снимка области здесь появится время захвата, копирования и кодирования.|After a region capture, the capture, copy and encoding times appear here.|Nach einer Bereichsaufnahme erscheinen hier die Zeiten für Aufnahme, Kopieren und Kodieren.|Tras capturar una región verás los tiempos de captura, copia y codificación.|Après une capture de zone, les temps de capture, de copie et d’encodage apparaissent ici.|区域截图后将在此处显示截图、复制和编码耗时。
+ShareY сохраняет детали в ярких участках HDR. Обычные снимки с SDR остаются без изменений.|ShareY preserves bright HDR details. SDR captures are unchanged.|ShareY erhält helle HDR-Details. SDR-Aufnahmen bleiben unverändert.|ShareY conserva los detalles en las zonas brillantes HDR. Las capturas SDR no cambian.|ShareY préserve les détails des hautes lumières HDR. Les captures SDR restent intactes.|ShareY 会保留 HDR 高光细节。SDR 截图保持不变。
+JPEG, если PNG больше|Use JPEG if PNG exceeds|JPEG bei PNG über|Usar JPEG si el PNG supera|JPEG si le PNG dépasse|PNG 超限时使用 JPEG
+HDR на снимках|HDR in screenshots|HDR in Screenshots|HDR en capturas|HDR des captures|截图中的 HDR
+Граница сравнения HDR и SDR|HDR and SDR comparison divider|Trennlinie für HDR/SDR-Vergleich|Divisor de comparación de HDR y SDR|Séparateur de comparaison HDR et SDR|HDR 与 SDR 对比分界线
+ввести число|enter a number|Zahl eingeben|escribir un número|saisir un nombre|输入数字
+проценты|percent|Prozent|porcentaje|pourcentage|百分比
+настроить подключение|set up connection|Verbindung einrichten|configurar conexión|configurer la connexion|设置连接
+симв|chars|Zeichen|caract|car|字符
+из|of|von|de|sur|/
+Зависит от настройки снимков|Uses the screenshot setting|Wie bei Screenshots|Según los ajustes de captura|Selon les réglages de capture|使用截图设置
+файл и буфер|file and clipboard|Datei und Zwischenablage|archivo y portapapeles|fichier et presse-papiers|文件和剪贴板
+без копирования|no copy|ohne Kopie|sin copiar|sans copie|不复制
+Скрыть|Hide|Ausblenden|Ocultar|Masquer|隐藏
+исходная ширина|original width|Originalbreite|ancho original|largeur d’origine|原始宽度
+байт|bytes|Byte|bytes|octets|字节
+Точный размер примера|Exact sample size|Genaue Beispielgröße|Tamaño exacto del ejemplo|Taille exacte de l’exemple|示例的准确大小

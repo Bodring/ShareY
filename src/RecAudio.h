@@ -12,15 +12,44 @@ typedef struct {
 } RecDevice;
 typedef struct {
     HANDLE thread,ready,start,stop,pipe;
+    HMODULE module;
     BOOL mic,sound;
-    LONG error;
-    LONGLONG origin,frequency;
+    LONG error,owners,delivered;
+    LONGLONG origin,frequency,stopTick;
     float samples[RA_RING][2];
 } RecAudio;
 static RecAudio *recAudio;
+// One slot per process, including a driver still unwinding after a timeout.
+// The UI and the worker each keep a reference until their last use.
+static volatile LONG raOccupied;
+static void raRelease(RecAudio *a){
+    if(InterlockedDecrement(&a->owners))return;
+    if(a->thread)CloseHandle(a->thread);
+    if(a->pipe)CloseHandle(a->pipe);
+    if(a->ready)CloseHandle(a->ready);
+    if(a->start)CloseHandle(a->start);
+    if(a->stop)CloseHandle(a->stop);
+    // The last owner may outlive the window after a driver timeout.
+    SecureZeroMemory(a->samples,sizeof(a->samples));
+    free(a);
+    InterlockedExchange(&raOccupied,0);
+}
+static LONGLONG raTime(RecAudio *a,LONGLONG ticks){
+    return ticks/a->frequency*10000000+(ticks%a->frequency)*10000000/a->frequency;
+}
 static LONGLONG raClock(RecAudio *a){
     LARGE_INTEGER t;QueryPerformanceCounter(&t);
-    return t.QuadPart/a->frequency*10000000+(t.QuadPart%a->frequency)*10000000/a->frequency;
+    return raTime(a,t.QuadPart);
+}
+static void raStop(RecAudio *a){
+    // A congested encoder can hold the worker inside WriteFile. Keep the first
+    // requested stop time, rather than extending PCM to when the pipe drains.
+    LARGE_INTEGER t;QueryPerformanceCounter(&t);
+    InterlockedCompareExchange64(&a->stopTick,t.QuadPart,0);
+    SetEvent(a->stop);
+}
+static LONGLONG raSamples(LONGLONG ticks){
+    return ticks/10000000*RA_RATE+ticks%10000000*RA_RATE/10000000;
 }
 #ifndef LITE_RECORD_SYNTHETIC
 static BOOL raOpen(IMMDeviceEnumerator *devices,RecDevice *d,BOOL output){
@@ -43,14 +72,18 @@ static BOOL raOpen(IMMDeviceEnumerator *devices,RecDevice *d,BOOL output){
 static BOOL raRead(RecAudio *a,RecDevice *d,LONGLONG sent){
     WAVEFORMATEX *f=d->format;
     for(int packet=0;packet<64;packet++){
-        UINT32 frames;DWORD flags;UINT64 time;BYTE *data;
+        UINT32 frames=0;DWORD flags=0;UINT64 time=0;BYTE *data=NULL;
         HRESULT hr=IAudioCaptureClient_GetBuffer(d->capture,&data,&frames,&flags,NULL,&time);
         if(hr==AUDCLNT_S_BUFFER_EMPTY)return TRUE;
         if(FAILED(hr))return FALSE;
+        if(frames>f->nSamplesPerSec||(!data&&frames&&!(flags&AUDCLNT_BUFFERFLAGS_SILENT))){
+            IAudioCaptureClient_ReleaseBuffer(d->capture,frames);
+            return FALSE;
+        }
         if(!(flags&AUDCLNT_BUFFERFLAGS_SILENT)){
             int n=MulDiv(frames,RA_RATE,f->nSamplesPerSec);
-            LONGLONG first=flags&AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR?
-                (raClock(a)-a->origin)*RA_RATE/10000000-n:((LONGLONG)time-a->origin)*RA_RATE/10000000;
+            LONGLONG first=(flags&AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR)||time>INT64_MAX?
+                raSamples(raClock(a)-a->origin)-n:raSamples((LONGLONG)time-a->origin);
             for(int i=0;i<n;i++){
                 LONGLONG index=first+i;if(index<sent||index>=sent+RA_RING)continue;
                 BYTE *sample=data+(size_t)((UINT64)i*frames/n)*f->nBlockAlign;
@@ -67,6 +100,8 @@ static BOOL raRead(RecAudio *a,RecDevice *d,LONGLONG sent){
 #endif
 static DWORD WINAPI raRun(void *value){
     RecAudio *a=value;LARGE_INTEGER hz;QueryPerformanceFrequency(&hz);a->frequency=hz.QuadPart;
+    short pcm[RA_STEP*2];
+    HMODULE module=a->module;
 #ifndef LITE_RECORD_SYNTHETIC
     static const GUID cls={0xbcde0395,0xe52f,0x467c,{0x8e,0x3d,0xc4,0x57,0x92,0x91,0x69,0x2e}};
     static const GUID iid={0xa95664d2,0x9614,0x4f35,{0xa7,0x46,0xde,0x8d,0xb6,0x36,0x17,0xe6}};
@@ -79,7 +114,9 @@ static DWORD WINAPI raRun(void *value){
 #endif
     SetEvent(a->ready);
     HANDLE events[]={a->stop,a->start};
-    if(WaitForMultipleObjects(2,events,FALSE,10000)!=WAIT_OBJECT_0+1)goto finish;
+    DWORD signal=WaitForMultipleObjects(2,events,FALSE,10000);
+    if(signal==WAIT_OBJECT_0)goto finish;
+    if(signal!=WAIT_OBJECT_0+1)goto failed;
     a->origin=raClock(a);
 #ifndef LITE_RECORD_SYNTHETIC
     for(int i=0;i<2;i++)if(inputs[i].client&&FAILED(IAudioClient_Start(inputs[i].client)))goto failed;
@@ -90,9 +127,11 @@ static DWORD WINAPI raRun(void *value){
 #ifndef LITE_RECORD_SYNTHETIC
         for(int i=0;i<2;i++)if(inputs[i].client&&!raRead(a,inputs+i,sent))goto failed;
 #endif
-        LONGLONG target=(raClock(a)-a->origin)*RA_RATE/10000000-(stopping?0:RA_STEP*6);
+        LONGLONG now=raClock(a);
+        LONGLONG cutoff=InterlockedCompareExchange64(&a->stopTick,0,0);
+        if(cutoff){now=raTime(a,cutoff);stopping=TRUE;}
+        LONGLONG target=raSamples(now-a->origin)-(stopping?0:RA_STEP*6);
         while(sent+RA_STEP<=target){
-            short pcm[RA_STEP*2];
             for(int i=0;i<RA_STEP;i++){
                 float *pair=a->samples[(sent+i)%RA_RING];
 #ifdef LITE_RECORD_SYNTHETIC
@@ -101,20 +140,22 @@ static DWORD WINAPI raRun(void *value){
 #endif
                 for(int c=0;c<2;c++){
                     float v=pair[c]*(a->mic&&a->sound?.5f:1.f);
-                    pcm[2*i+c]=(short)(max(-1.f,min(1.f,v))*32767);pair[c]=0;
+                    pcm[2*i+c]=isfinite(v)?(short)(max(-1.f,min(1.f,v))*32767):0;pair[c]=0;
                 }
             }
             DWORD wrote;
             if(!WriteFile(a->pipe,pcm,sizeof(pcm),&wrote,NULL)||wrote!=sizeof(pcm))goto failed;
             sent+=RA_STEP;
         }
-        if(stopping)break;
+        if(stopping){InterlockedExchange(&a->delivered,1);break;}
     }
     goto finish;
 failed:
     InterlockedExchange(&a->error,1);
 finish:
-    CloseHandle(a->pipe);
+    SecureZeroMemory(pcm,sizeof(pcm));
+    // Send EOF before waiting for the audio clients to close.
+    CloseHandle(a->pipe);a->pipe=NULL;
 #ifndef LITE_RECORD_SYNTHETIC
     for(int i=0;i<2;i++){
         RecDevice *d=inputs+i;
@@ -126,28 +167,51 @@ finish:
     if(devices)IMMDeviceEnumerator_Release(devices);
     if(SUCCEEDED(init))CoUninitialize();
 #endif
+    raRelease(a);
+    if(module)FreeLibraryAndExitThread(module,0);
     return 0;
 }
 static BOOL raClose(void){
     RecAudio *a=recAudio;if(!a)return TRUE;
-    SetEvent(a->stop);
+    recAudio=NULL;
+    if(a->stop)raStop(a);
+    BOOL finished=TRUE;
     if(a->thread){
-        if(WaitForSingleObject(a->thread,1500)==WAIT_TIMEOUT){
-            CancelSynchronousIo(a->thread);WaitForSingleObject(a->thread,INFINITE);
+        DWORD result=WaitForSingleObject(a->thread,1500);
+        if(result==WAIT_TIMEOUT){
+            CancelSynchronousIo(a->thread);
+            result=WaitForSingleObject(a->thread,250);
         }
-        CloseHandle(a->thread);
-    }else CloseHandle(a->pipe);
-    BOOL ok=!a->error;
-    if(a->ready)CloseHandle(a->ready);
-    if(a->start)CloseHandle(a->start);
-    if(a->stop)CloseHandle(a->stop);
-    free(a);recAudio=NULL;return ok;
+        finished=result==WAIT_OBJECT_0;
+    }
+    // A slow device release after the last successful PCM write must not
+    // invalidate a video that the encoder has already closed successfully.
+    BOOL ok=finished?!a->error:InterlockedCompareExchange(&a->delivered,0,0)!=0;
+    raRelease(a);return ok;
 }
 static BOOL raPrepare(HANDLE *pipe,BOOL mic,BOOL sound){
-    RecAudio *a=recAudio=calloc(1,sizeof(*a));if(!a)return FALSE;
+    if(InterlockedCompareExchange(&raOccupied,1,0))return FALSE;
+    RecAudio *a=recAudio=calloc(1,sizeof(*a));
+    if(!a){InterlockedExchange(&raOccupied,0);return FALSE;}
+    a->owners=1;
     a->pipe=*pipe;*pipe=NULL;a->mic=mic;a->sound=sound;
     a->start=CreateEventW(NULL,TRUE,FALSE,NULL);a->stop=CreateEventW(NULL,TRUE,FALSE,NULL);
     a->ready=CreateEventW(NULL,TRUE,FALSE,NULL);
-    if(a->ready&&a->start&&a->stop)a->thread=CreateThread(NULL,0,raRun,a,0,NULL);
+    if(a->ready&&a->start&&a->stop){
+        // Keep the Preview DLL loaded even when a timed-out worker outlives
+        // the UI. The classic executable does not require a module reference.
+        LPCWSTR address=(LPCWSTR)(UINT_PTR)raRun;
+        HMODULE owner=NULL;
+        if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               address,&owner))return FALSE;
+        if(owner!=GetModuleHandleW(NULL)&&!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,address,&a->module))
+            return FALSE;
+        InterlockedIncrement(&a->owners);
+        a->thread=CreateThread(NULL,0,raRun,a,0,NULL);
+        if(!a->thread){
+            if(a->module)FreeLibrary(a->module);
+            raRelease(a);
+        }
+    }
     return a->thread&&WaitForSingleObject(a->ready,5000)==WAIT_OBJECT_0&&!a->error;
 }

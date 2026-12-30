@@ -1,0 +1,36 @@
+#desk .nav-editor{width:min(490px,calc(100% - 32px))}
+#desk .nav-groups{display:flex;gap:22px;border-bottom:1px solid var(--m-stroke);margin-top:9px}
+#desk .nav-groups button{border-bottom:2px solid transparent;min-height:36px;font-size:13px;color:var(--m-hint);border-radius:0;padding-inline:0}
+#desk .nav-groups button[aria-pressed=true]{color:var(--text);font-weight:600;border-color:var(--accent)}
+#desk .nav-rules{margin:9px -5px 0;max-height:min(330px,calc(100cqh - 368px));min-height:90px;overflow-y:auto;scroll-padding-block:6px}
+#desk .nav-rule{display:grid;grid-template-columns:30px 20px minmax(0,1fr) 31px 31px 31px;align-items:center;gap:6px;min-height:42px;padding:3px 8px 3px 1px;border-radius:8px;color:var(--text);font-size:14px}
+#desk .nav-rule:has([aria-checked=false])>span{color:var(--m-hint)}
+#desk .nav-rule:hover,#desk .nav-rule:focus-within{background:var(--m-control)}
+#desk .nav-rule.moving{opacity:.6}
+#desk .nav-rule.at-insert{box-shadow:inset 0 -2px var(--accent)}
+#desk .nav-rule button{width:30px;height:30px;display:grid;place-items:center;padding:0;border-radius:6px;color:var(--m-hint)}
+#desk .nav-rule button:hover:enabled{color:var(--text);background:var(--m-lift)}
+#desk .nav-rule button:disabled{opacity:.3}
+#desk .nav-rule button[data-shift] svg{transform:rotate(90deg);height:15px;width:15px}
+#desk .nav-rule .reorder{cursor:grab;touch-action:none}
+#desk .nav-rule .reorder:active{cursor:grabbing}
+#desk .nav-rule .reorder i{display:block;width:10px;height:15px;background:radial-gradient(circle,currentColor 1.25px,transparent 1.35px) center/5px 5px}
+#desk .nav-editor .nav-rule button{min-height:30px}
+#desk .nav-editor .nav-rule .nav-check{position:relative;justify-self:center;border:0;background:none}
+#desk .nav-rule .nav-check::before{content:"";width:17px;height:17px;box-sizing:border-box;grid-area:1 / 1;border-radius:5px;border:1px solid var(--outline)}
+#desk .nav-editor .nav-rule .nav-check[aria-checked=true]::before{background:var(--accent);border-color:var(--accent)}
+#desk .nav-rule .nav-check[aria-checked=false] svg{visibility:hidden}
+#desk .nav-rule .nav-check svg{grid-area:1 / 1;height:13px;width:13px;color:var(--on);stroke-width:2}
+#desk .nav-rule .nav-check:hover::before{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+@media (hover:hover){#desk .nav-rule:not(:hover,:focus-within) [data-shift]{opacity:0}}
+#desk .nav-editor [data-nav=reset]{margin-right:auto}
+#desk #app[data-density=compact] .rail :is(.quicklinks,.navend) button{height:34px;min-height:34px}
+#desk #app[data-density=compact] .rail .navscroll button{height:30px;min-height:30px}
+#desk #app[data-density=compact] .work-page{--title-space:12px;--stack:17px}
+#desk #app[data-density=compact] .config-list :is(.config-row,.config-nav,.pref-toggle){min-height:46px;padding-block:7px}
+#desk #app[data-density=compact] .g-tabs button{min-height:35px}
+#desk #app[data-density=compact] .j-main{--title-space:14px}
+#desk #app[data-density=compact] .j-main .l-bar{margin-top:10px}
+#desk #app[data-density=compact] .j-main .j-output{padding-block:4px}
+#desk #app[data-density=compact] .rec-strip button{min-height:48px}
+@container shell (height < 465px){#desk .nav-editor p{display:none}#desk .nav-rules{max-height:calc(100cqh - 265px)}}

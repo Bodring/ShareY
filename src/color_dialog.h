@@ -138,7 +138,7 @@ static void cdInit(SxlColor *c,int key){
     if(abs(cdLum(c->fg)-cdLum(c->bg))<80)c->fg=cdInk(c->bg);
     c->dim=mix(c->bg,c->fg,72);c->border=mix(c->bg,c->fg,22);
     c->fill=mix(c->bg,c->fg,6);c->active=mix(c->bg,c->fg,17);
-    c->initial=key==INK?ui.fg:key==PAPER?ui.bg:ui.accent;
+    c->initial=key==ROLE_SURFACE?ui.fill:key==ROLE_TINT?ui.ink:key==INK?ui.fg:key==PAPER?ui.bg:ui.accent;
     cdFromRGB(c,c->initial);cdFonts(c);
 }
 static COLORREF cdFocusColor(SxlColor *c){
@@ -186,7 +186,7 @@ static void cdPaint(SxlColor *c,HDC d,BOOL sample){
     if(c->pixelFrame)cdBox(c,d,(RECT){0,0,CD_WIDTH,CD_HEIGHT},c->bg,c->border,radiusFor(24));
     else{SetDCBrushColor(d,c->border);FrameRect(d,&bounds,brush);}
     COLORREF accent=cdFocusColor(c);
-    LPCWSTR title=c->key==INK?T(1):c->key==PAPER?T(2):T(3);
+    LPCWSTR title=c->key==ROLE_SURFACE?roleWord(RW_SURFACE):c->key==ROLE_TINT?roleWord(RW_TINT):c->key==INK?T(1):c->key==PAPER?T(2):T(3);
     cdText(c,d,(RECT){20,10,405,42},title,c->bold,c->fg,DT_LEFT);
     cdBox(c,d,(RECT){1,50,471,51},c->fill,c->fill,0);
     cdText(c,d,(RECT){292,60,364,81},T(4),c->small,c->dim,0);
@@ -280,8 +280,10 @@ static void cdAction(SxlColor *c,int id){
     }else if(id==CD_BEFORE||id==CD_DEFAULT||(id>=CD_FIRST&&id<CD_DEFAULT)){
         c->theme=id==CD_DEFAULT;
         if(id==CD_DEFAULT){
-            Settings s=ui.edit;s.v[c->key]=16777216;
-            cdFromRGB(c,colorOf(&s,c->key==PAPER?0:c->key==INK?1:2));
+            Settings s=ui.edit;
+            if(c->key==ROLE_SURFACE){activeRoles(&s)->surface=0;cdFromRGB(c,surfaceForSide(&s,s.side==1).fill);}
+            else if(c->key==ROLE_TINT)cdFromRGB(c,ui.fg);
+            else{s.v[c->key]=16777216;cdFromRGB(c,colorOf(&s,c->key==PAPER?0:c->key==INK?1:2));}
         }else cdFromRGB(c,id==CD_BEFORE?c->initial:cdColors[id-CD_FIRST]);
         cdUpdateHex(c);
     }
@@ -447,10 +449,15 @@ static void colorDialog(int key){
     if(mainWnd==owner&&IsWindow(owner)){
         SetActiveWindow(owner);
         if(c.accepted){
-            ui.edit.v[key]=c.theme?16777216:(int)c.value;
+            ThemeRoles *r=activeRoles(&ui.edit);
+            if(key==ROLE_SURFACE)r->surface=c.theme?0:1+(int)c.value;
+            else if(key==ROLE_TINT){
+                r->mode=c.theme?TINT_TEXT:TINT_CUSTOM;
+                if(!c.theme)r->tint=1+(int)c.value;
+            }else ui.edit.v[key]=c.theme?16777216:(int)c.value;
             styleUI();repaint();
         }
-        SetFocus(GetDlgItem(owner,OPT+key));
+        SetFocus(GetDlgItem(owner,roleButton(key)?key:OPT+key));
     }
 }
 static inline BOOL colorSelfTest(void){

@@ -4,9 +4,13 @@ static const int paletteKeys[]={THEME,PAPER,INK,ACCENT};
 static const LPCWSTR otherKeys[]={L"OtherTheme",L"OtherBackground",L"OtherForeground",L"OtherAccent"};
 static BOOL lightMode(const Settings *pref){
     if(pref->v[MODE])return pref->v[MODE]==1;
-    DWORD l=0,n=sizeof(l);
-    RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"AppsUseLightTheme",RRF_RT_REG_DWORD,NULL,&l,&n);
-    return !!l;
+    LPCWSTR key=L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    DWORD l=1,n=sizeof(l);
+    if(RegGetValueW(HKEY_CURRENT_USER,key,L"AppsUseLightTheme",RRF_RT_REG_DWORD,NULL,&l,&n)!=ERROR_SUCCESS||l>1){
+        n=sizeof(l);
+        if(RegGetValueW(HKEY_CURRENT_USER,key,L"SystemUsesLightTheme",RRF_RT_REG_DWORD,NULL,&l,&n)!=ERROR_SUCCESS||l>1)return TRUE;
+    }
+    return l==1;
 }
 enum { THEME_COUNT=ARRAYSIZE(themeFamilies) };
 static int themeAt(int index,BOOL light){

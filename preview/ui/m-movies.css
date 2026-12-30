@@ -1,0 +1,49 @@
+#desk .movie-banner:empty{display:none}
+#desk .movie-recovery{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 15px;padding:9px 12px 9px 16px;color:var(--m-label);border-radius:11px;background:var(--m-control);font-size:13px}
+#desk .movie-recovery>div{display:flex;align-items:center;gap:9px}
+#desk .movie-list{max-height:42cqh;overflow:auto;margin:14px 0}
+#desk .movie-list label{display:flex;gap:12px;align-items:center;padding:12px 16px;text-align:left;border-radius:9px;font-variant-numeric:tabular-nums}
+#desk .movie-list label:has(:checked){background:var(--m-control)}
+#desk .movie-list label:hover{background:var(--m-lift)}
+#desk .movie-list label input{accent-color:var(--accent)}
+#desk .movie-list label small{display:block;margin-top:4px;font-size:12px}
+#desk .viewer-dialog.is-cutting :is(.vx-bottom,.vx-skip){display:none}
+#desk .viewer-dialog.is-cutting [data-vx=trim]{color:var(--m-labelink);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+#desk .vx-trim{flex:none;display:grid;gap:10px;padding:5px var(--vx-pad) 15px}
+#desk .cut-track{flex:1;min-width:50px;margin:0 8px;position:relative;height:24px;isolation:isolate}
+#desk .cut-track:before,#desk .cut-track:after{content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:4px;background:var(--m-control)}
+#desk .cut-track:after{left:var(--start);right:calc(100% - var(--end));background:color-mix(in srgb,var(--accent) 35%,var(--m-page));border-block:1px solid var(--accent)}
+#desk .cut-track input.cut-point{position:absolute;inset:0 -8px;margin:0;padding:0;appearance:none;background:none;width:calc(100% + 16px);height:24px;pointer-events:none}
+#desk .vx-transport .cut-track input.cut-scrub{display:block;margin:0;appearance:none;flex:none;width:100%;height:24px;cursor:pointer;background:transparent}
+#desk .vx-transport .cut-track input.cut-scrub::-webkit-slider-runnable-track{height:22px;background:transparent}
+#desk .vx-transport .cut-track input.cut-scrub::-webkit-slider-thumb{width:2px;height:22px;border-radius:2px;background:var(--text);box-shadow:0 0 0 1px var(--m-card);margin:0}
+#desk .cut-track input.cut-point::-webkit-slider-runnable-track{height:24px;background:transparent}
+#desk .cut-track input.cut-point::-webkit-slider-thumb{appearance:none;pointer-events:auto;cursor:ew-resize;background:linear-gradient(var(--on),var(--on)) center/2px 10px no-repeat var(--accent);height:24px;width:16px;margin:0;border:2px solid var(--m-page);border-radius:6px}
+#desk .cut-track input.cut-point:focus-visible{outline:none}
+#desk .cut-track input.cut-point:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--accent)}
+#desk .cut-tools,#desk .cut-tools label,#desk .cut-tools>div{display:flex;align-items:center;gap:10px}
+#desk .cut-tools{justify-content:space-between;flex-wrap:wrap;gap:12px}
+#desk .cut-tools>div{margin-left:auto;gap:7px}
+#desk .cut-tools label,#desk .cut-tools small{font-size:12.5px;color:var(--m-label);font-variant-numeric:tabular-nums}
+#desk .cut-tools input{user-select:text;width:100px;background:var(--m-strip);border:1px solid var(--vx-bd);color:var(--text);padding:8px 6px;border-radius:7px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+#desk .cut-tools input[aria-invalid=true]{border-color:#f5796e}
+#desk .cut-tools .vx-btn svg{width:14px;height:14px}
+#desk .cut-tools .vx-btn[data-vx=sample-cut]{min-width:120px}
+@container viewer (width < 842px){
+ #desk .cut-tools label{flex-direction:column;gap:4px;align-items:start}
+ #desk .cut-tools{gap:7px}
+ #desk .cut-tools small{align-self:end;padding-bottom:8px}
+}
+@container viewer (width < 682px){
+ #desk .cut-tools small{margin-left:auto}
+ #desk .cut-tools>div{width:100%;justify-content:flex-end}
+ #desk .cut-tools [data-vx=undo-cut]{margin-right:auto}
+}
+@container viewer (width < 437px){
+ #desk .cut-tools .vx-btn:is(.vx-labeled,.vx-main){min-width:28px;padding-inline:8px}
+ #desk .cut-tools [data-vx=sample-cut] span{display:none}
+ #desk .viewer-dialog .vx-actions [data-vx=trim] span{display:none}
+}
+@container (width < 495px){
+ #desk .movie-recovery{flex-wrap:wrap}
+}

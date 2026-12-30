@@ -57,7 +57,9 @@ static int galleryCheck(void){
     FILE *log=fopen("gallery.log","w");if(!log)return 91;
     cfg.v[THEME]=THEME_PRISM;cfg.v[MODE]=2;cfg.v[LANG_OPT]=currentLanguage=0;
     cfg.v[FACE_OPT]=16;cfg.v[HISTORY_ON]=1;cfg.file.part[FP_DIR]=0;
-    showNative(7);ShowWindow(mainWnd,SW_SHOWNOACTIVATE);UpdateWindow(mainWnd);
+    showNative(7);
+    SetWindowPos(mainWnd,NULL,-16000,-16000,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
+    ShowWindow(mainWnd,SW_SHOWNOACTIVATE);UpdateWindow(mainWnd);
     HDC checkDC=GetDC(mainWnd);
     BOOL facesOk=TRUE;
     for(int phase=0;phase<3;phase++){
@@ -66,7 +68,7 @@ static int galleryCheck(void){
         for(int k=0;k<5;k++){
             HFONT prev=SelectObject(checkDC,handles[k]);WCHAR actual[LF_FACESIZE]={0};TEXTMETRICW metrics;
             GetTextFaceW(checkDC,LF_FACESIZE,actual);GetTextMetricsW(checkDC,&metrics);
-            BOOL semi=k==2||k==4,plex=k?phase!=1:phase!=2;
+            BOOL semi=k>=2,plex=k?phase!=1:phase!=2;
             LPCWSTR expected=plex?(semi?L"IBM Plex Sans SmBld":L"IBM Plex Sans"):(semi?L"Inter SemiBold":L"Inter");
             if(lstrcmpiW(actual,expected)||metrics.tmWeight!=(semi?600:400)){
                 fprintf(log,"font mismatch phase %d slot %d: %ls weight %ld\n",phase,k,actual,metrics.tmWeight);facesOk=FALSE;

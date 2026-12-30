@@ -1,0 +1,44 @@
+{
+  "description": {
+    "message": "Captura una parte de la página en alta resolución y edítala en tu equipo con ShareY."
+  },
+  "error_page": {
+    "message": "Abre una página web normal."
+  },
+  "error_capture": {
+    "message": "No se pudo capturar la pestaña. Espera un momento y vuelve a intentarlo."
+  },
+  "error_host": {
+    "message": "No se puede conectar con ShareY. Revisa la instalación del módulo de conexión al navegador."
+  },
+  "error_changed": {
+    "message": "Ha cambiado la pestaña o el área visible. Vuelve a seleccionar la región."
+  },
+  "error_zoom": {
+    "message": "Restablece el zoom por gestos y vuelve a seleccionar la región."
+  },
+  "error_large": {
+    "message": "Selecciona una región más pequeña o reduce la escala."
+  },
+  "error_render": {
+    "message": "El navegador no pudo dibujar la región. Prueba otra región o escala."
+  },
+  "error_preview": {
+    "message": "ShareY no pudo abrir la vista previa de la página."
+  },
+  "error_selection": {
+    "message": "Comprueba el tamaño de la selección o reduce la escala."
+  },
+  "error_annotations": {
+    "message": "Mantén los efectos y sus áreas de origen dentro de la selección."
+  },
+  "error_save": {
+    "message": "ShareY no pudo guardar la imagen."
+  },
+  "error_unconfirmed": {
+    "message": "ShareY no ha confirmado que se haya guardado la imagen. Comprueba el resultado antes de repetir la operación."
+  },
+  "error_busy": {
+    "message": "Cierra las herramientas de desarrollo y vuelve a intentarlo."
+  }
+}

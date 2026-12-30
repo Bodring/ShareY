@@ -1,0 +1,82 @@
+Нет отличий|No differences|Keine Unterschiede|Sin diferencias|Aucune différence|无差异
+По уменьшенным копиям|Using scaled copies|Verkleinerte Kopien|Sobre copias reducidas|Sur copies réduites|基于缩小副本
+Копии до 2560 пкс|Copies up to 2560 px|Kopien bis 2560 px|Copias de hasta 2560 px|Copies jusqu’à 2560 px|副本最大 2560 像素
+Сравнение|Comparison|Vergleich|Comparación|Comparaison|对比
+Не удалось сравнить|Comparison failed|Vergleich fehlgeschlagen|No se pudo comparar|Comparaison impossible|对比失败
+с оригиналом|with original|mit Original|con original|avec l’original|与原件对比
+Снимки рядом|Side by side|Nebeneinander|En paralelo|Côte à côte|并排查看
+Рядом|Side by side|Nebeneinander|En paralelo|Côte à côte|并排
+Наложение снимков|Overlay captures|Bilder überlagern|Superponer capturas|Superposer les captures|叠加截图
+Наложение|Overlay|Überlagern|Superponer|Superposer|叠加
+Карта отличий|Difference map|Differenzbild|Mapa de diferencias|Carte des différences|差异图
+Поменять местами|Swap|Tauschen|Intercambiar|Permuter|交换位置
+Развернуть сравнение|Expand comparison|Vergleich vergrößern|Ampliar comparación|Agrandir la comparaison|展开对比
+Закрыть сравнение|Close comparison|Vergleich schließen|Cerrar comparación|Fermer la comparaison|关闭对比
+справа|right|rechts|derecha|à droite|右侧
+Способ сравнения|Comparison mode|Vergleichsmodus|Modo de comparación|Mode de comparaison|对比模式
+Изменённые пиксели выделены розовым|Changed pixels are pink|Geänderte Pixel sind rosa|Los píxeles cambiados están en rosa|Les pixels modifiés sont en rose|更改的像素以粉色突出显示
+Положение границы сравнения|Comparison divider|Trennlinie|Separador de comparación|Séparateur de comparaison|对比分界线位置
+Двойной щелчок вернёт границу в центр|Double-click to center the divider|Doppelklick zentriert die Linie|Doble clic para centrar el separador|Double-cliquez pour recentrer|双击恢复居中
+Скрывает мелкие различия. Двойной щелчок вернёт 8.|Ignore minor differences. Double-click to reset to 8.|Kleine Unterschiede ausblenden. Doppelklick setzt auf 8 zurück.|Oculta cambios pequeños. Doble clic para volver a 8.|Masque les petits écarts. Double-cliquez pour rétablir 8.|忽略微小差异，双击重置为 8。
+Порог различий|Difference threshold|Schwellenwert|Umbral de diferencia|Seuil de différence|差异阈值
+Вернуть порог 8|Reset threshold to 8|Auf 8 zurücksetzen|Restaurar umbral 8|Rétablir le seuil à 8|重置阈值为 8
+Есть незавершённая запись|Unfinished recording|Unfertige Aufnahme|Grabación incompleta|Enregistrement incomplet|有未完成的录屏
+Незавершённые записи|Unfinished recordings|Unfertige Aufnahmen|Grabaciones incompletas|Enregistrements incomplets|未完成的录屏
+Восстановить|Recover|Wiederherstellen|Recuperar|Récupérer|恢复
+копия уже есть|copy exists|Kopie vorhanden|ya hay una copia|copie existante|副本已存在
+Восстановление MP4|MP4 recovery|MP4 wiederherstellen|Recuperar MP4|Récupération MP4|恢复 MP4
+Дождитесь завершения обрезки.|Wait until trimming is complete.|Zuschnitt abwarten.|Espera a que termine el recorte.|Attendez la fin du découpage.|请等待裁剪完成。
+Копия сохранена|Copy saved|Kopie gespeichert|Copia guardada|Copie enregistrée|副本已保存
+Запись восстановлена|Recording recovered|Aufnahme wiederhergestellt|Grabación recuperada|Enregistrement récupéré|录屏已恢复
+Восстановление остановлено|Recovery stopped|Wiederherstellung gestoppt|Recuperación detenida|Récupération arrêtée|已停止恢复
+ShareY соединит доступные части MP4 в новую копию. Исходные части останутся в папке записи.|ShareY will join available MP4 parts into a copy. Original parts stay in the recording folder.|ShareY verbindet MP4-Teile in einer Kopie. Die Originale bleiben im Ordner.|ShareY unirá las partes MP4 en una copia. Los originales quedan en la carpeta.|ShareY assemble les parties MP4 dans une copie. Les originaux restent dans le dossier.|ShareY 会将可用的 MP4 片段合成新副本，原始片段仍保留在录屏文件夹。
+В папке записей нет незавершённых MP4.|No unfinished MP4 files in this folder.|Keine unfertigen MP4-Dateien im Ordner.|No hay MP4 incompletos en esta carpeta.|Aucun MP4 incomplet dans le dossier.|文件夹中没有未完成的 MP4。
+Сохранение копии|Saving copy|Kopie wird gespeichert|Guardando copia|Enregistrement de la copie|正在保存副本
+Снимок уже в буфере обмена|Already on the clipboard|Bereits in der Zwischenablage|Ya está en el portapapeles|Déjà dans le presse-papiers|已在剪贴板
+Сначала сохраните снимок в файл.|Save to a file first.|Zuerst als Datei speichern.|Guarda en un archivo primero.|Enregistrez d’abord un fichier.|请先保存为文件。
+Вернуть размер окна|Restore window size|Fenstergröße wiederherstellen|Restaurar tamaño de ventana|Rétablir la taille|还原窗口大小
+Сравнить с оригиналом|Compare to original|Mit Original vergleichen|Comparar con original|Comparer à l’original|与原件比较
+Копировать снимок|Copy capture|Aufnahme kopieren|Copiar captura|Copier la capture|复制截图
+Обрезать в новую копию|Trim to a copy|Als Kopie schneiden|Recortar en copia|Découper dans une copie|裁剪到新副本
+Обрезать|Trim|Kürzen|Recortar|Découper|裁剪
+Открыть в проигрывателе Windows|Open in Windows player|Im Windows-Player öffnen|Abrir en reproductor de Windows|Ouvrir dans le lecteur Windows|在 Windows 播放器中打开
+Закрыть просмотр|Close viewer|Ansicht schließen|Cerrar visor|Fermer l’aperçu|关闭查看器
+Воспроизведение записи|Recording playback|Videowiedergabe|Reproducción de vídeo|Lecture de l’enregistrement|播放录屏
+Изображение. Колесо меняет масштаб, двойной щелчок переключает фактический размер.|Scroll to zoom. Double-click for actual size.|Mausrad zum Zoomen. Doppelklick für Originalgröße.|Rueda para ampliar. Doble clic para tamaño real.|Molette pour zoomer. Double-clic pour la taille réelle.|滚轮缩放，双击切换原始大小。
+Предыдущий файл|Previous file|Vorige Datei|Archivo anterior|Fichier précédent|上一个文件
+Следующий файл|Next file|Nächste Datei|Archivo siguiente|Fichier suivant|下一个文件
+Отключить звук|Mute|Stumm|Silenciar|Couper le son|静音
+Включить звук|Unmute|Ton an|Activar sonido|Activer le son|取消静音
+Исходный размер|Actual size|Originalgröße|Tamaño real|Taille réelle|原始大小
+Показать исходный размер|Show actual size|Originalgröße anzeigen|Ver tamaño real|Afficher la taille réelle|显示原始大小
+Этот кодек недоступен. Откройте запись в проигрывателе Windows.|Codec unavailable. Open in Windows player.|Codec fehlt. Im Windows-Player öffnen.|Códec no disponible. Abre en el reproductor de Windows.|Codec indisponible. Ouvrez dans le lecteur Windows.|编解码器不可用，请在 Windows 播放器中打开。
+Слишком большой снимок. Используйте классический редактор.|Image too large. Use the classic editor.|Bild zu groß. Klassischen Editor verwenden.|Imagen demasiado grande. Usa el editor clásico.|Image trop grande. Utilisez l’éditeur classique.|截图过大，请使用经典编辑器。
+Не удалось сохранить копию. Проверьте доступ к папке.|Cannot save copy. Check folder access.|Kopie nicht gespeichert. Ordnerzugriff prüfen.|No se pudo guardar. Comprueba el acceso.|Enregistrement impossible. Vérifiez l’accès au dossier.|无法保存副本，请检查文件夹权限。
+Копия сохранена. Оригинал не изменён.|Copy saved. Original unchanged.|Kopie gespeichert. Original unverändert.|Copia guardada. Original intacto.|Copie enregistrée. Original inchangé.|副本已保存，原件未更改。
+Буфер изменился. Черновик разметки остался открыт.|Clipboard changed. Your draft is still open.|Zwischenablage geändert. Entwurf bleibt geöffnet.|Cambió el portapapeles. Sigue abierto el borrador.|Presse-papiers modifié. Le brouillon reste ouvert.|剪贴板已更改，标注草稿仍打开。
+Сохранение отменено|Save canceled|Speichern abgebrochen|Guardado cancelado|Enregistrement annulé|已取消保存
+Позиция воспроизведения|Playback position|Wiedergabeposition|Posición de reproducción|Position de lecture|播放位置
+Измерить расстояние|Measure distance|Abstand messen|Medir distancia|Mesurer la distance|测量距离
+Инструменты снимка|Image tools|Bildwerkzeuge|Herramientas de imagen|Outils d’image|图像工具
+Действия с файлами|File actions|Dateiaktionen|Acciones de archivos|Actions sur les fichiers|文件操作
+Действия с файлом|File actions|Dateiaktionen|Acciones de archivo|Actions du fichier|文件操作
+Чтение QR-кода|Reading QR code|QR-Code wird gelesen|Leyendo QR|Lecture du QR|正在读取二维码
+Открыть в браузере|Open in browser|Im Browser öffnen|Abrir en navegador|Ouvrir dans le navigateur|在浏览器中打开
+В браузере|Browser|Browser|Navegador|Navigateur|浏览器
+Копировать содержимое|Copy contents|Inhalt kopieren|Copiar contenido|Copier le contenu|复制内容
+Проверьте адрес перед открытием|Check the address before opening|Adresse vor dem Öffnen prüfen|Comprueba la dirección antes de abrir|Vérifiez l’adresse avant d’ouvrir|打开前请核对网址
+Найденные коды|Codes found|Gefundene Codes|Códigos encontrados|Codes trouvés|找到的二维码
+Содержимое QR-кода|QR code contents|QR-Code-Inhalt|Contenido del QR|Contenu du QR|二维码内容
+Код|Code|Code|Código|Code|码
+Дождитесь загрузки MP4.|Wait for the MP4 to load.|Auf das Laden der MP4 warten.|Espera a que se cargue el MP4.|Attendez le chargement du MP4.|请等待 MP4 加载。
+Обрезка MP4 в копию|Trim MP4 to a copy|MP4 als Kopie kürzen|Recortar copia MP4|Découper une copie MP4|裁剪为 MP4 副本
+Просмотреть отрывок|Preview clip|Ausschnitt ansehen|Previsualizar clip|Aperçu de l’extrait|预览片段
+Посмотреть|Preview|Vorschau|Ver|Aperçu|预览
+Сохранить отрывок в копию|Save clip as a copy|Ausschnitt als Kopie speichern|Guardar clip como copia|Enregistrer une copie de l’extrait|将片段存为副本
+Проверьте время|Check time|Zeit prüfen|Revisa el tiempo|Vérifier la durée|请检查时间
+Дождитесь окончания экспорта.|Wait for export to finish.|Export abwarten.|Espera a que termine la exportación.|Attendez la fin de l’export.|请等待导出完成。
+Отменить экспорт|Cancel export|Export abbrechen|Cancelar exportación|Annuler l’export|取消导出
+Время в секундах или минутах и секундах|Time in seconds or minutes and seconds|Sekunden oder Minuten und Sekunden|Segundos o minutos y segundos|Secondes ou minutes et secondes|秒或分秒
+Закрыть обрезку|Close trimming|Zuschnitt schließen|Cerrar recorte|Fermer le découpage|关闭裁剪
+Соседние файлы|Adjacent files|Nachbardateien|Archivos contiguos|Fichiers voisins|相邻文件
+Скрыть данные|Redact|Schwärzen|Censurar|Caviarder|遮盖隐私

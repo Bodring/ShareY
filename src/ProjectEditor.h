@@ -16,27 +16,41 @@ static BOOL projectModule(void){
     if(!ed.loadFile||!ed.saveFile||!ed.exportFile||!ed.closeFile){FreeLibrary(dll);return FALSE;}
     ed.projectDLL=dll;return TRUE;
 }
-// One inherited section, no file paths or screenshot contents on the command line.
+#include "OpenMappedShot.h"
 static BOOL editShot(ShotData *p){
-    HANDLE section=NULL;
-    if(!DuplicateHandle(GetCurrentProcess(),p->section,GetCurrentProcess(),&section,FILE_MAP_READ,TRUE,0))return FALSE;
-    STARTUPINFOEXW si={.StartupInfo.cb=sizeof(si)};PROCESS_INFORMATION pi={0};
-    WCHAR exe[MAX_PATH],cmd[MAX_PATH+128];SIZE_T size=0;BOOL ok=FALSE;
-    DWORD n=GetModuleFileNameW(NULL,exe,MAX_PATH);
-    InitializeProcThreadAttributeList(NULL,1,0,&size);
-    si.lpAttributeList=malloc(size);
-    if(si.lpAttributeList&&InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&size)){
-        if(n&&n<MAX_PATH&&SUCCEEDED(StringCchPrintfW(cmd,ARRAYSIZE(cmd),L"\"%s\" --edit-shot %llu %lu %lu",exe,
-            (UINT64)(UINT_PTR)section,(DWORD)(p->png-p->view),p->size))&&
-            UpdateProcThreadAttribute(si.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,&section,sizeof(section),NULL,NULL)&&
-            CreateProcessW(exe,cmd,NULL,NULL,TRUE,EXTENDED_STARTUPINFO_PRESENT,NULL,NULL,&si.StartupInfo,&pi)){
-            AllowSetForegroundWindow(pi.dwProcessId);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);ok=TRUE;
-        }
-        DeleteProcThreadAttributeList(si.lpAttributeList);
+    WCHAR exe[MAX_PATH];DWORD n=GetModuleFileNameW(NULL,exe,MAX_PATH);
+    return n&&n<MAX_PATH&&editMappedShot(exe,p->section,(DWORD)(p->png-p->view),p->size);
+}
+// Last-shot and gallery actions keep a read-only mapping of the selected
+// file. A rename or a new capture cannot redirect the editor to another file.
+static BOOL mapFlatImage(LPCWSTR path,ShotData *p){
+    if(!path||!alSafeFile(path)||alKind(path)!=1)return FALSE;
+    LPCWSTR suffix=PathFindExtensionW(path);
+    BOOL png=!lstrcmpiW(suffix,L".png");
+    if(!png&&lstrcmpiW(suffix,L".jpg")&&lstrcmpiW(suffix,L".jpeg"))return FALSE;
+    HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,
+                            FILE_FLAG_OPEN_REPARSE_POINT|FILE_FLAG_SEQUENTIAL_SCAN,NULL);
+    if(file==INVALID_HANDLE_VALUE)return FALSE;
+    LARGE_INTEGER size;BY_HANDLE_FILE_INFORMATION info;
+    if(GetFileInformationByHandle(file,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_OFFLINE|FILE_ATTRIBUTE_REPARSE_POINT))&&
+        GetFileSizeEx(file,&size)&&size.QuadPart>=33&&size.QuadPart<=256ll*1024*1024){
+        p->section=CreateFileMappingW(file,NULL,PAGE_READONLY,0,0,NULL);p->size=size.LowPart;
     }
-    free(si.lpAttributeList);CloseHandle(section);return ok;
+    CloseHandle(file);
+    if(!p->section)return FALSE;
+    p->view=p->png=MapViewOfFile(p->section,FILE_MAP_READ,0,0,0);
+    if(p->view&&(png?!memcmp(p->view,"\x89PNG\r\n\x1a\n",8):!memcmp(p->view,"\xff\xd8\xff",3)))return TRUE;
+    if(p->view)UnmapViewOfFile(p->view);
+    CloseHandle(p->section);*p=(ShotData){0};return FALSE;
+}
+static BOOL editFlatImage(LPCWSTR path){
+    ShotData copy={0};
+    if(!mapFlatImage(path,&copy))return FALSE;
+    BOOL ok=!testing&&editShot(&copy);
+    UnmapViewOfFile(copy.view);CloseHandle(copy.section);return ok;
 }
 static HGLOBAL cardBase;
+static BOOL cardPng;
 static BOOL mapCardArgument(LPCWSTR args){
     UINT64 handle=0;DWORD offset=0,length=0;
     if(swscanf(args,L"--edit-shot %llu %lu %lu",&handle,&offset,&length)!=3||!handle||
@@ -46,7 +60,8 @@ static BOOL mapCardArgument(LPCWSTR args){
     CloseHandle(section);
     if(!view)return FALSE;
     ShotData p={.png=view+offset,.size=length};
-    if(!memcmp(p.png,"\x89PNG\r\n\x1a\n",8))cardBase=decodeShotDib(&p);
+    cardPng=!memcmp(p.png,"\x89PNG\r\n\x1a\n",8);
+    if(cardPng||!memcmp(p.png,"\xff\xd8\xff",3))cardBase=decodeShotDib(&p);
     UnmapViewOfFile(view);return cardBase!=NULL;
 }
 static BOOL importProject(Session *s,LPCWSTR path){
@@ -81,7 +96,7 @@ static BOOL importProject(Session *s,LPCWSTR path){
             ed.n++;
         }
     }
-    return TRUE;
+    rememberDocument();return TRUE;
 }
 static BOOL writeDocument(LPCWSTR path){
     if(!projectModule()||!shot.bgra||!shot.ctl)return FALSE;
@@ -110,7 +125,9 @@ static BOOL writeDocument(LPCWSTR path){
         if(i<ed.n)layers[n++]=ed.list[i];
     }
     ProjectFrame frame={shot.ctl->width,shot.ctl->height,n,shot.bgra,layers,ed.doc.owner};
-    BOOL ok=ed.saveFile(path,&frame);free(lasso);return ok;
+    ProjectWrite save=ed.saveFile;
+    if(cardBase&&cardPng)save=(ProjectWrite)GetProcAddress(ed.projectDLL,"projectWritePng");
+    BOOL ok=save&&save(path,&frame);free(lasso);return ok;
 }
 static BOOL exportDocument(LPCWSTR path){
     RECT r=shot.review?selectionRect():lb.desktop;
@@ -132,43 +149,55 @@ static void projectResume(HWND w){
 }
 static BOOL saveDocument(HWND w,BOOL flattened){
     if(ed.modal||!inStudio()||ed.action||shot.grip||lb.press||testing)return FALSE;
+    if(flattened&&!exportFits(shot.review?selectionRect():lb.desktop,currentPercent())){
+        studioNotice(scaleHint(TRUE));return FALSE;
+    }
     leaveText(w,FALSE);ed.modal=TRUE;
     if(GetCapture()==w)ReleaseCapture();
-    BOOL ok=FALSE,en=currentLanguage!=0;
-    if(!flattened&&MessageBoxW(w,en?
-        L"The editable project includes the full original image, even outside the crop and under blur or other layers. Export a finished image for sharing. Save a project?":
-        L"В проекте останется весь исходный снимок, включая области за рамкой, под размытием и другими слоями. Для отправки используйте готовое изображение. Сохранить проект?",
+    BOOL ok=FALSE;
+    if(!flattened&&MessageBoxW(w,editorWord(EW_WARNING),
         L"ShareY · .sharey",MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)!=IDYES){
         projectResume(w);return FALSE;
     }
     WCHAR path[MAX_PATH]={0};
     OPENFILENAMEW dialog={.lStructSize=sizeof(dialog),.hwndOwner=w,.lpstrFile=path,.nMaxFile=MAX_PATH,
         .lpstrFilter=flattened?L"PNG (*.png)\0*.png\0":projectFilter,.lpstrDefExt=flattened?L"png":L"sharey",
-        .lpstrTitle=flattened?(en?L"Export finished image":L"Экспорт готового изображения"):
-            (en?L"Save editable project":L"Сохранить проект со слоями"),
+        .lpstrTitle=editorWord(flattened?EW_EXPORT:EW_PROJECT),
         .Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|OFN_OVERWRITEPROMPT|OFN_DONTADDTORECENT};
     if(GetSaveFileNameW(&dialog)){
         if(!lstrcmpiW(PathFindExtensionW(path),flattened?L".png":L".sharey"))
             ok=flattened?exportDocument(path):writeDocument(path);
-        if(!ok)MessageBoxW(w,flattened?
-            (en?L"Cannot export PNG. Check the file name and image size.":L"Не удалось сохранить PNG. Проверьте имя файла и размер изображения."):
-            (en?L"Cannot save .sharey. Check the path and limits (256 layers including crop, 80 MP total, 256 MiB).":
-                L"Не удалось сохранить .sharey. Проверьте путь и ограничения (256 слоёв с рамкой, 80 Мп суммарно, 256 МиБ)."),
-            NAME,MB_ICONERROR);
+        if(!ok)MessageBoxW(w,editorWord(flattened?EW_FAIL_PNG:EW_FAILED),NAME,MB_ICONERROR);
         else{
-            if(!flattened)ed.modified=FALSE;
-            studioNotice(flattened?(en?L"PNG exported":L"PNG сохранён"):(en?L"Project saved":L"Проект сохранён"));
+            if(!flattened)rememberDocument();
+            studioNotice(editorWord(flattened?EW_PNG_SAVED:EW_SAVED));
         }
     }
     projectResume(w);return ok;
 }
+static int markupChoice(HWND w){
+    TASKDIALOG_BUTTON buttons[]={{IDYES,editorWord(EW_SAVE)},{IDNO,editorWord(EW_DISCARD)},{IDCANCEL,editorWord(EW_BACK)}};
+    TASKDIALOGCONFIG c={.cbSize=sizeof(c),.hwndParent=w,.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|TDF_POSITION_RELATIVE_TO_WINDOW,
+        .pszWindowTitle=NAME,.pszMainInstruction=editorWord(EW_SAVE_TITLE),.pszContent=editorWord(EW_UNSAVED),
+        .pszFooter=editorWord(EW_KEEP),.cButtons=ARRAYSIZE(buttons),.pButtons=buttons,.nDefaultButton=IDCANCEL};
+    int answer=IDCANCEL;
+    typedef HRESULT (WINAPI *TaskDialogProc)(const TASKDIALOGCONFIG*,int*,int*,BOOL*);
+    TaskDialogProc show=(TaskDialogProc)(void*)GetProcAddress(GetModuleHandleW(L"comctl32.dll"),"TaskDialogIndirect");
+    if(!show||FAILED(show(&c,&answer,NULL,NULL)))answer=MessageBoxW(w,editorWord(EW_SAVE_TITLE),editorWord(EW_UNSAVED),MB_ICONQUESTION|MB_YESNOCANCEL|MB_DEFBUTTON3);
+    return answer;
+}
+static BOOL tryProjectClose(HWND w,int (*choose)(HWND),BOOL (*save)(HWND,BOOL)){
+    if(!inStudio())return TRUE;
+    if(ed.modal)return FALSE;
+    if(ed.text)leaveText(w,FALSE);
+    if(!unsavedMarkup())return TRUE;
+    ed.modal=TRUE;if(w&&GetCapture()==w)ReleaseCapture();
+    int answer=choose(w);
+    if(w)projectResume(w);else ed.modal=FALSE;
+    return answer==IDNO||(answer==IDYES&&save(w,FALSE));
+}
 static BOOL confirmProjectClose(HWND w){
-    if(testing||!ed.modified)return TRUE;
-    ed.modal=TRUE;if(GetCapture()==w)ReleaseCapture();
-    int answer=MessageBoxW(w,currentLanguage?L"Save changes to an editable project before closing?":
-        L"Сохранить изменения в проекте перед закрытием?",NAME,MB_ICONQUESTION|MB_YESNOCANCEL);
-    projectResume(w);
-    return answer==IDNO||(answer==IDYES&&saveDocument(w,FALSE));
+    return testing||tryProjectClose(w,markupChoice,saveDocument);
 }
 static BOOL launchProject(void){
     WCHAR exe[MAX_PATH],cmd[MAX_PATH+32];DWORD len=GetModuleFileNameW(NULL,exe,MAX_PATH);

@@ -1,0 +1,137 @@
+Своя|Custom|Eigene|Personalizada|Personnalisée|自定义
+Не удалось сохранить панель. Закройте классическое окно и повторите.|Could not save toolbar. Close the classic window and try again.|Leiste nicht gespeichert. Klassisches Fenster schließen und erneut versuchen.|No se guardó la barra. Cierra la ventana clásica y reintenta.|Barre non enregistrée. Fermez la fenêtre classique et réessayez.|无法保存工具栏。请关闭经典窗口后重试。
+Оставьте хотя бы одну форму выделения.|Keep at least one selection shape.|Mindestens eine Auswahlform behalten.|Conserva al menos una forma de selección.|Conservez au moins une forme de sélection.|至少保留一种选择形状。
+Нужна хотя бы одна форма выделения|At least one selection shape is required|Mindestens eine Auswahlform nötig|Se necesita una forma de selección|Une forme de sélection est requise|至少需要一种选择形状
+Контрастная тема Windows включена.|Windows contrast theme is enabled.|Windows-Kontrastdesign ist aktiv.|Tema de contraste de Windows activado.|Thème contrasté Windows actif.|Windows 对比度主题已开启。
+Перетаскивание или Ctrl + ↑ / ↓|Drag or press Ctrl + ↑ / ↓|Ziehen oder Strg + ↑ / ↓|Arrastra o pulsa Ctrl + ↑ / ↓|Glisser ou Ctrl + ↑ / ↓|拖动或按 Ctrl + ↑ / ↓
+Перетащите строку или нажмите Ctrl + ↑ / ↓|Drag the row or press Ctrl + ↑ / ↓|Zeile ziehen oder Strg + ↑ / ↓|Arrastra la fila o pulsa Ctrl + ↑ / ↓|Déplacez la ligne ou Ctrl + ↑ / ↓|拖动行或按 Ctrl + ↑ / ↓
+Статус неизвестен|Unknown status|Status unbekannt|Estado desconocido|État inconnu|状态未知
+Расширенный цвет|Advanced color|Erweiterte Farbe|Color avanzado|Couleur avancée|高级颜色
+ShareY проверяет каждый снимок и корректирует только изображение с HDR.|ShareY checks each capture and corrects only HDR images.|ShareY prüft jede Aufnahme und korrigiert nur HDR-Bilder.|ShareY comprueba cada captura y solo corrige imágenes HDR.|ShareY vérifie chaque capture et corrige uniquement les images HDR.|ShareY 会检查每张截图，仅校正 HDR 图像。
+На всех мониторах коррекция отключена. В светлых участках могут потеряться детали.|Correction is off for all displays. Highlight detail may be lost.|Korrektur auf allen Bildschirmen aus. Helle Details können verloren gehen.|Corrección desactivada en todas las pantallas. Podrían perderse detalles claros.|Correction désactivée sur tous les écrans. Les hautes lumières peuvent perdre des détails.|所有显示器均已关闭校正，高亮区域可能丢失细节。
+Условный пример преобразования HDR в SDR. Потяните границу для сравнения.|HDR to SDR example. Drag the divider to compare.|Beispiel HDR zu SDR. Trennlinie zum Vergleich ziehen.|Ejemplo de HDR a SDR. Arrastra el separador para comparar.|Exemple HDR vers SDR. Déplacez le séparateur pour comparer.|HDR 转 SDR 示例。拖动分界线进行对比。
+Определяем дисплеи|Detecting displays|Bildschirme suchen|Detectando pantallas|Détection des écrans|正在检测显示器
+Нет сведений об экранах|No display information|Keine Bildschirmdaten|Sin datos de pantallas|Aucune information d’écran|无显示器信息
+исключение|exception|Ausnahme|excepción|exception|个例外
+исключения|exceptions|Ausnahmen|excepciones|exceptions|个例外
+исключений|exceptions|Ausnahmen|excepciones|exceptions|个例外
+Проверять каждый снимок|Check each capture|Jede Aufnahme prüfen|Comprobar cada captura|Vérifier chaque capture|检查每张截图
+Проверять при захвате|Check on capture|Bei Aufnahme prüfen|Verificar al capturar|Vérifier à la capture|截图时检查
+Монитор нельзя отличить от других.|Cannot distinguish this display.|Bildschirm nicht eindeutig erkennbar.|No se distingue esta pantalla.|Cet écran ne peut être distingué.|无法区分此显示器。
+Отключено для всех|Off for all|Für alle aus|Desactivado para todos|Désactivé partout|对所有显示器关闭
+Нажмите «Обновить», чтобы проверить подключение.|Click Refresh to check connection.|Zum Prüfen auf Aktualisieren klicken.|Pulsa Actualizar para revisar la conexión.|Cliquez sur Actualiser pour vérifier la connexion.|点击“刷新”检查连接。
+Общие настройки отключили коррекцию. Сохранённые исключения временно не действуют.|Correction is off globally. Saved exceptions are paused.|Korrektur global aus. Ausnahmen sind pausiert.|Corrección desactivada. Se suspenden las excepciones.|Correction globale désactivée. Les exceptions sont suspendues.|全局校正已关闭，已保存的例外暂时失效。
+Достигнут предел в 12 правил. Верните «Как для всех» на одном из экранов.|12-rule limit reached. Reset one display to the common setting.|12 Regeln erreicht. Einen Bildschirm auf Standard zurücksetzen.|Límite de 12 reglas. Restablece una pantalla al ajuste común.|Limite de 12 règles. Rétablissez le réglage commun sur un écran.|已达到 12 条规则上限。请将一台显示器恢复为通用设置。
+Не удалось сохранить правило. Проверьте подключение монитора.|Rule not saved. Check the display connection.|Regel nicht gespeichert. Bildschirmanschluss prüfen.|No se guardó la regla. Revisa la conexión de pantalla.|Règle non enregistrée. Vérifiez la connexion de l’écran.|无法保存规则，请检查显示器连接。
+Проверяю доступ для записи|Checking write access|Schreibrechte prüfen|Verificando escritura|Vérification des droits d’écriture|正在检查写入权限
+Это сетевая папка. Windows подключится к ней для проверки записи. Галерея и очистка её не сканируют.|Windows will connect to this network folder to test writes. Gallery and cleanup skip it.|Windows prüft Schreibzugriff auf den Netzwerkordner. Galerie und Bereinigung überspringen ihn.|Windows probará la escritura en la carpeta de red. La galería y la limpieza la omiten.|Windows se connectera au dossier réseau pour tester l’écriture. Galerie et nettoyage l’ignorent.|Windows 会连接此网络文件夹检查写入权限。图库和清理功能不会扫描它。
+Подключиться и сохранить|Connect and save|Verbinden und speichern|Conectar y guardar|Connecter et enregistrer|连接并保存
+Папка сохранена|Folder saved|Ordner gespeichert|Carpeta guardada|Dossier enregistré|已保存文件夹
+Не удалось изменить папку.|Could not change folder.|Ordnerwechsel fehlgeschlagen.|No se pudo cambiar la carpeta.|Impossible de changer de dossier.|无法更改文件夹。
+Сетевая папка используется только для сохранения.|Network folder is for saving only.|Netzwerkordner nur zum Speichern.|La carpeta de red solo se usa para guardar.|Le dossier réseau sert uniquement à enregistrer.|网络文件夹仅用于保存。
+Скопировано|Copied|Kopiert|Copiado|Copié|已复制
+Вернуть цвета|Restore colors|Farben zurücksetzen|Restaurar colores|Rétablir les couleurs|恢复颜色
+Коды и контраст|Codes and contrast|Codes und Kontrast|Códigos y contraste|Codes et contraste|代码和对比度
+Рамка и лупа|Frame and magnifier|Rahmen und Lupe|Marco y lupa|Cadre et loupe|边框和放大镜
+Звук и прогрев|Sound and warm-up|Ton und Vorladen|Sonido y precarga|Son et préchargement|声音和预热
+Без курсора|No pointer|Ohne Mauszeiger|Sin cursor|Sans pointeur|无指针
+Профиль удалён|Profile deleted|Profil gelöscht|Perfil eliminado|Profil supprimé|已删除配置
+Применён профиль|Profile applied|Profil angewendet|Perfil aplicado|Profil appliqué|已应用配置
+Профиль переименован в|Profile renamed to|Profil umbenannt in|Perfil renombrado a|Profil renommé en|配置已重命名为
+Сохранён профиль|Profile saved|Profil gespeichert|Perfil guardado|Profil enregistré|已保存配置
+Мои профили|My profiles|Meine Profile|Mis perfiles|Mes profils|我的配置
+Переименовать профиль|Rename profile|Profil umbenennen|Renombrar perfil|Renommer le profil|重命名配置
+Обновить профиль|Update profile|Profil aktualisieren|Actualizar perfil|Actualiser le profil|更新配置
+Сохранить профиль|Save profile|Profil speichern|Guardar perfil|Enregistrer le profil|保存配置
+Выберите хотя бы один параметр.|Select at least one setting.|Mindestens eine Einstellung wählen.|Elige al menos un ajuste.|Choisissez au moins un réglage.|请至少选择一个设置。
+Настройки профиля сохранятся.|Profile settings will be kept.|Profileinstellungen bleiben erhalten.|Se conservan los ajustes del perfil.|Les réglages du profil seront conservés.|配置设置将保留。
+Текущие параметры заменят|Current settings will replace|Aktuelle Einstellungen ersetzen|Los ajustes actuales reemplazarán|Les réglages actuels remplaceront|当前设置将替换
+для Ctrl +|for Ctrl +|für Strg +|para Ctrl +|pour Ctrl +|对应 Ctrl +
+Папка снимков, адрес облака и клавиши в профиль не входят.|Profiles exclude the capture folder, cloud address and shortcuts.|Ordner, Cloud-Adresse und Tastenkürzel gehören nicht zum Profil.|Se excluyen la carpeta, la dirección de nube y los atajos.|Les profils excluent le dossier, l’adresse du cloud et les raccourcis.|配置不包含截图文件夹、云端地址和快捷键。
+Заменить профиль|Replace profile|Profil ersetzen|Reemplazar perfil|Remplacer le profil|替换配置
+Заменить профиль?|Replace this profile?|Profil ersetzen?|¿Reemplazar el perfil?|Remplacer le profil ?|替换此配置？
+Удалить профиль?|Delete this profile?|Profil löschen?|¿Eliminar el perfil?|Supprimer le profil ?|删除此配置？
+Номер профиля|Profile number|Profilnummer|Número de perfil|Numéro du profil|配置编号
+Например, Для инструкций|For example, Tutorials|Zum Beispiel Anleitungen|Por ejemplo, Guías|Par exemple, Tutoriels|例如，教程
+Какие параметры применять|Settings to apply|Zu übernehmende Werte|Ajustes a aplicar|Réglages à appliquer|要应用的设置
+Заменить|Replace|Ersetzen|Reemplazar|Remplacer|替换
+Сохранить текущие параметры|Save current settings|Aktuelle Werte speichern|Guardar ajustes actuales|Enregistrer les réglages actuels|保存当前设置
+Управление профилями|Manage profiles|Profile verwalten|Gestionar perfiles|Gérer les profils|管理配置
+Вместо|Replace|Anstelle von|En lugar de|À la place de|替换
+Через 1 с|After 1 s|Nach 1 s|Tras 1 s|Après 1 s|1 秒后
+Через 2 с|After 2 s|Nach 2 s|Tras 2 s|Après 2 s|2 秒后
+Через 3 с|After 3 s|Nach 3 s|Tras 3 s|Après 3 s|3 秒后
+Через 5 с|After 5 s|Nach 5 s|Tras 5 s|Après 5 s|5 秒后
+Через 10 с|After 10 s|Nach 10 s|Tras 10 s|Après 10 s|10 秒后
+Вручную|Manual|Manuell|Manual|Manuel|手动
+Выберите область на экране|Select a screen area|Bildschirmbereich wählen|Selecciona un área|Sélectionnez une zone|选择屏幕区域
+До начала записи|Recording starts in|Aufnahme beginnt in|Grabación en|Début dans|录制倒计时
+На паузе|Paused|Pausiert|En pausa|En pause|已暂停
+Завершить|Finish|Beenden|Finalizar|Terminer|结束
+Проведите мышью для выделения. Стрелки перемещают рамку, Shift со стрелками меняет размер.|Drag to select. Arrow keys move the frame, Shift + arrows resize it.|Ziehen zum Auswählen. Pfeiltasten bewegen den Rahmen, Umschalt + Pfeile ändern die Größe.|Arrastra para seleccionar. Flechas para mover, Mayús con flechas para ajustar el tamaño.|Faites glisser pour sélectionner. Les flèches déplacent le cadre, Maj + flèches le redimensionne.|拖动选择。方向键移动边框，Shift + 方向键调整大小。
+Записать GIF|Record GIF|GIF aufnehmen|Grabar GIF|Enregistrer un GIF|录制 GIF
+Начать запись|Start recording|Aufnahme starten|Iniciar grabación|Démarrer|开始录制
+Последний GIF|Last GIF|Letztes GIF|Último GIF|Dernier GIF|上次 GIF
+Выберите доступный монитор.|Choose an available display.|Verfügbaren Bildschirm wählen.|Elige una pantalla disponible.|Choisissez un écran disponible.|请选择可用显示器。
+Пауза и продолжение|Pause and resume|Pause und Fortsetzen|Pausar y reanudar|Pause et reprise|暂停和继续
+Сбросить рамку|Reset frame|Rahmen zurücksetzen|Restablecer marco|Réinitialiser le cadre|重置边框
+GIF записывается без звука|GIF recordings are silent|GIF ohne Ton|GIF sin sonido|GIF sans son|GIF 不含音频
+Свернуть окно|Minimize window|Fenster minimieren|Minimizar ventana|Réduire la fenêtre|最小化窗口
+Размер превышает предел кодировщика. Уменьшите масштаб.|Image exceeds encoder limit. Reduce the scale.|Größenlimit überschritten. Maßstab verkleinern.|Se supera el límite del codificador. Reduce la escala.|Limite de l’encodeur dépassée. Réduisez l’échelle.|尺寸超出编码器上限，请减小比例。
+Больше 32 Мп. Для буфера выберите меньший масштаб.|Over 32 MP. Reduce scale for the clipboard.|Über 32 MP. Für die Zwischenablage verkleinern.|Más de 32 MP. Reduce la escala para el portapapeles.|Plus de 32 Mpx. Réduisez l’échelle pour le presse-papiers.|超过 3200 万像素，请减小比例再复制。
+Для пиксельной графики без сглаживания.|For pixel art without smoothing.|Für Pixelgrafik ohne Glättung.|Para gráficos de píxeles sin suavizar.|Pour les pixels sans lissage.|用于无需平滑的像素画。
+Для обычных снимков подойдёт «Авто».|Auto works for most captures.|Auto passt für die meisten Bilder.|Auto funciona con la mayoría de capturas.|Auto convient à la plupart des captures.|通常截图建议使用自动。
+Автовыбор зависит от размера PNG.|Auto depends on the PNG size.|Automatik je nach PNG-Größe.|La selección depende del tamaño PNG.|Le mode auto dépend de la taille du PNG.|自动选择取决于 PNG 大小。
+Потяните разделитель, чтобы сравнить детали.|Drag the divider to compare details.|Trennlinie ziehen, um Details zu vergleichen.|Arrastra el separador para comparar detalles.|Faites glisser le séparateur pour comparer les détails.|拖动分界线对比细节。
+Точный расчёт недоступен. Показана оценка.|Exact size unavailable. Estimate shown.|Nur Schätzung verfügbar.|Se muestra una estimación.|Taille estimée uniquement.|无法计算准确大小，已显示估计值。
+Пример|Sample|Beispiel|Ejemplo|Exemple|示例
+Фильтр увеличения|Upscaling filter|Vergrößerungsfilter|Filtro de ampliación|Filtre d’agrandissement|放大滤镜
+сжатие|compression|Kompression|compresión|compression|压缩
+Меньше файл|Smaller file|Kleinere Datei|Archivo menor|Fichier réduit|文件更小
+процентов|percent|Prozent|por ciento|pour cent|百分比
+Проба|Sample|Probe|Muestra|Exemple|示例
+авто|auto|automatisch|auto|auto|自动
+Параметры пригодятся при следующем сохранении в файл.|Used the next time you save a file.|Wird beim nächsten Speichern angewendet.|Se aplica al guardar el próximo archivo.|Appliqué au prochain enregistrement.|下次保存文件时使用。
+Запись области|Record area|Bereich aufnehmen|Grabar área|Enregistrer une zone|区域录制
+Файлы в галерее|Gallery files|Galeriedateien|Archivos en galería|Fichiers de la galerie|图库文件
+Контекстное меню|Context menu|Kontextmenü|Menú contextual|Menu contextuel|上下文菜单
+Настройки Preview сохраняются автоматически. Расширенные параметры доступны в классическом окне.|Preview settings save automatically. Advanced settings are in the classic window.|Preview speichert automatisch. Weitere Optionen im klassischen Fenster.|Los ajustes de Preview se guardan solos. Más opciones en la ventana clásica.|Preview enregistre les réglages automatiquement. Les options avancées sont dans la fenêtre classique.|预览版会自动保存设置。高级选项位于经典窗口中。
+Выбрать цвет|Pick color|Farbe wählen|Elegir color|Choisir la couleur|取色
+Перетащите или нажмите Alt + ↑ / ↓|Drag or press Alt + ↑ / ↓|Ziehen oder Alt + ↑ / ↓|Arrastra o pulsa Alt + ↑ / ↓|Glisser ou Alt + ↑ / ↓|拖动或按 Alt + ↑ / ↓
+Общие настройки всегда доступны|General settings stay visible|Allgemeine Einstellungen bleiben sichtbar|Los ajustes generales siguen visibles|Les réglages généraux restent visibles|常规设置始终可用
+Разделы|Sections|Bereiche|Secciones|Sections|栏目
+Меняйте порядок мышью или клавишами Alt + ↑ / ↓. Скрытые пункты можно найти через Ctrl + K.|Drag or use Alt + ↑ / ↓ to reorder. Find hidden items with Ctrl + K.|Mit Maus oder Alt + ↑ / ↓ sortieren. Strg + K findet ausgeblendete Einträge.|Arrastra o usa Alt + ↑ / ↓ para ordenar. Ctrl + K busca elementos ocultos.|Glissez ou utilisez Alt + ↑ / ↓ pour trier. Ctrl + K trouve les éléments masqués.|拖动或按 Alt + ↑ / ↓ 排序。Ctrl + K 可查找隐藏的项目。
+Плотность интерфейса|Interface density|Oberflächendichte|Densidad de interfaz|Densité d’interface|界面密度
+Привязка к этой папке|Linked to this folder|An diesen Ordner gebunden|Vinculado a esta carpeta|Lié à ce dossier|已绑定此文件夹
+Указана другая копия Preview|Another Preview copy selected|Andere Preview-Kopie gewählt|Otra copia de Preview seleccionada|Autre copie Preview sélectionnée|已指定其他预览版副本
+Запись занята другой командой|Another command uses this entry|Eintrag anderweitig belegt|Otra orden usa esta entrada|Entrée occupée par une autre commande|此项已由其他命令占用
+Не удалось прочитать запись|Cannot read entry|Eintrag nicht lesbar|No se puede leer la entrada|Entrée illisible|无法读取条目
+Слишком длинный путь|Path too long|Pfad zu lang|Ruta demasiado larga|Chemin trop long|路径过长
+Другая копия в автозапуске|Another copy starts automatically|Andere Kopie im Autostart|Otra copia se inicia al entrar|Une autre copie démarre automatiquement|自动启动的是其他副本
+Сменить копию|Switch copy|Kopie wechseln|Cambiar copia|Changer de copie|切换副本
+При входе|At sign-in|Bei Anmeldung|Al iniciar sesión|À la connexion|登录时
+Запуск программы|App startup|Programmstart|Inicio de aplicación|Démarrage|程序启动
+Запустить в трее|Start in tray|Im Infobereich starten|Iniciar en bandeja|Dans la zone de notification|启动到托盘
+Открыть «Захват»|Open Capture|Aufnahme öffnen|Abrir Captura|Ouvrir Capture|打开截图页
+Проверяю|Checking|Prüfen|Comprobando|Vérification|正在检查
+Показ рамки|Frame visible|Rahmen sichtbar|Marco visible|Cadre visible|显示边框
+Кодирование PNG|PNG encoding|PNG-Kodierung|Codificación PNG|Encodage PNG|PNG 编码
+Файл записан|File written|Datei geschrieben|Archivo guardado|Fichier enregistré|文件已写入
+мс|ms|ms|ms|ms|毫秒
+Папки Preview|Preview folders|Preview-Ordner|Carpetas de Preview|Dossiers de Preview|预览版文件夹
+Открыть Data|Open Data|Data öffnen|Abrir Data|Ouvrir Data|打开 Data
+Отдельный профиль рядом с приложением.|Separate profile next to the app.|Eigenes Profil beim Programm.|Perfil propio junto a la aplicación.|Profil séparé à côté de l’application.|独立配置位于应用旁。
+Сменить копию Preview?|Switch Preview copies?|Preview-Kopie wechseln?|¿Cambiar copia de Preview?|Changer de copie Preview ?|切换预览版副本？
+с окном «Захват»|with Capture open|mit Aufnahmefenster|con Captura abierta|avec Capture ouverte|打开截图窗口
+в трее|in the tray|im Infobereich|en la bandeja|dans la zone de notification|在托盘中
+Применить настройки?|Apply settings?|Einstellungen anwenden?|¿Aplicar ajustes?|Appliquer les réglages ?|应用设置？
+ShareY не меняет нераспознанную команду.|An unknown command will be left unchanged.|Unbekannter Befehl bleibt unverändert.|El comando desconocido no cambiará.|La commande inconnue restera inchangée.|ShareY 不会更改无法识别的命令。
+Рамка отсчитывается от запуска. Остальное время указано от подтверждения области и не суммируется.|Frame time starts at launch. Other times start on selection confirmation and do not add up.|Rahmenzeit ab Start. Die anderen Zeiten gelten ab Auswahlbestätigung und werden nicht addiert.|El marco se mide desde el inicio. Los demás tiempos parten de la confirmación y no se suman.|Le cadre est mesuré depuis le lancement. Les autres durées partent de la confirmation et ne se cumulent pas.|边框计时从启动开始，其余时间从确认区域开始，不能相加。
+Память ShareY|ShareY memory|ShareY-Speicher|Memoria de ShareY|Mémoire de ShareY|ShareY 内存
+После замены|After replacement|Nach Austausch|Tras reemplazo|Après remplacement|替换后
+Включена автоотправка. При сохранении в файл новые снимки попадут указанному получателю.|Auto-upload is on. New captures saved as files will be sent to the specified recipient.|Auto-Upload ist an. Neue gespeicherte Bilder werden an das angegebene Ziel gesendet.|Envío automático activo. Las nuevas capturas guardadas irán al destino indicado.|Envoi automatique actif. Les nouvelles captures enregistrées seront envoyées au destinataire indiqué.|自动上传已开启。新保存的截图文件将发送给指定接收方。
+Общих параметров|Shared settings|Gemeinsame Werte|Ajustes comunes|Réglages communs|共享设置
+Папки, горячие клавиши, профили, автозапуск и подключения сохранятся.|Folders, shortcuts, profiles, startup and connections will be preserved.|Ordner, Tastenkürzel, Profile, Autostart und Verbindungen bleiben erhalten.|Se mantienen carpetas, atajos, perfiles, inicio y conexiones.|Les dossiers, raccourcis, profils, démarrage et connexions sont conservés.|文件夹、快捷键、配置、启动和连接设置将保留。
+Показать поля INI|Show INI fields|INI-Felder anzeigen|Ver campos INI|Voir les champs INI|显示 INI 字段
+При входе в Windows будет запускаться эта копия|Windows will start this copy at sign-in|Bei der Anmeldung startet diese Kopie|Windows iniciará esta copia al entrar|Windows lancera cette copie à la connexion|登录 Windows 时将启动此副本
+Дополнительные инструменты доступны в классическом окне Preview.|More tools are available in the classic Preview window.|Weitere Werkzeuge im klassischen Preview-Fenster.|Hay más herramientas en la ventana clásica.|Autres outils dans la fenêtre classique de Preview.|其他工具位于预览版经典窗口。

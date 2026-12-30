@@ -20,8 +20,15 @@ struct Languages : IInspectable {
 struct LanguageFactory : IInspectable {
     CALL(create,HSTRING,IInspectable**);
 };
+struct WordBounds { float x,y,width,height; };
+struct OcrWord : IInspectable {
+    CALL(bounds,WordBounds*); CALL(text,HSTRING*);
+};
+struct OcrWords : IInspectable {
+    CALL(at,UINT32,OcrWord**); CALL(size,UINT32*);
+};
 struct OcrLine : IInspectable {
-    SLOT(words); CALL(text,HSTRING*);
+    CALL(words,OcrWords**); CALL(text,HSTRING*);
 };
 struct OcrLines : IInspectable {
     CALL(at,UINT32,OcrLine**); CALL(size,UINT32*);

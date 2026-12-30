@@ -49,14 +49,16 @@ static int languageChoices(LPCWSTR preferred,std::vector<OcrChoice>& choices){
 
 struct OcrDialog {
     const OcrRequest& request;
+    const std::vector<BYTE>* snapshot=nullptr;
     std::vector<OcrChoice> choices;
-    HWND window{},label{},picker{},output{},copy{},close{};
+    HWND window{},label{},picker{},output{},flat{},counts{},copy{},close{};
     HFONT font{};
     HBRUSH background{},field{},accent{};
     UINT dpi=96;
     std::thread job;
     std::atomic_bool cancel{false},ready{false};
-    std::wstring text;
+    std::wstring text,visible,selectedTag;
+    bool single=false;
     int error=0;
 
     explicit OcrDialog(const OcrRequest& data):request(data){}
@@ -82,7 +84,9 @@ struct OcrDialog {
         int pad=px(16),width=r.right-2*pad,bottom=r.bottom-pad-px(34);
         MoveWindow(label,pad,pad,px(140),px(30),TRUE);
         MoveWindow(picker,pad+px(144),pad,width-px(144),px(280),TRUE);
-        MoveWindow(output,pad,px(58),width,bottom-px(72),TRUE);
+        MoveWindow(output,pad,px(60),width,std::max(1,bottom-px(115)),TRUE);
+        MoveWindow(counts,pad,bottom-px(49),width-px(188),px(34),TRUE);
+        MoveWindow(flat,r.right-pad-px(178),bottom-px(49),px(178),px(34),TRUE);
         MoveWindow(close,r.right-pad-px(120),bottom,px(120),px(34),TRUE);
         MoveWindow(copy,r.right-pad-px(344),bottom,px(214),px(34),TRUE);
     }
@@ -90,22 +94,48 @@ struct OcrDialog {
         HFONT next=CreateFontW(-px(15),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
             OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
         if(!next)return;
-        for(HWND child:{label,picker,output,copy,close})SendMessageW(child,WM_SETFONT,reinterpret_cast<WPARAM>(next),TRUE);
+        for(HWND child:{label,picker,output,flat,counts,copy,close})SendMessageW(child,WM_SETFONT,reinterpret_cast<WPARAM>(next),TRUE);
         if(font)DeleteObject(font);
         font=next;
+    }
+    void display(){
+        bool available=!error&&!text.empty();
+        visible=available?(single?ocrSingleLine(text):text):L"";
+        available=available&&!visible.empty();
+        SetWindowTextW(copy,word(OCR_COPY));
+        EnableWindow(copy,available);EnableWindow(flat,available);
+        ShowWindow(counts,available?SW_SHOWNOACTIVATE:SW_HIDE);
+        SetWindowTextW(output,available?visible.c_str():word(error?error:OCR_EMPTY));
+        WCHAR line[140]={};
+        if(available){
+            OcrStats info=ocrStats(visible,selectedTag);
+            swprintf_s(line,140,L"%u %s    ·    %u %s",info.characters,ocrInfo(request.language,OC_CHARACTERS),
+                info.words,ocrInfo(request.language,OC_WORDS));
+        }
+        SetWindowTextW(counts,line);InvalidateRect(flat,nullptr,FALSE);
     }
     void start(){
         if(job.joinable())return;
         auto index=SendMessageW(picker,CB_GETCURSEL,0,0);
         if(index<0||static_cast<size_t>(index)>=choices.size())return;
-        EnableWindow(copy,FALSE);EnableWindow(picker,FALSE);
+        EnableWindow(copy,FALSE);EnableWindow(flat,FALSE);EnableWindow(picker,FALSE);
+        SetWindowTextW(counts,L"");ShowWindow(counts,SW_HIDE);visible.clear();error=0;
+        selectedTag=choices[index].tag;
         SetWindowTextW(copy,word(OCR_COPY));SetWindowTextW(output,word(OCR_READING));
         text.clear();ready=false;
         if(!SetTimer(window,1,30,nullptr)){SetWindowTextW(output,word(OCR_FAILED));EnableWindow(picker,TRUE);return;}
-        job=std::thread([this,index]{
+        job=std::thread([this]{
             stop=&cancel;
             if(SUCCEEDED(RoInitialize(RO_INIT_MULTITHREADED))){
-                error=recognizeFile(request.path,choices[index].tag.c_str(),false,text);
+                if(snapshot){
+                    try{
+                        ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(snapshot->data(),UINT(snapshot->size())));
+                        if(!stream)throw E_OUTOFMEMORY;
+                        deadline=GetTickCount64()+60000;
+                        Recognizer ocr;ocr.prepare(selectedTag.c_str(),false);
+                        error=process(AlRequest{},ocr,selectedTag.c_str(),&text,stream.Get())==AL_MATCH?0:OCR_FAILED;
+                    }catch(decltype(OCR_EMPTY) code){error=code;}catch(...){error=OCR_FAILED;}
+                }else error=recognizeFile(request.path,selectedTag.c_str(),false,text);
                 RoUninitialize();
             }else error=OCR_FAILED;
             ready=true;
@@ -116,25 +146,32 @@ struct OcrDialog {
         label=control(L"STATIC",word(OCR_LANGUAGE),SS_CENTERIMAGE,10);
         picker=control(L"COMBOBOX",L"",WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST,11);
         output=control(L"EDIT",L"",WS_TABSTOP|WS_VSCROLL|WS_BORDER|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,12);
+        SendMessageW(output,EM_SETLIMITTEXT,4*1024*1024,0);
+        counts=control(L"STATIC",L"",SS_CENTERIMAGE,14);
+        flat=control(L"BUTTON",ocrInfo(request.language,OC_FLAT),WS_TABSTOP|BS_OWNERDRAW,13);
         copy=control(L"BUTTON",word(OCR_COPY),WS_TABSTOP|BS_OWNERDRAW,IDOK);
         close=control(L"BUTTON",word(OCR_CLOSE),WS_TABSTOP|BS_OWNERDRAW,IDCANCEL);
         scale();layout();
         for(auto& choice:choices)
             if(SendMessageW(picker,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(choice.name.c_str()))<0)throw E_FAIL;
         if(choices.empty()){
-            EnableWindow(picker,FALSE);EnableWindow(copy,FALSE);SetWindowTextW(output,word(OCR_UNAVAILABLE));return;
+            EnableWindow(picker,FALSE);error=OCR_UNAVAILABLE;display();return;
         }
         SendMessageW(picker,CB_SETCURSEL,chosen,0);
         start();
     }
     void draw(const DRAWITEMSTRUCT& item){
-        bool primary=item.hwndItem==copy&&!(item.itemState&ODS_DISABLED);
+        bool primary=(item.hwndItem==copy||(item.hwndItem==flat&&single))&&!(item.itemState&ODS_DISABLED);
         auto dc=item.hDC;
         RECT r=item.rcItem;
         FillRect(dc,&r,primary?accent:field);
-        SetTextColor(dc,primary?request.onAccent:request.foreground);
+        auto faded=[&](BYTE x,BYTE y){return (unsigned(x)*55+unsigned(y)*45)/100;};
+        COLORREF fg=request.foreground,bg=request.field;
+        if(item.itemState&ODS_DISABLED)fg=RGB(faded(GetRValue(fg),GetRValue(bg)),faded(GetGValue(fg),GetGValue(bg)),faded(GetBValue(fg),GetBValue(bg)));
+        SetTextColor(dc,primary?request.onAccent:fg);
         SetBkMode(dc,TRANSPARENT);
         WCHAR title[80];GetWindowTextW(item.hwndItem,title,80);
+        if(item.hwndItem==flat&&single)swprintf_s(title,80,L"✓   %s",ocrInfo(request.language,OC_FLAT));
         HGDIOBJ old=SelectObject(dc,font);
         if(item.itemState&ODS_SELECTED)OffsetRect(&r,0,px(1));
         DrawTextW(dc,title,-1,&r,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
@@ -144,7 +181,7 @@ struct OcrDialog {
     LRESULT message(UINT msg,WPARAM a,LPARAM b){
         switch(msg){
         case WM_GETMINMAXINFO:
-            reinterpret_cast<MINMAXINFO*>(b)->ptMinTrackSize={px(490),px(265)};return 0;
+            reinterpret_cast<MINMAXINFO*>(b)->ptMinTrackSize={px(490),px(322)};return 0;
         case WM_DPICHANGED:{
             dpi=LOWORD(a);scale();
             RECT r=*reinterpret_cast<RECT*>(b);
@@ -155,7 +192,7 @@ struct OcrDialog {
             RECT r;GetClientRect(window,&r);FillRect(reinterpret_cast<HDC>(a),&r,background);return 1;
         }
         case WM_CTLCOLORSTATIC:case WM_CTLCOLORLISTBOX:{
-            bool plain=reinterpret_cast<HWND>(b)==label;
+            bool plain=reinterpret_cast<HWND>(b)==label||reinterpret_cast<HWND>(b)==counts;
             SetTextColor(reinterpret_cast<HDC>(a),request.foreground);
             SetBkColor(reinterpret_cast<HDC>(a),plain?request.background:request.field);
             return reinterpret_cast<LRESULT>(plain?background:field);
@@ -164,15 +201,17 @@ struct OcrDialog {
         case WM_TIMER:
             if(ready&&job.joinable()){
                 KillTimer(window,1);job.join();
-                SetWindowTextW(output,error?word(error):text.c_str());
-                EnableWindow(picker,TRUE);EnableWindow(copy,!error);
+                display();EnableWindow(picker,TRUE);
             }
             return 0;
         case WM_COMMAND:
             if(LOWORD(a)==IDCANCEL){DestroyWindow(window);return 0;}
             if(LOWORD(a)==11&&HIWORD(a)==CBN_SELCHANGE)start();
-            if(LOWORD(a)==IDOK&&IsWindowEnabled(copy)){
-                int status=copyText(window,text,nullptr);
+            if(LOWORD(a)==13&&IsWindowEnabled(flat)&&!job.joinable()){
+                single=!single;display();return 0;
+            }
+            if(LOWORD(a)==IDOK&&IsWindowEnabled(copy)&&!job.joinable()){
+                int status=copyText(window,visible,nullptr);
                 if(status)MessageBoxW(window,word(status),L"ShareY",MB_ICONWARNING);
                 else SetWindowTextW(copy,word(OCR_COPIED));
             }
@@ -194,9 +233,9 @@ struct OcrDialog {
     }
 };
 
-static int showOcr(const OcrRequest& request,LPCWSTR preferred){
+static int showOcr(const OcrRequest& request,LPCWSTR preferred,const std::vector<BYTE> *snapshot=nullptr){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    OcrDialog dialog(request);
+    OcrDialog dialog(request);dialog.snapshot=snapshot;
     try{
         int selected=languageChoices(preferred,dialog.choices);
         dialog.background=CreateSolidBrush(request.background);
@@ -207,12 +246,13 @@ static int showOcr(const OcrRequest& request,LPCWSTR preferred){
         cls.hInstance=GetModuleHandleW(nullptr);cls.lpfnWndProc=OcrDialog::proc;
         cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);cls.lpszClassName=L"ShareY.Ocr";
         if(!RegisterClassW(&cls))throw E_FAIL;
-        std::wstring title=std::wstring(L"ShareY  ·  ")+dialog.word(OCR_TITLE)+L"  —  "+PathFindFileNameW(request.path);
+        std::wstring title=std::wstring(L"ShareY  ·  ")+dialog.word(OCR_TITLE);
+        if(!snapshot)title+=std::wstring(L"  —  ")+PathFindFileNameW(request.path);
         POINT p{};GetCursorPos(&p);
         MONITORINFO info{};info.cbSize=sizeof(info);
         if(!GetMonitorInfoW(MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST),&info))throw E_FAIL;
         auto work=info.rcWork;
-        if(!CreateWindowExW(0,cls.lpszClassName,title.c_str(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+        if(!CreateWindowExW(snapshot?WS_EX_TOPMOST:0,cls.lpszClassName,title.c_str(),WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
             work.left,work.top,490,265,nullptr,nullptr,cls.hInstance,&dialog))throw E_FAIL;
         dialog.create(selected);
         int w=std::min<int>(work.right-work.left,dialog.px(650)),h=std::min<int>(work.bottom-work.top,dialog.px(460));

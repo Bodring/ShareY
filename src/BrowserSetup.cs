@@ -64,15 +64,26 @@ internal static class BrowserSetup {
         if(owner==null)return Status.Conflict;
         return StringComparer.OrdinalIgnoreCase.Equals(owner,Host)?Status.Current:Status.Moved;
     }
+    // Keep the descriptor stable across the final ownership check and the registry operation.
+    static FileStream HoldManifest(string file) {
+        if((File.GetAttributes(file)&(FileAttributes.ReparsePoint|FileAttributes.Offline|FileAttributes.Directory))!=0)
+            throw new IOException();
+        return File.OpenRead(file);
+    }
     static void Apply(int i,Status status,string expectedOwner) {
         var file=FileName(i);
         if(status==Status.Conflict||Inspect(i,out var owner)!=status||owner!=expectedOwner)
             throw new IOException();
         if(status==Status.Current){
             using var k=Registry.CurrentUser.OpenSubKey(Key(i),true);
-            if(k==null||!StringComparer.OrdinalIgnoreCase.Equals(k.GetValue(null) as string,file))throw new IOException();
-            k.DeleteValue(""); // Only our default value. Leave unrelated values and all subkeys alone.
-            if(File.Exists(file)&&OwnedHost(File.ReadAllText(file,Utf8),i==0)==owner)File.Delete(file);
+            using(HoldManifest(file)){
+                if(k==null||Inspect(i,out var current)!=Status.Current||current!=owner||
+                   !(k.GetValue(null,null,RegistryValueOptions.DoNotExpandEnvironmentNames) is string path)||
+                   k.GetValueKind("")!=RegistryValueKind.String||!StringComparer.OrdinalIgnoreCase.Equals(path,file))
+                    throw new IOException();
+                k.DeleteValue(""); // Only our default value. Leave unrelated values and all subkeys alone.
+            }
+            if(Inspect(i,out var remaining)==Status.Empty&&remaining==owner)File.Delete(file);
             return;
         }
         if(!File.Exists(Host)||!File.Exists(Path.Combine(Folder(i),"manifest.json")))throw new FileNotFoundException();
@@ -85,10 +96,17 @@ internal static class BrowserSetup {
             if(Inspect(i,out var now)!=status||now!=owner)throw new IOException();
             File.Move(tmp,file,owner!=null);
         } finally {if(File.Exists(tmp))File.Delete(tmp);}
+        if(status==Status.Moved){
+            // The registration already points here. Only the descriptor needed updating.
+            if(Inspect(i,out var changed)!=Status.Current||changed!=Host)throw new IOException();
+            return;
+        }
         using var key=Registry.CurrentUser.CreateSubKey(Key(i),true);
-        var previous=key.GetValue(null,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if(previous!=null&&!StringComparer.OrdinalIgnoreCase.Equals(previous as string,file))throw new IOException();
-        key.SetValue("",file,RegistryValueKind.String);
+        using(HoldManifest(file)){
+            if(Inspect(i,out var published)!=Status.Empty||published!=Host||
+               key.GetValue(null,null,RegistryValueOptions.DoNotExpandEnvironmentNames)!=null)throw new IOException();
+            key.SetValue("",file,RegistryValueKind.String);
+        }
     }
 
     public static int Run(bool ru) {

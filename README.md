@@ -11,6 +11,8 @@
 
 **[ShareY 0.9.0 for Windows x64](https://github.com/Bodring/ShareY/releases/tag/v0.9.0)** · [Capture guide in Russian](docs/windows-0.9.0.md)
 
+**[1.0.0 Preview 4 · Update 7](https://github.com/Bodring/ShareY/releases/tag/v1.0.0-windows-preview.4.7)** for Windows x64 · [Portable ZIP, 18.83 MiB](https://github.com/Bodring/ShareY/releases/download/v1.0.0-windows-preview.4.7/ShareY-Preview-1.0.0-4-win-x64.zip) · [Screenshots, setup and limitations](docs/preview-4/README.md)
+
 I built ShareY because I often need just one part of my screen and an arrow pointing at it. I select the area, mark what matters and paste the result into a chat. When a screenshot leaves out a step, I can record a GIF or an MP4 instead.
 
 ## Downloads
@@ -152,6 +154,8 @@ I compared ShareY 0.5.16 with ShareX 22.5.0 on one Windows 11 PC. Across six lau
 [Chart](docs/performance/tray.png) · [Method, raw results and scripts](docs/performance/README.md)
 
 ## Build from source
+
+**Windows Preview 4** uses the [compact build instructions](docs/preview-4/README.md#build-from-source). The Windows instructions below apply to the stable `v0.9.0` tag.
 
 To build a specific release, use its source archive or check out the corresponding tag after cloning. Version 0.9.0 is for Windows x64. The macOS version is unchanged.
 

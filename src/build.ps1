@@ -20,8 +20,7 @@ try {
  if($LASTEXITCODE){throw 'native screen capture failed'}
  clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -shared -static -s ImageExport.cpp -luser32 -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\ImageExport.dll
  if($LASTEXITCODE){throw 'native export module failed'}
- clang++ -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -municode -static -s GalleryWorker.cpp -luser32 -lgdi32 -lruntimeobject -lshcore -lshlwapi -lwindowscodecs -lole32 -luuid -o ..\engine\GalleryWorker.exe
- if($LASTEXITCODE){throw 'gallery worker failed'}
+ & "$PSScriptRoot/build-gallery.ps1"
  clang++ -std=c++17 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -shared -static -s '-Wl,--export-all-symbols' MarkPaint.cpp -lgdiplus -lgdi32 -luser32 -o ..\engine\MarkPaint.dll
  if($LASTEXITCODE){throw 'native annotation module failed'}
  clang++ -std=c++17 -O2 -Wall -Wextra -shared -static -s '-Wl,--export-all-symbols' MarkProject.cpp -lgdiplus -lole32 -o ..\engine\MarkProject.dll

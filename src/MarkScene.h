@@ -37,7 +37,7 @@ static struct {
     HCURSOR rotateCursor;
     int zoom,wheel;POINT pan,mouse;BOOL mouseKnown;
     MarkDelta *changes; int used,cursor;
-    MarkStyle style[23]; unsigned dirty;
+    MarkStyle hexOriginal,style[23]; unsigned dirty;
     BOOL ready,modal,text,clone,stylus,consumedEsc,moveRecorded;
     int kind,scale,penCap;
     POINT start,source,*path,*shape; int pathN,pathCap,shapeN,shapeCap;
@@ -61,21 +61,22 @@ static void studioNotice(LPCWSTR text){
     barRedraw(shot.early,ed.notice);SetTimer(shot.early,6604,2200,NULL);
 }
 static void dropScratch(Scratch *z){
-    if(z->prev)SelectObject(z->c.dc,z->prev);
+    if(z->prev&&z->prev!=HGDI_ERROR)SelectObject(z->c.dc,z->prev);
     if(z->c.dc)DeleteDC(z->c.dc);
     if(z->bmp)DeleteObject(z->bmp);
     *z=(Scratch){0};
 }
 static BOOL makeScratch(Scratch *z,RECT area,HANDLE mapping){
+    if(!shot.ctl||!markAreaValid(area))return FALSE;
     int w=area.right-area.left,h=area.bottom-area.top;
-    if(w<1||h<1||(UINT64)w*h>PROJECT_PIXELS)return FALSE;
+    if((UINT64)w*h>PROJECT_PIXELS)return FALSE;
     if(!z->bmp||z->c.w<w||z->c.h<h||mapping){
         dropScratch(z);
         BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=w,.biHeight=-h,
                          .biPlanes=1,.biBitCount=32,.biCompression=BI_RGB}};
         z->c.dc=CreateCompatibleDC(NULL);
         if(z->c.dc)z->bmp=CreateDIBSection(z->c.dc,&bi,DIB_RGB_COLORS,(void**)&z->c.pixels,mapping,0);
-        if(z->bmp)z->prev=SelectObject(z->c.dc,z->bmp);
+        if(z->bmp&&z->c.pixels)z->prev=SelectObject(z->c.dc,z->bmp);
         if(!z->prev||z->prev==HGDI_ERROR){dropScratch(z);return FALSE;}
         z->c.w=w;z->c.h=h;
     }
@@ -115,14 +116,13 @@ static BOOL startPaint(void){
     }
     return FALSE;
 }
-static void styleFile(WCHAR path[MAX_PATH]){StringCchPrintfW(path,MAX_PATH,L"%s\\native-tools.ini",dataDir);}
 static BOOL studioPrepare(void){
     if(ed.list)return TRUE;
     ed.buffer=calloc(PROJECT_TEXT+1,sizeof(WCHAR));
     ed.list=calloc(MAX_MARKS,sizeof(Mark));ed.changes=calloc(MARK_HISTORY,sizeof(MarkDelta));
     if(!ed.list||!ed.changes||!ed.buffer){free(ed.buffer);ed.buffer=NULL;free(ed.list);free(ed.changes);ed.list=NULL;ed.changes=NULL;return FALSE;}
     WCHAR path[MAX_PATH];styleFile(path);
-    ed.guides=!testing&&GetPrivateProfileIntW(L"editor",L"SmartGuides",0,path)==1;
+    ed.guides=smartGuides();
     for(int i=5;i<=22;i++){
         MarkStyle s={.stroke=RGB(239,64,62),.alpha=255,.fill=RGB(217,43,59),.width=3,.size=25,
             .outline=RGB(10,10,10),.outlineAlpha=255,.amount=12,.radius=3};
@@ -159,10 +159,12 @@ static BOOL dupMark(Mark *to,const Mark *m){
     if((m->count&&!to->points)||(m->text&&!to->text)){releaseMark(to);return FALSE;}
     if(m->count)memcpy((void*)to->points,m->points,(size_t)m->count*sizeof(POINT));return TRUE;
 }
+#include "EditorWords.h"
+#include "ProjectCheckpoint.h"
 #include "MarkHistory.h"
 static void studioEnd(void){
     if(shot.early)KillTimer(shot.early,6604);
-    markBarReset();assistReset();
+    markBarReset();assistReset();forgetCheckpoint();editorBarReset();
     if(ed.rotateCursor)DestroyCursor(ed.rotateCursor);
     if((ed.dirty||ed.changedStyles)&&!testing){
         WCHAR f[MAX_PATH];styleFile(f);
@@ -225,6 +227,7 @@ static void paintScene(HDC dc,RECT clip){
 static void fitLasso(RECT r);
 #include "RenderMarks.h"
 static BOOL stageDensity(Session *s,RECT area){
+    if(!markAreaValid(area))return FALSE;
     int w=area.right-area.left,h=area.bottom-area.top;
     if(w<1||h<1||area.left<0||area.top<0||area.right>s->width||area.bottom>s->height||
        !syScreenFrameBytes(s->width,s->height))return FALSE;
@@ -266,6 +269,19 @@ static BOOL stageDensity(Session *s,RECT area){
     if(ok){s->denseWidth=dw;s->denseHeight=dh;s->masked=ed.kind>1;s->output=(INT64)(INT_PTR)remote;}
     return ok;
 }
+#include "../shared/ImageOutput.h"
+static LPCWSTR scaleHint(BOOL large);
+static BOOL exportFits(RECT area,int scale){
+    if(!markAreaValid(area))return FALSE;
+    int w=area.right-area.left,h=area.bottom-area.top;
+    int64_t x=outputEdge(w,scale),y=outputEdge(h,scale);
+    if(x<1||y<1)return FALSE;
+    if(renderSource)return renderFits(x,y);
+    if(inProject())return x<=32768&&y<=32768&&x*y<=PROJECT_PIXELS;
+    if((ed.n||ed.kind>1)&&(UINT64)w*h>67108864)return FALSE;
+    if(denseReady())return x<=32767&&y<=32767&&x*y<=67108864;
+    return syOutputSize(w,h,scale,cfg.v[SAVE]).width!=0;
+}
 static BOOL stageResult(RECT area){
     if(!shot.decision||!shot.haveFrame)return TRUE;
     if(ed.kind==3){fitLasso(area);if(!ed.shape||ed.shapeN<3)return FALSE;}
@@ -274,18 +290,15 @@ static BOOL stageResult(RECT area){
         studioNotice(captureLabel(PLAIN_SCROLL));return FALSE;
     }
     s->percent=currentPercent();
+    if(!exportFits(area,s->percent)){studioNotice(scaleHint(TRUE));return FALSE;}
     if(renderSource){
         // Only coordinates and geometry cross this boundary. In particular
         // desktop OutputScale and the flattened preview are never used here.
-        INT64 w=((INT64)(area.right-area.left)*s->percent+50)/100;
-        INT64 h=((INT64)(area.bottom-area.top)*s->percent+50)/100;
-        if(!renderFits(w,h)){
-            studioNotice(currentLanguage?L"Choose a smaller area or scale (24 MP, 16,384 px per side)":L"Уменьшите область или масштаб (24 Мп, до 16 384 по стороне)");
-            return FALSE;
-        }
         s->masked=ed.kind>1;
         return TRUE;
     }
+    if(ed.n||ed.kind>1)s->afterOptions|=AF_COMPOSITED;
+    else s->afterOptions&=~AF_COMPOSITED;
     if(nativeDensity()){
         // Percent in the worker is relative to the physical frame. The UI
         // shows density relative to 96 DPI, so never enlarge it a second time.

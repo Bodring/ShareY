@@ -71,7 +71,7 @@ static LPCWSTR menuRole(const Entry *e){
     static const LPCWSTR commands[]={L"sharey/capture",L"sharey/record",L"sharey/eyedropper",L"common/open-folder",
       L"common/shortcuts",L"common/settings",L"sharey/window",L"common/exit",L"sharey/region",L"sharey/capture-monitor",
       L"sharey/capture-window",L"sharey/record",L"sharey/record-gif",L"sharey/record-stop"};
-    if(e->id==SY_REPEAT||e->id==MULTI_REGION||e->id==SCROLL_REGION)return L"sharey/region";
+    if(e->id==SY_REPEAT||e->id==MULTI_REGION||e->id==SCROLL_REGION||e->id==QR_REGION)return L"sharey/region";
     if(e->id==OPEN_PROJECT)return L"common/open";
     if(e->id==WINDOW_REGION||e->id==WINDOW_DENSE)return L"sharey/capture-window";
     if(e->id==SY_OCR||e->id==OCR_REGION)return L"sharey/copy-text";
@@ -92,7 +92,7 @@ typedef struct {const BYTE *view,*plane[SYMAX];BYTE channels[SYMAX];BOOL tried;}
 typedef struct {HBITMAP bmp;int role,px,mode;COLORREF ink;} IconTile;
 static struct {
     WCHAR prefs[MAX_PATH],bin[MAX_PATH],root[MAX_PATH],profile[MAX_PATH],name[64];
-    int mode,slot;
+    int mode,slot,editor,fallback;
     IconSource src[ARRAYSIZE(iconFiles)];
     IconTile tiles[72];
     HICON customTray,originalTray;
@@ -132,8 +132,13 @@ static void readPack(void){
     StringCchCopyW(ip.root,MAX_PATH,ip.bin);PathRemoveFileSpecW(ip.root);PathAppendW(ip.root,L"IconPacks");
     StringCchPrintfW(ip.profile,MAX_PATH,L"%s\\IconPacks",dataDir);
     ip.mode=0;ip.name[0]=0;
+    ip.editor=-1;ip.fallback=0;
     if(!fileExists(ip.prefs))return;
     ip.mode=(int)GetPrivateProfileIntW(L"UI",L"Mode",0,ip.prefs);
+    ip.editor=(int)GetPrivateProfileIntW(L"UI",L"EditorIconStyle",-1,ip.prefs);
+    ip.fallback=(int)GetPrivateProfileIntW(L"UI",L"CustomIconBase",0,ip.prefs);
+    if(ip.editor<0||ip.editor>8||ip.editor==2||ip.editor==3)ip.editor=-1;
+    if(ip.fallback<0||ip.fallback>8||ip.fallback==2||ip.fallback==3)ip.fallback=0;
     if(ip.mode==3)ip.mode=4;
     if((unsigned)ip.mode>=ARRAYSIZE(iconFiles))ip.mode=0;
     if(ip.mode==2)GetPrivateProfileStringW(L"UI",L"Name",L"",ip.name,64,ip.prefs);
@@ -152,17 +157,23 @@ static const BYTE *iconPlane(int id,int mode,int *n){
     mapSource(s,file);*n=s->channels[id];return s->plane[id];
 }
 #include "WindowsSymbols.h"
+#include "UtilityMarks.h"
 static HBITMAP packBitmap(int id,int mode,int size,COLORREF ink){
-    if(id<0||id>=NROLE||size<1||size>128)return NULL;
+    if(id<0||id>=NROLE+UM_COUNT||(id>=NROLE&&mode!=1)||size<1||size>128)return NULL;
     if(mode<0)mode=ip.mode;
     if(mode>=4&&(id==15||id==21))return NULL; // Preserve original Y without mapping Classic.syi.
     for(int i=0;i<(int)ARRAYSIZE(ip.tiles);i++){
         IconTile *t=ip.tiles+i;
         if(t->bmp&&t->role==id&&t->mode==mode&&t->px==size&&t->ink==ink)return t->bmp;
     }
-    int channels=0;
-    const BYTE *plane=iconPlane(id,mode==8?1:mode,&channels);
-    BOOL pixel=mode>=4&&mode<=6&&plane&&size>=16;
+    int channels=1;
+    const BYTE *plane=id>=NROLE?utilityCoverage(id-NROLE):iconPlane(id,mode==8?1:mode,&channels);
+    int drawn=mode;
+    if(!plane&&mode==2){
+        drawn=ip.fallback;
+        plane=iconPlane(id,drawn==8?1:drawn,&channels);
+    }
+    BOOL pixel=drawn>=4&&drawn<=6&&plane&&size>=16;
     if(!plane&&mode>0)plane=iconPlane(id,0,&channels);
     if(!plane)return NULL;
     BITMAPINFO info={0};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=size;
@@ -172,10 +183,15 @@ static HBITMAP packBitmap(int id,int mode,int size,COLORREF ink){
     if(!bmp||!out){if(bmp)DeleteObject(bmp);return NULL;}
     // Each pixel-art source cell occupies exactly 3 x 3 archive samples.
     // Nearest at normal and larger sizes; area coverage for tiny controls.
-    if(mode==8&&windowsTile(id,bmp,out,size,ink))goto cache;
+    if(drawn==8&&windowsTile(id,bmp,out,size,ink))goto cache;
     if(pixel){
-        for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-            int sy=((2*y+1)*8/size)*3+1,sx=((2*x+1)*8/size)*3+1;
+        // Centre a whole number of physical pixels per 16x16 source cell.
+        // Padding stays transparent. Below 16px use area coverage instead.
+        int factor=size/16,extent=16*factor,pad=(size-extent)/2;
+        BYTE *base=out;ZeroMemory(base,size*size*4);
+        for(int y=0;y<extent;y++)for(int x=0;x<extent;x++){
+            out=base+((y+pad)*size+x+pad)*4;
+            int sy=y/factor*3+1,sx=x/factor*3+1;
             const BYTE *sample=plane+(sy*SYICON+sx)*channels;
             if(channels==4)CopyMemory(out,sample,4);
             else{
@@ -224,6 +240,16 @@ static BOOL packBlit(HDC dc,int id,int mode,int x,int y,int size,COLORREF ink,BY
 }
 static BOOL packDraw(HDC dc,LPCWSTR key,int x,int y,int size,COLORREF ink){
     return packBlit(dc,roleIndex(key),-1,x,y,size,ink,255);
+}
+// Utility chrome always uses the same outline glyphs. A missing asset
+// returns FALSE so the caller can use its system glyph, never a colour pack.
+static BOOL utilityIcon(HDC dc,LPCWSTR key,int x,int y,int size,COLORREF ink){
+    int id=roleIndex(key),channels=0;
+    if(id<0){
+        int index=utilityMarkIndex(key);
+        return index>=0&&packBlitRaw(dc,NROLE+index,1,x,y,size,ink,255);
+    }
+    return iconPlane(id,1,&channels)&&channels==1&&packBlitRaw(dc,id,1,x,y,size,ink,255);
 }
 static void syncTrayPack(void){
     int size=GetSystemMetrics(SM_CXSMICON);

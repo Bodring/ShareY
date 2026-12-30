@@ -1,13 +1,14 @@
 #pragma once
 // Search UI strings and shortcut descriptions, never paths, history, or files.
 // Store references to the same immutable translations used to paint each page.
-enum { FIND_EDIT=800,FIND_FIRST=801,FIND_PREV=818,FIND_NEXT=819,FIND_MAX=96,FIND_PAGE=10 };
+enum { FIND_EDIT=800,FIND_FIRST=801,FIND_PREV=818,FIND_NEXT=819,FIND_MAX=160,FIND_PAGE=10 };
 typedef struct {int page,id,score;LPCWSTR label,hint;} SearchHit;
 typedef struct {WCHAR text[91];LPCWSTR words[46];int n;} SearchQuery;
-static struct {SearchHit hits[FIND_MAX];int n,offset;BOOL empty;} searchPage;
+typedef struct {SearchHit hits[FIND_MAX];int n,offset;BOOL empty;} SearchResults;
+static SearchResults searchPage;
 static BOOL atSettingsRoot(void){return ui.tab==11&&searchPage.empty;}
 static int searchVideoFormat(int id){
-    if(id>=VIDEO_ID+VID_HEVC&&id<VIDEO_MP4_TAB)return 2;
+    if(id==VIDEO_ID+VID_HEVC||id==VIDEO_ID+VID_BITRATE||id==VIDEO_ADV_TAB||id==VIDEO_RECOVER)return 2;
     for(int f=0;f<2;f++){
         if(id==VIDEO_ID+VID_MP4_PRESET+f||id==VIDEO_MP4_TAB+f)return f;
         for(unsigned j=0;j<ARRAYSIZE(videoFields[f]);j++)
@@ -104,6 +105,12 @@ static void searchCollect(LPCWSTR phrase){
     FIND(1,BAR_OPEN,P(36),L"sharey editor разметка выделение скриншот toolbar");
     FIND(1,MEMORY_INFO,T(266),L"RAM memory ОЗУ память потребление");
     FIND(1,OPT+KEEP_WARM,T(121),L"speed warm память скорость задержка быстрый запуск");
+    FIND(1,REGION_ADVANCED,workspaceWord(WS_FINE),formWord(FR_ADVANCED_TIP));
+    FIND(1,LENS_ZOOM,afterWord(AW_ZOOM),L"zoom loupe magnification лупа масштаб");
+    FIND(1,LENS_GRID,afterWord(AW_GRID),L"grid pixels сетка пикселей");
+    FIND(1,SPACE_TEXT,afterWord(AW_SPACE),L"space ocr пробел текст");
+    FIND(1,REGION_DIM,afterWord(AW_DIM),L"shade dim затемнение");
+    FIND(1,AUTO_BAR,afterWord(AW_AUTO_BAR),L"панель auto bar");
     FIND(1,OPT+WARM_SECONDS,T(120),T(145));
     FIND(1,OPT+QUICK,T(113),P(37));
     FIND(1,OPT+FRAME_RATIO,T(275),L"ratio aspect square 1:1 квадрат соотношение сторон");
@@ -131,6 +138,9 @@ static void searchCollect(LPCWSTR phrase){
     FIND(3,OPT+CAPTURE_SOUND,T(125),T(165));
     FIND(3,OPT+ACTION_SOUND,T(167),T(168));
     FIND(3,AFTER_SHOW,afterWord(AW_PREVIEW),L"миниатюра закрепить перетащить preview pin drag");
+    FIND(3,FAST_PNG,afterWord(AW_FAST),L"быстрый fast png");
+    FIND(3,AFTER_DOUBLE,afterWord(AW_DOUBLE),L"миниатюра двойной щелчок preview double click");
+    FIND(3,AFTER_COMPACT,afterWord(AW_COMPACT),L"миниатюра компакт preview hover");
     FIND(3,AFTER_CLEAR,afterWord(AW_CLEAR),L"очистка буфера таймер clipboard timeout");
     FIND(3,PROFILE_USE,T(254),L"профиль preset");
     for(int i=0;i<3;i++){
@@ -149,6 +159,7 @@ static void searchCollect(LPCWSTR phrase){
         searchOffer(&query,4,KEY_BUTTON+i,keyName[i],T(20),alias);
     }
     FIND(4,KEY_RETRY,T(22),L"конфликт занято conflict retry");
+    FIND(4,KEY_HELP,commandWord(CW_KEYS),L"f1 ctrl k ctrl f help shortcuts клавиши окна палитра команд");
     FIND(4,KEY_RESET,T(21),L"reset сброс");
     FIND(5,FLD,T(200),L"путь папка сохранения сохранить location path directory destination save folder");
     for(int k=0;k<FP_COUNT;k++)searchOffer(&query,5,FP_FIRST+k,fileText(k),k?fileText(6):T(171),
@@ -156,6 +167,7 @@ static void searchCollect(LPCWSTR phrase){
     FIND(5,FP_RESET,fileText(7),L"сброс reset");
     FIND(5,OPT+HISTORY_ON,T(250),L"галерея миниатюры история недавние gallery history thumbnails recent");
     FIND(6,OPT+FMT,T(178),L"png jpeg jpg формат качество");
+    FIND(6,FORMAT_PICK,formWord(FR_PICKER),L"цвет пример hex rgb hsl пипетка picker color sample");
     FIND(6,OPT+THRESHOLD,T(180),L"лимит размер файла threshold");
     FIND(6,OPT+QUALITY,T(182),L"jpg quality compression");
     FIND(6,OPT+COMPRESSION,T(184),L"png compression");
@@ -198,6 +210,12 @@ static void searchCollect(LPCWSTR phrase){
     FIND(9,OPT+THEME,T(131),L"оформление темы theme sharex chatgpt absolutely lobster");
     FIND(9,OPEN_THEMES,appearanceWord(LOOK_GALLERY),L"темы цвета gallery");
     FIND(9,COLOR_NAME,colorWord(COL_MINE),L"палитра своя палитра создать добавить сохранить custom colors save palette");
+    FIND(9,ROLE_SURFACE,roleWord(RW_SURFACE),L"цвет карточка card surface");
+    FIND(9,ROLE_MODE,roleWord(RW_MODE),L"иконки icon tint");
+    FIND(8,ROLE_HEADER,roleWord(RW_HEADER),L"заголовок unified header");
+    FIND(1,SMART_GUIDES,scenarioWord(SC_GUIDES),L"привязка направляющие snap smart guides");
+    for(int i=0;i<3;i++)FIND(12,SCENARIO+i,scenarioWord(SC_CHAT+i),L"быстрые сценарии preset");
+    for(int i=0;i<2;i++)FIND(LOOK_ICONS,PK_EDITOR+i,iconWord(i),L"значки редактора резерв editor icons fallback");
     FIND(9,COLOR_RESTORE,colorWord(COL_RESET),L"сброс цвета restore colours");
     for(int i=0;i<THEME_COUNT;i++){
         int family=themeAt(i,ui.edit.side==1);
@@ -231,6 +249,8 @@ static void searchCollect(LPCWSTR phrase){
         searchOffer(&query,10,VIDEO_ID+k,videoTitle(k),videoLabel(k>=VID_MP4_PRESET?26:format<0?8:11+format),videoTags[k]);
     }
     for(int f=0;f<2;f++)searchOffer(&query,10,VIDEO_MP4_TAB+f,videoLabel(27),videoLabel(11+f),videoLabel(25));
+    searchOffer(&query,10,VIDEO_RINGS,recordWord(VW_CLICKS),videoLabel(8),L"запись видео курсор нажатия щелчки mouse clicks highlight");
+    searchOffer(&query,10,VIDEO_RECOVER,videoLabel(42),videoLabel(8),L"recovery восстановить прерванную запись");
 #undef FIND
     // Prefer a direct page match over a binding whose label is identical
     // (for instance "Capture region"). Also prioritize the image clipboard
@@ -421,6 +441,7 @@ static BOOL searchDraw(HDC dc,int id,int w,int h,BOOL hover){
     textAt(dc,w-26,0,22,h,L"\xE76C",ui.symbol,hover?ui.accent:ui.dim,DT_CENTER);
     return TRUE;
 }
+static void showSearchHit(HWND w,SearchHit hit);
 static void searchAction(HWND w,int id){
     if(ui.tab!=11)return;
     if(id==FIND_NEXT||id==FIND_PREV){
@@ -428,17 +449,25 @@ static void searchAction(HWND w,int id){
     }
     int index=searchPage.offset+(id==FIND_EDIT?0:id-FIND_FIRST);
     if(index<0||index>=searchPage.n)return;
-    SearchHit hit=searchPage.hits[index];
+    showSearchHit(w,searchPage.hits[index]);
+}
+static void showSearchHit(HWND w,SearchHit hit){
+    if(hit.id==KEY_HELP)keyHelp=TRUE;
+    if(hit.page==1&&(regionFine(hit.id)||hit.id==REGION_ADVANCED))regionAdvanced=TRUE;
+    if(hit.page==12&&(hit.id==GENERAL_IMPORT||hit.id==GENERAL_EXPORT))transferDetails=TRUE;
     if(hit.page==10){
         int format=searchVideoFormat(hit.id);
-        if(format>=0)videoTab=format;
+        if(format>=0){videoTab=format;videoDetails=TRUE;}
     }
     // Reveal nested choices when possible. Never change a preference to show
     // a hidden control; take focus to its enabling option instead.
     if((hit.id==OPT+QUALITY||hit.id==OPT+COMPRESSION)&&ui.edit.v[FMT]==2)formatExpanded=TRUE;
     int fallback=0;
     switch(hit.id){
-        case AFTER_CLEAR:fallback=OPT+COPY;break;
+        case AFTER_DOUBLE:case AFTER_COMPACT:fallback=AFTER_SHOW;break;
+        case LENS_GRID:case LENS_ZOOM:fallback=OPT+MAGNIFIER;break;
+        case SPACE_TEXT:fallback=OPT+QUICK;break;
+        case AFTER_CLEAR:case FAST_PNG:fallback=OPT+COPY;break;
         case OPT+WARM_SECONDS:fallback=OPT+KEEP_WARM;break;
         case OPT+FRAME_RATIO:fallback=BAR_OPEN;break;
         case OPT+TOOLBAR:fallback=OPT+TOOLBAR_LINKED;break;

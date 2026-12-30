@@ -45,20 +45,24 @@ static LPCWSTR lookText(int id){
 // The active palette stays in the original fields. Preserve which side it
 // belongs to even when exporting on a PC with a different Windows theme.
 enum { LOOK_CAP=4096, LOOK_FIELDS=ARRAYSIZE(lookFields), LOOK_SIDE=LOOK_FIELDS,
-       LOOK_HAS_OTHER, LOOK_OTHER, LOOK_TOTAL=LOOK_OTHER+ARRAYSIZE(paletteKeys) };
+       LOOK_HAS_OTHER, LOOK_OTHER, LOOK_V2=LOOK_OTHER+ARRAYSIZE(paletteKeys),
+       LOOK_TOTAL=LOOK_V2+ARRAYSIZE(roleKeys) };
 _Static_assert(ARRAYSIZE(otherKeys)==ARRAYSIZE(paletteKeys),"Invalid palette key count");
 _Static_assert(ARRAYSIZE(((Settings*)0)->other)==ARRAYSIZE(paletteKeys),"Invalid palette length");
 static const char lookHeader[]="[ShareY.Appearance.v1]";
 static const char priorLookHeader[]="[ShareX-Lite.Appearance.v1]";
 static const char lookHeader2[]="[ShareY.Appearance.v2]";
 
+static const char lookHeader3[]="[ShareY.Appearance.v3]";
 static LPCWSTR lookKey(int i){
+    if(i>=LOOK_V2)return roleKeys[i-LOOK_V2];
     if(i<LOOK_FIELDS)return meta[lookFields[i]].key;
     if(i==LOOK_SIDE)return L"PaletteSide";
     if(i==LOOK_HAS_OTHER)return L"HasOtherPalette";
     return otherKeys[i-LOOK_OTHER];
 }
 static BOOL lookValueValid(int i,int value){
+    if(i>=LOOK_V2)return validRole(i-LOOK_V2,value);
     if(i==LOOK_SIDE)return value==1||value==2;
     if(i==LOOK_HAS_OTHER)return value==0||value==1;
     int k=i<LOOK_FIELDS?lookFields[i]:paletteKeys[i-LOOK_OTHER];
@@ -67,12 +71,16 @@ static BOOL lookValueValid(int i,int value){
 
 static int lookEncode(const Settings *s,char *bytes,size_t cap){
     if((!s->side&&s->hasOther)||(s->side&&s->v[MODE]&&s->side!=s->v[MODE]))return 0;
-    int count=!s->side?LOOK_FIELDS:s->hasOther?LOOK_TOTAL:LOOK_OTHER;
-    if(FAILED(StringCchPrintfA(bytes,cap,"%s\r\n",s->side?lookHeader2:lookHeader)))return 0;
+    ThemeExtras extra=s->theme;
+    BOOL extended=memcmp(&extra,&(ThemeExtras){0},sizeof(extra))!=0;
+    if(extended&&!s->side)return 0;
+    int count=extended?LOOK_TOTAL:!s->side?LOOK_FIELDS:s->hasOther?LOOK_V2:LOOK_OTHER;
+    if(FAILED(StringCchPrintfA(bytes,cap,"%s\r\n",extended?lookHeader3:s->side?lookHeader2:lookHeader)))return 0;
     size_t n=strlen(bytes);
     for(int i=0;i<count;i++){
         if(i<LOOK_FIELDS&&i>=LOOK_FIELDS-3&&s->v[lookFields[i]]==meta[lookFields[i]].def)continue;
-        int v=i<LOOK_FIELDS?s->v[lookFields[i]]:i==LOOK_SIDE?s->side:
+        if(i>=LOOK_OTHER&&i<LOOK_V2&&!s->hasOther)continue;
+        int v=i>=LOOK_V2?*roleField(&extra,i-LOOK_V2):i<LOOK_FIELDS?s->v[lookFields[i]]:i==LOOK_SIDE?s->side:
               i==LOOK_HAS_OTHER?s->hasOther:s->other[i-LOOK_OTHER];
         if(i<LOOK_FIELDS&&(lookFields[i]==FACE_OPT||lookFields[i]==HEAD_FACE)&&isLocalFace(v))v=meta[lookFields[i]].def;
         if(!lookValueValid(i,v))return 0;
@@ -117,7 +125,8 @@ static BOOL lookDecode(const char *bytes,size_t length,Settings *next){
         if(stop==begin)continue;
         if(!limit){
             size_t len=(size_t)(stop-begin);
-            if(len==sizeof(lookHeader2)-1&&!memcmp(begin,lookHeader2,len))limit=LOOK_TOTAL;
+            if(len==sizeof(lookHeader3)-1&&!memcmp(begin,lookHeader3,len))limit=LOOK_TOTAL;
+            else if(len==sizeof(lookHeader2)-1&&!memcmp(begin,lookHeader2,len))limit=LOOK_V2;
             else if((len==sizeof(lookHeader)-1&&!memcmp(begin,lookHeader,len))||
                     (len==sizeof(priorLookHeader)-1&&!memcmp(begin,priorLookHeader,len)))limit=LOOK_FIELDS;
             else return FALSE;
@@ -171,7 +180,7 @@ static BOOL lookDecode(const char *bytes,size_t length,Settings *next){
     if(!limit)return FALSE;
     // Older appearance files use one family for both roles.
     for(int i=LOOK_FIELDS-3;i<LOOK_FIELDS;i++)if(!seen[i]){values[i]=meta[lookFields[i]].def;seen[i]=TRUE;}
-    for(int i=0;i<limit;i++)if(seen[i]!=(i<LOOK_OTHER||values[LOOK_HAS_OTHER]))return FALSE;
+    for(int i=0;i<limit;i++)if(seen[i]!=(i<LOOK_OTHER||i>=LOOK_V2||values[LOOK_HAS_OTHER]))return FALSE;
     for(int i=0;i<LOOK_FIELDS;i++)
         if(lookFields[i]==MODE&&values[i]&&values[LOOK_SIDE]&&values[LOOK_SIDE]!=values[i])return FALSE;
     for(int i=0;i<LOOK_FIELDS;i++)next->v[lookFields[i]]=values[i];
@@ -185,6 +194,7 @@ static BOOL lookDecode(const char *bytes,size_t length,Settings *next){
     // Keep the indices of surviving families stable when loading older themes.
     if(next->v[HEAD_FACE]==23)next->v[HEAD_FACE]=-1;
     if(next->v[FACE_OPT]==23)next->v[FACE_OPT]=0;
+    for(int i=LOOK_V2;i<LOOK_TOTAL;i++)*roleField(&next->theme,i-LOOK_V2)=values[i];
     next->side=values[LOOK_SIDE];
     next->hasOther=values[LOOK_HAS_OTHER];
     memcpy(next->other,values+LOOK_OTHER,sizeof(next->other));

@@ -6,7 +6,7 @@ using SkiaSharp;
 internal static partial class LiteCapture {
     // Session.afterOptions in quick.h. The native tray alone owns AF_DRAFT.
     const int AF_PREVIEW=1, AF_EXPIRE=2, AF_EARLY_DIB=4, AF_TEXT_ONLY=8,
-              AF_WINDOW_AREA=16, AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_LOGICAL=512;
+              AF_WINDOW_AREA=16, AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_LOGICAL=512, AF_COMPOSITED=1024;
     const int ShotCopied=Done+4,ShotPreview=Done+5;
     const int AfterOptions=608,AfterRevision=612,AfterSection=616,AfterSize=624,AfterWidth=628,AfterHeight=632;
     const int MaxPreviewBytes=256*1024*1024;

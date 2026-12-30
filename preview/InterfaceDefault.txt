@@ -1,0 +1,2 @@
+ShareY M1 · UI 1
+Параметры: text=95 density=96 stroke=0.6 radius=8 heading=25 side=13.5 action=13.5 popup=13.5 contrast=85 divider=0.6 arrow=1.2 dim=80 row=50 input=37 space=10 group=25 pad=25 toggle=36 cap=50 menuRow=41 menuTwo=67

@@ -159,12 +159,13 @@ static HANDLE shareyOpenFontFileEx(LPCWSTR absolutePath,WCHAR family[LF_FACESIZE
        !(info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&
        !info.nFileSizeHigh&&info.nFileSizeLow>=12&&info.nFileSizeLow<=16u*1024*1024){
         size=info.nFileSizeLow;
-        data=HeapAlloc(GetProcessHeap(),0,size);
+        data=(BYTE*)HeapAlloc(GetProcessHeap(),0,size);
         if(data&&(!ReadFile(file,data,size,&got,NULL)||got!=size))got=0;
     }
     CloseHandle(file);
     if(!data)return NULL;
-    SyFontInfo face={0};HANDLE result=NULL;
+    SyFontInfo face;ZeroMemory(&face,sizeof(face));
+    HANDLE result=NULL;
     if(got==size&&syFontParse(data,size,&face)&&syFontDigest(data,size,hash)){
         DWORD count=0;
         HANDLE loaded=AddFontMemResourceEx(data,size,NULL,&count);

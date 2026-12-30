@@ -41,6 +41,11 @@ static void drawSwitch(HDC dc,int slot,BOOL on,double heat){
     double t=controlMotion(slot,TRUE,on);
     COLORREF track=slideMix(slideMix(ui.edge,ui.dim,heat*.62),ui.accent,t);
     COLORREF thumb=slideMix(ui.fg,ui.bg,t);
+    if(ui.contrast){
+        track=on?ui.fg:ui.bg;thumb=on?ui.bg:ui.fg;
+        box(dc,12,5,42,21,11,track,ui.fg);
+        box(dc,on?36:15,8,15,15,8,thumb,thumb);return;
+    }
     box(dc,12,5,42,21,11,track,track);
     box(dc,15+(int)(21*t+.5),8,15,15,8,thumb,thumb);
 }

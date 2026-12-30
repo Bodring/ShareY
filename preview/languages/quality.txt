@@ -1,0 +1,12 @@
+Тонкая настройка|Advanced settings|Feineinstellungen|Ajustes avanzados|Réglages avancés|高级设置
+Курсор будет виден в записи.|The recording will show the cursor.|Der Mauszeiger wird aufgenommen.|Se grabará el cursor.|Le curseur sera visible.|录制时会显示鼠标指针。
+Курсор будет скрыт в записи.|The recording will hide the cursor.|Der Mauszeiger wird ausgeblendet.|Se ocultará el cursor.|Le curseur sera masqué.|录制时会隐藏鼠标指针。
+Небольшой файл, удобно отправить в чат.|Small files for sharing in chat.|Kleine Dateien für den Chat.|Archivos pequeños para el chat.|Fichiers légers à partager par messagerie.|文件较小，适合聊天分享。
+Для инструкций и работы в программах.|For tutorials and everyday apps.|Für Anleitungen und Programme.|Para tutoriales y aplicaciones.|Pour les tutoriels et les applications.|适合教程和软件演示。
+Для мелкого текста и быстрого движения.|For small text and fast motion.|Für kleine Schrift und schnelle Bewegungen.|Para texto pequeño y movimiento rápido.|Pour les petits textes et les mouvements rapides.|适合小字和快速移动的画面。
+Частоту кадров, ширину и сжатие выбираете вы.|Set frame rate, width and compression.|Bildrate, Breite und Komprimierung selbst wählen.|Elige frecuencia, ancho y compresión.|Réglez la cadence, la largeur et la compression.|自行设置帧率、宽度和压缩。
+Для короткой анимации в переписке.|Short animations for chat.|Kurze Animationen für den Chat.|Animaciones cortas para el chat.|Animations courtes pour la messagerie.|适合聊天时发送的短动画。
+Для показа нескольких действий на экране.|Show a short sequence of steps.|Mehrere Schritte am Bildschirm zeigen.|Para mostrar varios pasos en pantalla.|Pour montrer plusieurs actions à l’écran.|适合演示一系列操作。
+Больше цветов и плавнее движение. Файл крупнее.|More colors and smoother motion. Larger files.|Mehr Farben, flüssige Bewegung, größere Datei.|Más colores y fluidez. Archivo más grande.|Plus de couleurs et de fluidité. Fichier plus lourd.|色彩更多，画面更流畅，文件更大。
+Частоту кадров, ширину и палитру выбираете вы.|Set frame rate, width and palette.|Bildrate, Breite und Palette selbst wählen.|Elige la frecuencia, el ancho y la paleta.|Réglez la cadence, la largeur et la palette.|自行设置帧率、宽度和调色板。
+≈ {0} МБ/мин без звука|≈ {0} MB/min without audio|≈ {0} MB/min ohne Ton|≈ {0} MB/min sin audio|≈ {0} Mo/min sans son|约 {0} MB/分钟（无音频）

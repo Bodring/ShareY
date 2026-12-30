@@ -3,7 +3,7 @@
 // Only the small panel DIB and one font stay around during the recording.
 static void recFreePanel(void){
     RecLayout *p=&rec.layout;
-    if(p->old)SelectObject(p->dc,p->old);
+    if(p->old&&p->old!=HGDI_ERROR)SelectObject(p->dc,p->old);
     if(p->dc)DeleteDC(p->dc);
     if(p->image)DeleteObject(p->image);
     if(p->body)DeleteObject(p->body);
@@ -20,7 +20,7 @@ static int recMeasure(HFONT font,LPCWSTR text){
 static LPCWSTR recKeyHint(int i){return i?L"Esc":L"Enter";}
 static LPCWSTR recFormat(void){
     if(rec.gif)return L"GIF";
-    const VideoPrefs *p=rec.ownsStage?&rec.options:&cfg.video;
+    const VideoPrefs *p=rec.hasOptions?&rec.options:&cfg.video;
     BOOL mic=videoValue(p,VID_MIC),sound=videoValue(p,VID_SOUND);
     return mic?(sound?L"MP4 · MIC + SYS":L"MP4 · MIC"):(sound?L"MP4 · SYS":L"MP4");
 }
@@ -68,13 +68,14 @@ static BOOL recSetupPanel(int dpi,int maxWidth){
         if(p->cx>maxWidth){
             unit=max(6720,MulDiv(unit,maxWidth-4,p->cx));compact=TRUE;continue;
         }
+        if(!syScreenFrameBytes(p->cx,p->cy))break;
         BITMAPINFO bmi={0};
         bmi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bmi.bmiHeader.biWidth=p->cx;
         bmi.bmiHeader.biHeight=-p->cy;bmi.bmiHeader.biPlanes=1;bmi.bmiHeader.biBitCount=32;
         p->image=CreateDIBSection(p->dc,&bmi,DIB_RGB_COLORS,(void**)&p->pixels,NULL,0);
-        if(!p->image)break;
+        if(!p->image||!p->pixels)break;
         p->old=SelectObject(p->dc,p->image);
-        if(!p->old)break;
+        if(!p->old||p->old==HGDI_ERROR)break;
         SetBkMode(p->dc,TRANSPARENT);
         SetTextAlign(p->dc,TA_LEFT|TA_BASELINE|TA_NOUPDATECP);return TRUE;
     }
@@ -122,8 +123,8 @@ static BOOL recPaintSurface(void){
     aaShape(dc,p->format.left-recDip(17),mid-n/2,n,n,n/2,dot,dot,1,FALSE);
     recLabel(p->format,p->body,s.fg,recFormat());
     WCHAR t[40];
-    if(rec.state==REC_LIVE)p->elapsed=recTime()/1000;
-    StringCchPrintfW(t,ARRAYSIZE(t),L"%02llu:%02llu:%02llu",p->elapsed/3600,(p->elapsed/60)%60,p->elapsed%60);
+    p->elapsed=recTime()/1000;
+    recordingClock(p->elapsed,t);
     // Keep each digit in its own cell even with a proportional UI font.
     HGDIOBJ old=SelectObject(dc,p->body);SetTextColor(dc,s.fg);
     int x=p->time.left+recDip(1);
@@ -143,7 +144,7 @@ static BOOL recPaintSurface(void){
     }else{recDrawAction(0);recDrawAction(1);if(!rec.gif)recDrawAction(2);}
     // GDI text clears alpha. Restore the opaque interior and premultiply
     // the four exterior arcs for compositing on any desktop background.
-    GdiFlush();
+    if(!GdiFlush())return FALSE;
     for(int i=0;i<p->cx*p->cy;i++)p->pixels[i]|=0xff000000u;
     if(pixelStep){
         PixelCorner corner=pixelCorner(p->cx,p->cy,p->radius,max(1,recDip(pixelStep)));
@@ -202,11 +203,8 @@ static BOOL recPlacePanel(BOOL first){
     BOOL outside=x>=b.left&&x+width<=b.right&&y>=b.top&&y+height<=b.bottom;
     if(!outside){x=max(b.left,b.right-width-gap);y=b.top+gap;}
     if(first){
-        // Switching from colour-keyed selection to premultiplied alpha
-        // requires resetting WS_EX_LAYERED before UpdateLayeredWindow.
-        LONG_PTR style=WS_EX_TOPMOST|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE;
-        SetWindowLongPtrW(panel,GWL_EXSTYLE,style);
-        SetWindowLongPtrW(panel,GWL_EXSTYLE,style|WS_EX_LAYERED);
+        // The picker and countdown already use compositor-owned pixels.
+        SetWindowLongPtrW(panel,GWL_EXSTYLE,WS_EX_TOPMOST|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_LAYERED);
     }
     RECT actual,overlap;
     if(!SetWindowPos(panel,HWND_TOPMOST,x,y,width,height,SWP_NOACTIVATE|SWP_FRAMECHANGED)||

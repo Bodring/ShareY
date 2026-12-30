@@ -1,0 +1,15 @@
+#desk .browser-link{width:min(534px,calc(100% - 24px))}
+#desk .browser-link .nav-groups{margin-top:8px}
+#desk .link-step{display:flex;align-items:start;gap:11px;min-width:0;margin-top:20px}
+#desk .link-step>span{display:grid;place-items:center;flex:0 0 22px;height:22px;border-radius:50%;background:var(--sel);color:var(--m-labelink);font-size:12px;font-weight:600}
+#desk .link-step>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#desk .link-step>b,#desk .link-step b{font-size:14px;line-height:22px}
+#desk .link-step p{margin:3px 0 0;line-height:1.48}
+#desk .link-step code{font:12.5px Consolas,monospace;user-select:text;color:var(--text)}
+#desk .link-step .pcmd{margin-top:10px;font-size:13px}
+#desk .link-step>.pcmd{margin-top:0;flex:none}
+#desk .link-path{margin:7px 0 0 33px;color:var(--m-hint);font-size:12px}
+#desk .link-path summary{cursor:pointer;line-height:1.55}
+#desk .link-path small{display:block;user-select:text;margin-top:6px;white-space:pre-line;word-break:break-all;font-size:12px;line-height:1.5}
+#desk .link-step .keys{display:inline-flex;vertical-align:middle;margin-inline:3px}
+#desk .browser-link .page-dialog-acts{margin-top:15px}

@@ -1,0 +1,44 @@
+В избранном пока ничего нет.|No favourites yet.|Noch keine Favoriten.|Aún no hay favoritos.|Aucun favori pour le moment.|暂无收藏。
+Все даты|All dates|Alle Daten|Todas las fechas|Toutes les dates|全部日期
+Все папки|All folders|Alle Ordner|Todas las carpetas|Tous les dossiers|全部文件夹
+Выбрать всё|Select all|Alles auswählen|Seleccionar todo|Tout sélectionner|全选
+Достигнут предел подключённых папок.|The maximum number of folders is already connected.|Die maximale Anzahl an Ordnern ist bereits verbunden.|Ya se alcanzó el límite de carpetas conectadas.|Le nombre maximal de dossiers connectés est atteint.|已达到连接文件夹的数量上限。
+Назад к результатам|Back to results|Zurück zu den Treffern|Volver a los resultados|Retour aux résultats|返回结果
+Не удалось обновить состояние Preview.|Couldn’t update the Preview status.|Preview-Status konnte nicht aktualisiert werden.|No se pudo actualizar el estado de Preview.|Impossible de mettre à jour l’état de Preview.|无法更新预览版状态。
+Не удалось прочитать папку снимков.|Couldn’t read the captures folder.|Aufnahmeordner konnte nicht gelesen werden.|No se pudo leer la carpeta de capturas.|Impossible de lire le dossier des captures.|无法读取截图文件夹。
+Не удалось прочитать список подборок.|Couldn’t read the album list.|Albenliste konnte nicht gelesen werden.|No se pudo leer la lista de álbumes.|Impossible de lire la liste des albums.|无法读取相册列表。
+Нет места для новой подборки.|The album limit has been reached.|Maximale Anzahl an Alben erreicht.|Se alcanzó el límite de álbumes.|Nombre maximal d’albums atteint.|已达到相册数量上限。
+Отключить папку? Файлы останутся на диске.|Disconnect this folder? Files stay on disk.|Ordner trennen? Die Dateien bleiben auf dem Datenträger.|¿Desconectar esta carpeta? Los archivos se conservarán en el disco.|Déconnecter ce dossier ? Les fichiers resteront sur le disque.|断开文件夹连接？文件将保留在磁盘上。
+Папка недоступна или прочитана не полностью.|A folder is unavailable or was only partially read.|Ein Ordner ist nicht verfügbar oder wurde nur teilweise gelesen.|Una carpeta no está disponible o solo se leyó en parte.|Un dossier est inaccessible ou n’a été lu qu’en partie.|文件夹不可用或未能全部读取。
+Папка подключена|Folder connected|Ordner verbunden|Carpeta conectada|Dossier connecté|文件夹已连接
+Папка уже подключена или пересекается с другой папкой.|The folder is already connected or overlaps another folder.|Der Ordner ist bereits verbunden oder überschneidet sich mit einem anderen Ordner.|La carpeta ya está conectada o se solapa con otra.|Le dossier est déjà connecté ou recoupe un autre dossier.|该文件夹已连接或与其他文件夹重叠。
+Подборка изменилась. Откройте её заново.|This album changed. Open it again.|Das Album wurde geändert. Öffnen Sie es erneut.|El álbum ha cambiado. Vuelva a abrirlo.|L’album a changé. Rouvrez-le.|相册已更改，请重新打开。
+Подборка пуста.|This album is empty.|Das Album ist leer.|El álbum está vacío.|L’album est vide.|相册为空。
+Подключить папку|Connect folder|Ordner verbinden|Conectar carpeta|Connecter un dossier|连接文件夹
+Показаны последние 50 000 файлов. Поиск ограничен.|Only the latest 50,000 files are shown and searched.|Nur die letzten 50.000 Dateien werden angezeigt und durchsucht.|Solo se muestran y buscan los últimos 50 000 archivos.|Seuls les 50 000 derniers fichiers sont affichés et recherchés.|仅显示并搜索最近的 50,000 个文件。
+Показать файлы|Show files|Dateien anzeigen|Mostrar archivos|Afficher les fichiers|显示文件
+Проверьте доступ к папке.|Check folder access.|Prüfen Sie den Ordnerzugriff.|Compruebe el acceso a la carpeta.|Vérifiez l’accès au dossier.|请检查文件夹访问权限。
+Скопировано путей|Paths copied|Kopierte Pfade|Rutas copiadas|Chemins copiés|已复制路径
+Скопировано файлов|Files copied|Kopierte Dateien|Archivos copiados|Fichiers copiés|已复制文件
+Чтение папки…|Reading folder…|Ordner wird gelesen…|Leyendo carpeta…|Lecture du dossier…|正在读取文件夹…
+Это имя уже занято другой подборкой.|Another album already has this name.|Dieser Name wird von einem anderen Album verwendet.|Otro álbum ya tiene este nombre.|Ce nom est déjà utilisé par un autre album.|已有同名相册。
+В кадре|In view|Im Ausschnitt|En pantalla|À l’écran|当前视图
+Колесо меняет размер  ·  Двойной щелчок возвращает масштаб  ·  Esc закрывает|Scroll to resize  ·  Double-click to reset  ·  Esc to close|Mausrad zum Zoomen  ·  Doppelklick zum Zurücksetzen  ·  Esc zum Schließen|Rueda para ajustar  ·  Doble clic para restablecer  ·  Esc para cerrar|Molette pour zoomer  ·  Double-clic pour réinitialiser  ·  Échap pour fermer|滚轮缩放  ·  双击重置  ·  Esc 关闭
+Не удалось открыть изображение.|Couldn’t open the image.|Bild konnte nicht geöffnet werden.|No se pudo abrir la imagen.|Impossible d’ouvrir l’image.|无法打开图像。
+Перетаскивайте снимок мышью. Колесо меняет размер. Esc закрывает.|Drag the image to move it. Scroll to resize. Esc closes it.|Bild mit der Maus verschieben. Mausrad zum Zoomen. Esc zum Schließen.|Arrastre la imagen con el ratón. Ajuste el tamaño con la rueda. Esc para cerrar.|Déplacez l’image avec la souris. Utilisez la molette pour zoomer et Échap pour fermer.|拖动图像以移动，滚动鼠标滚轮以缩放，按 Esc 关闭。
+Перетащите разделитель|Drag the divider|Trennlinie ziehen|Arrastre el separador|Faites glisser le séparateur|拖动分隔线
+Автоочистка снимков|Automatic screenshot cleanup|Automatische Bereinigung|Limpieza automática de capturas|Nettoyage automatique des captures|自动清理截图
+Перемещать в корзину через {0} дней|Move to the Recycle Bin after {0} days|Nach {0} Tagen in den Papierkorb verschieben|Mover a la papelera después de {0} días|Mettre à la corbeille après {0} jours|{0} 天后移到回收站
+Только неизменённые снимки, сделанные при включённой автоочистке.|Only unmodified screenshots taken while automatic cleanup was on.|Nur unveränderte Aufnahmen, die bei aktivierter automatischer Bereinigung erstellt wurden.|Solo capturas sin modificar tomadas con la limpieza automática activada.|Seules les captures intactes prises lorsque le nettoyage automatique était activé sont concernées.|仅清理启用自动清理期间拍摄且未修改的截图。
+Пока нет снимков для очистки.|No screenshots are due for cleanup yet.|Derzeit gibt es keine Aufnahmen zum Bereinigen.|Por ahora no hay capturas que limpiar.|Aucune capture à nettoyer pour le moment.|目前没有需要清理的截图。
+Снимки к очистке|Screenshots due for cleanup|Aufnahmen zur Bereinigung|Capturas pendientes de limpieza|Captures à nettoyer|待清理的截图
+Срок хранения истёк. При следующей проверке эти снимки могут попасть в корзину.|The retention period has ended. These screenshots may go to the Recycle Bin at the next check.|Die Aufbewahrungsfrist ist abgelaufen. Bei der nächsten Prüfung können diese Aufnahmen in den Papierkorb verschoben werden.|El plazo de conservación ha vencido. Estas capturas podrían ir a la papelera en la próxima revisión.|La durée de conservation est écoulée. Ces captures pourront être mises à la corbeille lors de la prochaine vérification.|保留期限已过。下次检查时，这些截图可能会被移到回收站。
+Включить|Enable|Aktivieren|Activar|Activer|启用
+Избранное и подборки недоступны.|Favorites and albums are unavailable.|Favoriten und Alben sind nicht verfügbar.|Los favoritos y los álbumes no están disponibles.|Les favoris et les albums sont indisponibles.|收藏和相册暂时不可用。
+Приостановлена|Paused|Pausiert|En pausa|En pause|已暂停
+Автоочистка приостановлена|Automatic cleanup is paused|Automatische Bereinigung pausiert|Limpieza automática en pausa|Nettoyage automatique en pause|自动清理已暂停
+Не удалось сверить старый список снимков с избранным. Прежние снимки останутся на месте.|The old screenshot list could not be checked against your favorites. Existing screenshots will be kept.|Die bisherige Aufnahmeliste konnte nicht mit den Favoriten abgeglichen werden. Die bisherigen Aufnahmen bleiben erhalten.|No se pudo cotejar la lista anterior con tus favoritos. Se conservarán las capturas anteriores.|Impossible de vérifier les favoris dans la liste précédente. Les captures existantes seront conservées.|无法将原有截图列表与收藏夹核对。之前的截图会保留。
+Перемещать новые снимки в корзину через {0} дней|Move new screenshots to the Recycle Bin after {0} days|Neue Aufnahmen nach {0} Tagen in den Papierkorb verschieben|Mover las capturas nuevas a la papelera después de {0} días|Mettre les nouvelles captures à la corbeille après {0} jours|{0} 天后将新截图移到回收站
+Только новые|New screenshots only|Nur neue Aufnahmen|Solo las nuevas|Nouvelles seulement|仅新截图
+Для автоочистки включите историю.|Enable history to use automatic cleanup.|Für die automatische Bereinigung den Verlauf aktivieren.|Activa el historial para usar la limpieza automática.|Activez l’historique pour utiliser le nettoyage automatique.|请先启用历史记录以使用自动清理。
+Не удалось изменить срок хранения. Проверьте список ещё раз.|Could not change the retention period. Review the list again.|Die Aufbewahrungsfrist konnte nicht geändert werden. Prüfen Sie die Liste erneut.|No se pudo cambiar el plazo de conservación. Revisa la lista de nuevo.|Impossible de modifier la durée de conservation. Vérifiez à nouveau la liste.|无法更改保留期限。请重新检查列表。

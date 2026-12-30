@@ -34,7 +34,7 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     gap=min(gap,step/4);
     lb.layoutScale=scale;
     int actions=cfg.v[FRAME_BUTTONS];
-    if(!actions&&(inProject()||shot.review||!cfg.v[QUICK]||shot.ctl->tool>3))actions=3;
+    if(!actions&&(inProject()||shot.review||!autoCompleteShot()||shot.ctl->tool>3))actions=3;
     BOOL scaling=shot.decision!=NULL;
     int wanted=renderSource?(compact?76:88):(compact?88:100);
     int extra=scaling?min(maxWidth-2*gap-2*step,max(0,MulDiv(wanted,scale,100)-step)):0;
@@ -104,7 +104,7 @@ static BOOL historyAvailable(int id);
 static void redrawBarConfirm(HWND w){
     if(!lb.visible)return;
     if(!cfg.v[FRAME_BUTTONS]&&shot.ctl){
-        BOOL show=inProject()||shot.review||!cfg.v[QUICK]||shot.ctl->tool>3;
+        BOOL show=inProject()||shot.review||!autoCompleteShot()||shot.ctl->tool>3;
         if(show==IsRectEmpty(&lb.key[LB_OK])){
             RECT old=lb.box;int radius=lb.radius;
             ZeroMemory(lb.key,sizeof(lb.key));arrangeLaunchBar(lb.work,lb.layoutScale);
@@ -187,7 +187,7 @@ static void barMove(HWND w,POINT p){
 static void barSymbol(HDC dc,int id,RECT k,COLORREF ink){
     int cx=(k.left+k.right)/2,cy=(k.top+k.bottom)/2,n=lb.icon;
     if(id<=LB_TOOLS){
-        if(!packBlit(dc,35+id,-1,cx-n/2,cy-n/2,n,ink,255))
+        if(!packBlit(dc,35+id,ip.editor,cx-n/2,cy-n/2,n,ink,255))
             packBlit(dc,35+id,1,cx-n/2,cy-n/2,n,ink,255);
         return;
     }
@@ -200,8 +200,10 @@ static void barSymbol(HDC dc,int id,RECT k,COLORREF ink){
     // The classic set does not supply all shell controls.
     LPCWSTR role=id==LB_UNDO?L"common/undo":id==LB_REDO?L"common/redo":id==LB_OK?L"common/check":L"common/close";
     BYTE alpha=historyAvailable(id)?255:82;
-    if(!packBlit(dc,roleIndex(role),-1,cx-n/2,cy-n/2,n,ink,alpha))
-        packBlit(dc,roleIndex(role),1,cx-n/2,cy-n/2,n,ink,alpha);
+    if(!packBlitRaw(dc,roleIndex(role),1,cx-n/2,cy-n/2,n,ink,alpha)){
+        RECT area=k;SetTextColor(dc,ink);SetBkMode(dc,TRANSPARENT);
+        DrawTextW(dc,id==LB_UNDO?L"↶":id==LB_REDO?L"↷":id==LB_OK?L"✓":L"×",-1,&area,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    }
 }
 static void barBox(HDC dc,RECT b,int radius,COLORREF bg,COLORREF edge){
     smoothBoxStep(dc,b.left,b.top,b.right-b.left,b.bottom-b.top,radius,bg,noOutline()?bg:edge,MulDiv(pixelStep,lb.tipScale,100));

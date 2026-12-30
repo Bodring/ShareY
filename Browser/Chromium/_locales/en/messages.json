@@ -1,0 +1,44 @@
+{
+  "description": {
+    "message": "Capture part of a web page in high resolution and edit it locally in ShareY."
+  },
+  "error_page": {
+    "message": "Open a regular web page."
+  },
+  "error_capture": {
+    "message": "Could not capture the tab. Wait a second and try again."
+  },
+  "error_host": {
+    "message": "Cannot reach ShareY. Check the native messaging installation."
+  },
+  "error_changed": {
+    "message": "The tab or viewport changed. Select the area again."
+  },
+  "error_zoom": {
+    "message": "Reset pinch zoom and select the area again."
+  },
+  "error_large": {
+    "message": "Select a smaller area or choose a lower scale."
+  },
+  "error_render": {
+    "message": "The browser could not render the area. Try a different region or scale."
+  },
+  "error_preview": {
+    "message": "ShareY could not open the page preview."
+  },
+  "error_selection": {
+    "message": "Check the selected area or choose a lower scale."
+  },
+  "error_annotations": {
+    "message": "Keep effects and their source areas inside the selection."
+  },
+  "error_save": {
+    "message": "ShareY could not save the image."
+  },
+  "error_unconfirmed": {
+    "message": "ShareY did not confirm the save. Check the result before retrying."
+  },
+  "error_busy": {
+    "message": "Close Developer Tools and try again."
+  }
+}

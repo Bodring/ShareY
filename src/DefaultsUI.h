@@ -116,6 +116,12 @@ static BOOL defaultsPatch(Settings *s,int page,int id){
         if(!id||finishChoice(id))s->raised=FALSE;
         if(id==FILL_SELECTION||id==ROUND_WINDOW||finishChoice(id))return TRUE;
     }
+    if(page==8&&(!id||id==ROLE_HEADER)){s->theme.unified=0;if(id)return TRUE;}
+    if(page==9){
+        if(!id)*activeRoles(s)=(ThemeRoles){0};
+        if(id==ROLE_SURFACE){activeRoles(s)->surface=0;return TRUE;}
+        if(id==ROLE_TINT||id==ROLE_MODE){activeRoles(s)->mode=activeRoles(s)->tint=0;return TRUE;}
+    }
     if(page==8&&captionChoice(id))id=OPT+CAPTION_OPT;
     if(page==9&&id>=ACCENT_FIRST&&id<=ACCENT_AUTO)id=OPT+ACCENT;
     if(page==LOOK_SHAPE&&(id==RSLIDER||(id>=SHAPE&&id<SHAPE+3)))id=OPT+RADIUS;

@@ -61,6 +61,40 @@ static void densityFixture(void){
     puts("150% native pixels, logical crop, early release and negative monitor origin OK");
     puts("Native density, 1920 to 2560 exact ratio, crop origin and ellipse mask OK");
 }
+static void redactionFixture(void){
+    Session s={.cmd=SY_REGION,.width=112,.height=168,.x=23,.y=17,.w=64,.h=128};
+    DWORD src[112*168];for(int i=0;i<112*168;i++)src[i]=0xffe33b87;
+    shot.ctl=&s;shot.haveFrame=shot.quick=TRUE;shot.decision=GetCurrentProcess();shot.bgra=src;
+    worker=GetCurrentProcess();ed.scale=100;
+    lb.desktop=(RECT){0,0,112,168};RECT area={23,17,87,145};
+    ScanReply *boxes=calloc(1,sizeof(*boxes));assert(boxes);
+    boxes->count=1;boxes->masks[0]=(RECT){12,20,52,96};
+    assert(scanMasks(NULL,area,boxes)==SCAN_DONE);free(boxes);
+    assert(stageResult(area)&&s.output&&(s.afterOptions&AF_COMPOSITED));
+    FinalPixels final;
+    assert(finalPixels(&s,&final)&&final.mapped&&final.width==64&&final.stride==64&&final.height==128);
+    FILE *out=_wfopen(L"masked.bgra",L"wb");assert(out);
+    assert(fwrite(final.pixels,4,64*128,out)==64*128&&!fclose(out));
+    HGLOBAL dib=shotDib(64,128);assert(dib);
+    BITMAPINFOHEADER *h=GlobalLock(dib);assert(h);
+    fillClipboardDib(h,(const BYTE*)final.pixels,final.stride*4);
+    for(int y=0;y<128;y++)for(int x=0;x<64;x++){
+        DWORD expected=x>=12&&x<52&&y>=20&&y<96?0xff000000:0xffe33b87;
+        assert(final.pixels[y*64+x]==expected);
+        assert(((((DWORD*)(h+1))[(127-y)*64+x])&0xffffff)==(expected&0xffffff));
+    }
+    GlobalUnlock(dib);GlobalFree(dib);releaseFinal(&final);CloseHandle((HANDLE)(INT_PTR)s.output);
+    s.output=0;assert(!finalPixels(&s,&final));
+    // If the annotation layer cannot paint, no original image can escape.
+    ed.ready=FALSE;assert(!stageResult(area)&&!s.output&&!finalPixels(&s,&final));ed.ready=TRUE;
+    s.nativeDpi=144;s.afterOptions=AF_WINDOW_AREA;
+    assert(stageResult(area)&&s.output&&(s.afterOptions&AF_LOGICAL)&&(s.afterOptions&AF_COMPOSITED));
+    assert(finalPixels(&s,&final)&&final.width==43&&final.height==85);
+    for(int y=14;y<63;y++)for(int x=9;x<34;x++)assert(final.pixels[y*43+x]==0xff000000);
+    releaseFinal(&final);CloseHandle((HANDLE)(INT_PTR)s.output);
+    studioEnd();worker=NULL;shot.bgra=NULL;shot.decision=NULL;shot.ctl=NULL;shot.haveFrame=shot.quick=FALSE;
+    puts("Opaque masks: final mapping, early DIB, native HiDPI, missing mapping and rendering failure OK");
+}
 static void recentFixture(void){
     int old=cfg.v[HISTORY_ON];cfg.v[HISTORY_ON]=1;
     WCHAR path[MAX_PATH];RecentFiles list;
@@ -79,7 +113,43 @@ static void recentFixture(void){
     DestroyMenu(root);cfg.v[HISTORY_ON]=0;recentRead(&list,NULL);assert(!list.count);cfg.v[HISTORY_ON]=old;
     puts("Recent files, menu, order, deduplication, limit and disabled history OK");
 }
+static void flatFileFixture(void){
+    WIN32_FIND_DATAW found;
+    HANDLE list=FindFirstFileW(L"engine-test\\delivery\\*.*",&found);
+    assert(list!=INVALID_HANDLE_VALUE);
+    unsigned formats=0;
+    WCHAR sourcePath[MAX_PATH],base[MAX_PATH];
+    assert(GetFullPathNameW(L"engine-test\\delivery",MAX_PATH,base,NULL));
+    do{
+        if(found.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
+        StringCchPrintfW(sourcePath,MAX_PATH,L"%s\\%s",base,found.cFileName);
+        ShotData data={0};assert(mapFlatImage(sourcePath,&data));
+        HANDLE copy=NULL;assert(DuplicateHandle(GetCurrentProcess(),data.section,GetCurrentProcess(),&copy,FILE_MAP_READ,FALSE,0));
+        WCHAR command[128];
+        StringCchPrintfW(command,128,L"--edit-shot %llu 0 %lu",(UINT64)(UINT_PTR)copy,data.size);
+        UnmapViewOfFile(data.view);CloseHandle(data.section);
+        assert(mapCardArgument(command)&&cardBase);
+        BITMAPINFOHEADER *h=GlobalLock(cardBase);
+        assert(h&&h->biWidth==64&&h->biHeight==-128);
+        assert(((((DWORD*)(h+1))[50*64+32])&0x00fcfcfc)==0);
+        GlobalUnlock(cardBase);GlobalFree(cardBase);cardBase=NULL;
+        formats|=!lstrcmpiW(PathFindExtensionW(sourcePath),L".png")?1:2;
+    }while(FindNextFileW(list,&found));
+    FindClose(list);assert(formats==3);
+    int saved=cfg.v[HISTORY_ON];cfg.v[HISTORY_ON]=0;
+    StringCchCopyW(latestShot,MAX_PATH,sourcePath);WCHAR file[MAX_PATH];
+    assert(ocrSource(file)&&!lstrcmpW(file,sourcePath));
+    ShotData data={0};assert(!mapFlatImage(L"movie.mp4",&data));
+    StringCchPrintfW(latestShot,MAX_PATH,L"%s\\missing.png",base);cfg.v[HISTORY_ON]=1;
+    assert(!ocrSource(file));
+    int before=rawActions;
+    runLastAction(LAST_EDIT,sourcePath);runLastAction(LAST_EDIT,latestShot);
+    assert(rawActions==before+1);
+    latestShot[0]=0;cfg.v[HISTORY_ON]=saved;
+    puts("Read-only last shot, PNG and JPEG, disabled history, no substitution after deletion OK");
+}
 int wmain(void){
+    setbuf(stdout,NULL);
     testing=TRUE;
     inst=GetModuleHandleW(NULL);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -114,7 +184,18 @@ int wmain(void){
     puts("Transient settings lock during atomic replace OK");
     puts("Eight keys, profile migration, collision, unset, reset and delay persistence OK");
 
-    densityFixture();recentFixture();
+    densityFixture();redactionFixture();recentFixture();
+    // Offset landscape + portrait: a Print Screen must never include the other
+    // monitor, or the empty space outside both screens.
+    RECT both={-1024,-378,1080,2182},game={-1024,0,0,768},tall={0,-378,1080,2182},relativeDisplay;
+    assert(singleDisplayBounds(both,game,2,&relativeDisplay)&&EqualRect(&relativeDisplay,&(RECT){0,378,1024,1146}));
+    assert(singleDisplayBounds(both,tall,2,&relativeDisplay)&&EqualRect(&relativeDisplay,&(RECT){1024,0,2104,2560}));
+    assert(!singleDisplayBounds(both,both,2,&relativeDisplay)&&singleDisplayBounds(both,both,1,&relativeDisplay));
+    assert(!singleDisplayBounds(both,(RECT){-1024,0,0,2700},2,&relativeDisplay));
+    assert(!singleDisplayBounds(both,game,0,&relativeDisplay));
+    assert(captureWorkerCommand(SY_MONITOR)==CHOOSE_MONITOR);
+    assert(captureWorkerCommand(SY_WINDOW)==SY_WINDOW&&captureWorkerCommand(SY_REGION)==SY_REGION);
+    puts("Print Screen: single monitor, offset landscape and portrait, no virtual desktop fallback OK");
     DisplayList displays={0};
     assert(EnumDisplayMonitors(NULL,NULL,collectDisplay,(LPARAM)&displays)&&displays.count);
     RECT desktop=virtualDesktop();
@@ -123,6 +204,9 @@ int wmain(void){
     for(int i=0;i<displays.count;i++){
         selectedDisplay=displays.items[i];
         assert(fillCaptureTarget(&example,CHOOSE_MONITOR));
+        assert(fillCaptureTarget(&example,SY_MONITOR)&&monitorFrameMatches(&example,desktop));
+        example.w++;assert(!monitorFrameMatches(&example,desktop));example.w--;
+        assert(monitorFrameMatches(&example,desktop));
         RECT m=selectedDisplay.info.rcMonitor;
         assert(example.left+example.x==m.left&&example.top+example.y==m.top&&example.w==m.right-m.left);
         RECT r={example.x+2,example.y+3,example.x+62,example.y+33};
@@ -132,7 +216,7 @@ int wmain(void){
         assert(!canRepeat());rememberRegion(r,desktop);
         lastDesktop.left++;assert(!canRepeat());lastDesktop=desktop;
         selectedDisplay.info.szDevice[0]='!';
-        assert(!fillCaptureTarget(&example,CHOOSE_MONITOR));
+        assert(!fillCaptureTarget(&example,CHOOSE_MONITOR)&&!fillCaptureTarget(&example,SY_MONITOR));
     }
     example.cmd=SCROLL_REGION;example.tool=2;
     beginLaunchBar();
@@ -182,10 +266,12 @@ int wmain(void){
     endCapture();freeSession();
     assert(!errors&&!shot.pixels&&!shot.bgra&&!shot.decision);
     if(!code){
+        flatFileFixture();
         ShotCard *c=&cards[0];
         assert(c->w&&c->deadline&&c->data->width==64&&c->data->height==128);
         assert(!cards[1].w&&!worker);
         ShotData *data=c->data;
+        assert(((const DWORD*)data->view)[50*64+32]==0xff000000);
         assert(SUCCEEDED(OleInitialize(NULL)));
         IEnumFORMATETC *formats=NULL;
         assert(SUCCEEDED(IDataObject_EnumFormatEtc(&data->object,DATADIR_GET,&formats)));
@@ -205,7 +291,8 @@ int wmain(void){
                     FILEGROUPDESCRIPTORW *g=ptr;
                     assert(g->cItems==1&&!lstrcmpW(g->fgd[0].cFileName,L"ShareY.png")&&g->fgd[0].nFileSizeLow==data->size);
                 }else if(i==2)assert(!memcmp(data->png,ptr,data->size));
-                else {BITMAPINFOHEADER *dib=ptr;assert(dib->biWidth==64&&dib->biHeight==128);}
+                else {BITMAPINFOHEADER *dib=ptr;assert(dib->biWidth==64&&dib->biHeight==128);
+                    assert((((DWORD*)(dib+1))[(127-50)*64+32]&0xffffff)==0);}
                 GlobalUnlock(out.hGlobal);
             }
             ReleaseStgMedium(&out);

@@ -69,7 +69,7 @@ static void barTip(HWND w){
             lb.detail=text;width=max(width,row.right+2*g);height+=row.bottom+g/2;
             if((i==14||i>=17)&&height+6*g<=max(above,below)){
                 width=max(width,examplePx(180));height+=6*g;lb.swatch=TRUE;
-                if(i==21&&!lb.zoomFont)lb.zoomFont=appFontPx(examplePx(26),FW_SEMIBOLD,appFaces[cfg.v[FACE_OPT]]);
+                if(i==21&&!lb.zoomFont)lb.zoomFont=headingFontPx(&cfg,examplePx(26));
             }
         }
     }

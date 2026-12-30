@@ -8,28 +8,10 @@ const TITLE = "ShareY Render · Alt+Shift+Y";
 const PIXELS = 24000000;
 const MAX_FRAME = 48 * 1024 * 1024;
 const api = chrome;
-const ru = api.i18n.getUILanguage().startsWith("ru");
-const why = {
-    page: ru ? "Откройте обычную веб-страницу." : "Open a regular web page.",
-    host: ru ? "Нет связи с ShareY. Проверьте установку модуля связи с браузером." :
-               "Cannot reach ShareY. Check the native messaging installation.",
-    changed: ru ? "Вкладка или область просмотра изменилась. Выделите область заново." :
-                  "The tab or viewport changed. Select the area again.",
-    zoom: ru ? "Сбросьте увеличение жестом и повторите выделение." :
-               "Reset pinch zoom and select the area again.",
-    large: ru ? "Уменьшите область или масштаб снимка." :
-                "Select a smaller area or choose a lower scale.",
-    render: ru ? "Браузер не смог отрисовать область. Попробуйте другую область или масштаб." :
-                 "The browser could not render the area. Try a different region or scale.",
-    preview: ru ? "ShareY не удалось открыть снимок страницы." : "ShareY could not open the page preview.",
-    selection: ru ? "Проверьте размер области или выберите меньший масштаб." :
-                    "Check the selected area or choose a lower scale.",
-    annotations: ru ? "Разместите эффекты и их образцы внутри выделения." :
-                      "Keep effects and their source areas inside the selection.",
-    save: ru ? "ShareY не смог сохранить снимок." : "ShareY could not save the image.",
-    busy: ru ? "Закройте инструменты разработчика и повторите попытку." :
-               "Close Developer Tools and try again."
-};
+const why = Object.fromEntries([
+    "page", "capture", "host", "changed", "zoom", "large", "render",
+    "preview", "selection", "annotations", "save", "unconfirmed", "busy"
+].map(key => [key, api.i18n.getMessage("error_" + key)]));
 let current = null;
 
 function label(tabId, text, title) {
@@ -115,7 +97,9 @@ async function inspect(s, afterPreview = false) {
 async function preview(s, retry = false) {
     s.reason = "page";
     s.surface = await inspect(s);
+    s.reason = "capture";
     const data = pngData(await api.tabs.captureVisibleTab(s.windowId, {format: "png"}));
+    s.reason = "changed";
     const after = await inspect(s, !retry && s.attached);
     if (after.height !== s.surface.height) {
         // The Chromium info bar finished opening between the first layout
@@ -151,6 +135,9 @@ async function reply(s, r) {
     s.reason = "save";
     s.state = "saving";
     clearTimeout(s.timer);
+    // The editor can consume nearly the entire selection timeout. Give the
+    // host a fresh deadline, even if it stops replying without closing.
+    s.timer = setTimeout(() => stop(s, "unconfirmed"), 5 * 60 * 1000);
     s.port.postMessage("render " + data);
     await release(s);
 }
@@ -161,6 +148,11 @@ async function start(tab) {
     s.timer = setTimeout(() => stop(s, "changed"), 5 * 60 * 1000);
     try {
         watch(true);
+        // Internal pages cannot run our probe. Reject them before launching
+        // the host or reporting a misleading DevTools conflict.
+        s.reason = "page";
+        await inspect(s);
+        s.reason = "host";
         s.port = api.runtime.connectNative(HOST);
         s.port.onDisconnect.addListener(() => {
             void api.runtime.lastError;

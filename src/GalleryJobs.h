@@ -21,32 +21,12 @@ static void alCancelJob(AlJob *j){
     KillTimer(mainWnd,j==&al->copies?AL_CONVERT:AL_LOOKUP);
     alShutdownJob(j);free(j->paths);*j=(AlJob){0};
 }
+#include "StartImageProcess.h"
 static BOOL alStartJob(AlJob *j,LPCWSTR mode){
-    SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,TRUE};
-    STARTUPINFOEXW si={.StartupInfo.cb=sizeof(si)};
-    PROCESS_INFORMATION pi={0};
-    HANDLE child[2]={0};SIZE_T size=0;BOOL ok=FALSE;
-    WCHAR args[MAX_PATH+128],worker[MAX_PATH];
+    WCHAR worker[MAX_PATH];
     if(FAILED(StringCchCopyW(worker,MAX_PATH,engine))||!PathRemoveFileSpecW(worker)||
        !PathAppendW(worker,L"GalleryWorker.exe"))return FALSE;
-    if(!CreatePipe(child,&j->send,&sa,4096)||!CreatePipe(&j->receive,child+1,&sa,4096)||
-       !SetHandleInformation(j->send,HANDLE_FLAG_INHERIT,0)||!SetHandleInformation(j->receive,HANDLE_FLAG_INHERIT,0)||
-       FAILED(StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" %s %llu %llu %s",
-        worker,mode,(ULONGLONG)child[0],(ULONGLONG)child[1],languageTags[currentLanguage])))goto done;
-    InitializeProcThreadAttributeList(NULL,1,0,&size);
-    si.lpAttributeList=malloc(size);
-    if(si.lpAttributeList&&InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&size)){
-        if(UpdateProcThreadAttribute(si.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,child,sizeof(child),NULL,NULL)&&
-           CreateProcessW(worker,args,NULL,NULL,TRUE,EXTENDED_STARTUPINFO_PRESENT|CREATE_NO_WINDOW,NULL,NULL,&si.StartupInfo,&pi)){
-            j->process=pi.hProcess;CloseHandle(pi.hThread);ok=TRUE;
-        }
-        DeleteProcThreadAttributeList(si.lpAttributeList);
-    }
-    free(si.lpAttributeList);
-done:
-    for(int i=0;i<2;i++)if(child[i])CloseHandle(child[i]);
-    if(!ok)alShutdownJob(j);
-    return ok;
+    return startImageProcess(worker,mode,languageTags[currentLanguage],&j->process,&j->send,&j->receive);
 }
 // A one-shot request shares the private pipes. The parent owns the returned
 // process handle, the worker owns the window and its asynchronous recognition.

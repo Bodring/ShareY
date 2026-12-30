@@ -170,19 +170,38 @@ API UINT64 imageClipboard(HWND owner,const BYTE *png,DWORD size,const Pixels *sr
     return revision;
 }
 // Return a single immutable buffer to the caller. The caller releases it
-// with CoTaskMemFree after the clipboard and preview have finished.
-static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,bool simple){
+// with CoTaskMemFree for the original exports. imagePngBuffer owns
+// a page reservation instead, released with VirtualFree(MEM_RELEASE).
+static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,bool simple,bool pages=false){
     if(!src||!opt||!data||!bytes)return Invalid;
     *data=nullptr;*bytes=0;
+    if(pages&&opt->format!=0)return Invalid;
     return guarded([&]{
         if(opt->format==0){
             validate(*src,*opt);
-            size_t capacity=0,length=0;
+            size_t capacity=0,length=0,limit=INT_MAX,page=0;
             BYTE *buffer=nullptr;
+            if(pages){
+                auto size=sizeFor(*src,opt->percent,opt->filter,true);
+                auto raw=size_t(1+size.width*(src->opaque?3:4))*size.height;
+                // Incompressible DEFLATE blocks are stored verbatim. Allow
+                // 64 extra bytes per block for alignment and IDAT framing.
+                limit=std::min(limit,raw+64*(raw/Deflate::block+1)+1024);
+                SYSTEM_INFO info;GetSystemInfo(&info);page=info.dwPageSize;
+                // Even a full buffer ends at an uncommitted page. Reserving
+                // this address range does not commit the potentially large PNG.
+                buffer=static_cast<BYTE*>(VirtualAlloc(nullptr,limit+page,MEM_RESERVE,PAGE_NOACCESS));
+                if(!buffer)throw TooLarge;
+            }
             try{
                 png(*src,opt->percent,opt->filter,opt->compression,[&](const BYTE *chunk,size_t n){
-                    if(n>INT_MAX-length)throw TooLarge;
-                    if(length+n>capacity){
+                    if(n>limit-length)throw TooLarge;
+                    if(pages&&length+n>capacity){
+                        size_t step=length+n<=page?page:65536;
+                        auto next=std::min(limit,(length+n+step-1)&~(step-1));
+                        if(!VirtualAlloc(buffer+capacity,next-capacity,MEM_COMMIT,PAGE_READWRITE))throw TooLarge;
+                        capacity=next;
+                    }else if(length+n>capacity){
                         capacity=std::min<size_t>(INT_MAX,std::max({length+n,capacity+capacity/2,size_t(4096)}));
                         auto next=static_cast<BYTE*>(CoTaskMemRealloc(buffer,capacity));
                         if(!next)throw TooLarge;
@@ -191,7 +210,19 @@ static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *
                     std::memcpy(buffer+length,chunk,n);
                     length+=n;
                 },simple);
-            }catch(...){CoTaskMemFree(buffer);throw;}
+                if(pages){
+                    if(!length)throw CodecError;
+                    // Return unused capacity, then make the shared PNG immutable.
+                    // SKData, the file writer and the clipboard all read this copy.
+                    size_t used=(length+page-1)&~(page-1);
+                    if(used<capacity&&!VirtualFree(buffer+used,capacity-used,MEM_DECOMMIT))throw CodecError;
+                    DWORD old;
+                    if(!VirtualProtect(buffer,length,PAGE_READONLY,&old))throw CodecError;
+                }
+            }catch(...){
+                if(pages)VirtualFree(buffer,0,MEM_RELEASE);else CoTaskMemFree(buffer);
+                throw;
+            }
             *data=buffer;*bytes=int(length);
             return;
         }
@@ -208,6 +239,9 @@ static int encodedBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *
         if(FAILED(stream->Read(buffer,ULONG(n),&read))||read!=n){CoTaskMemFree(buffer);throw CodecError;}
         *data=buffer;*bytes=int(n);
     });
+}
+API int imagePngBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes,int quick){
+    return encodedBuffer(src,opt,data,bytes,quick!=0,true);
 }
 API int imageBuffer(const Pixels *src,const Settings *opt,BYTE **data,int *bytes){
     return encodedBuffer(src,opt,data,bytes,false);
@@ -243,14 +277,18 @@ static void decode(IWICImagingFactory *wic,IWICBitmapDecoder *decoder,Pixels tar
     check(convert->Initialize(scaler.Get(),GUID_WICPixelFormat32bppBGRA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom));
     check(convert->CopyPixels(nullptr,target.stride,UINT(target.bytes),reinterpret_cast<BYTE*>(target.data)));
 }
-static void preview(IWICImagingFactory *wic,void *mapping,LPCWSTR example,Settings opt){
-    constexpr int w=336,h=144;
+static void preview(IWICImagingFactory *wic,void *mapping,LPCWSTR example,Settings opt,int w,int h){
     auto header=static_cast<uint32_t*>(mapping);
-    Pixels src={header+4,w*h*4,w,h,w*4,1},dst=src;dst.data+=w*h;
-    ComPtr<IWICBitmapDecoder> photo;
-    check(wic->CreateDecoderFromFilename(example,nullptr,GENERIC_READ,WICDecodeMetadataCacheOnDemand,&photo));
-    decode(wic,photo.Get(),src,true);
-    photo.Reset();
+    Pixels src={header+4,size_t(w)*h*4,w,h,w*4,1},dst=src;dst.data+=w*h;
+    if(example){
+        ComPtr<IWICBitmapDecoder> photo;
+        check(wic->CreateDecoderFromFilename(example,nullptr,GENERIC_READ,WICDecodeMetadataCacheOnDemand,&photo));
+        decode(wic,photo.Get(),src,true);
+    }else{
+        // The desktop preview supplies an opaque, fixed-size test pattern
+        // in the first plane. Windows text rendering can clear the high byte.
+        for(int i=0;i<w*h;i++)src.data[i]|=0xff000000u;
+    }
     auto size=sizeFor(src,opt.percent,opt.filter,true);
     ComPtr<IStream> stream;stream.Attach(SHCreateMemStream(nullptr,0));
     if(!stream)throw TooLarge;
@@ -269,15 +307,22 @@ static void preview(IWICImagingFactory *wic,void *mapping,LPCWSTR example,Settin
     header[0]=uint32_t(n);header[1]=jpg;header[2]=size.width;header[3]=size.height;
 }
 }
-API int imagePreview(HANDLE section,LPCWSTR example,const Settings *opt){
-    if(!section||!example||!opt)return Invalid;
-    void *mapping=MapViewOfFile(section,FILE_MAP_WRITE,0,0,16+2*336*144*4);
+static int previewSection(HANDLE section,LPCWSTR example,const Settings *opt){
+    if(!section||!opt)return Invalid;
+    const int width=example?336:672,height=example?144:288;
+    void *mapping=MapViewOfFile(section,FILE_MAP_WRITE,0,0,16+2*width*height*4);
     if(!mapping)return Invalid;
     int status=guarded([&]{
         Apartment apartment;
         auto wic=factory();
-        preview(wic.Get(),mapping,example,*opt);
+        preview(wic.Get(),mapping,example,*opt,width,height);
     });
     UnmapViewOfFile(mapping);
     return status;
+}
+API int imagePreview(HANDLE section,LPCWSTR example,const Settings *opt){
+    return example?previewSection(section,example,opt):Invalid;
+}
+API int imagePreviewPixels(HANDLE section,const Settings *opt){
+    return previewSection(section,nullptr,opt);
 }

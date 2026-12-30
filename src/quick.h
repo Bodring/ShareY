@@ -2,10 +2,11 @@
 // its own short-lived mapping. Neither section has a name or a disk file.
 #pragma once
 #include "../shared/ScreenFrame.h"
+#include "CaptureProcess.h"
 enum { FRAME_READY=WM_APP+92, FINISHED=WM_APP+94, NEXT_REGION=WM_APP+95, SHOT_SAVED=WM_APP+96, CHECK_LAYOUT=WM_APP+97, SHOT_COPIED=WM_APP+98, SHOT_PREVIEW=WM_APP+99, SHOT_PNG=WM_APP+100 };
 // Session.afterOptions must match AfterShot.cs.
 enum { AF_PREVIEW=1, AF_EXPIRE=2, AF_EARLY_DIB=4, AF_TEXT_ONLY=8, AF_WINDOW_AREA=16,
-       AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_DRAFT=256, AF_LOGICAL=512 };
+       AF_DENSE_REQUEST=32, AF_DENSE_READY=64, AF_FAST_PNG=128, AF_DRAFT=256, AF_LOGICAL=512, AF_COMPOSITED=1024 };
 enum { STARTING, PRESENTED, CANCELLED, CROPPED, DRAGGING, FRAME_FAILED };
 typedef struct {
     LONG state,phase,cmd,reserved;
@@ -46,10 +47,11 @@ static struct {
     HFONT tagFont;int tagScale;
     POINT pointer;RECT pointerBox;WCHAR pointerLabel[64];BOOL pointerKnown;
     int grip;POINT pressed;RECT original;
-    BOOL haveFrame,down,quick,drawn,review,showedHold;
+    BOOL haveFrame,down,quick,drawn,review,showedHold,forceEdit,scanQr;
     int windowRelease;
     COLORREF accent,paper,ink;
 } shot;
+static BOOL autoCompleteShot(void){return cfg.v[QUICK]&&!shot.forceEdit;}
 #include "DenseScale.h"
 // Keep only coordinates, never pixels. The layout must still match on repeat.
 static RECT lastRegion,lastDesktop;
@@ -112,7 +114,9 @@ static void dropPixels(void){
 // is immutable after FRAME_READY. No second desktop-sized staging bitmap.
 static BOOL mapFrame(HANDLE section){
     Session *s=shot.ctl;
-    if(!section||s->width<1||s->height<1)return FALSE;
+    if(!s||!section||shot.bgra||shot.source||shot.dib)return FALSE;
+    DWORD size=syScreenFrameBytes(s->width,s->height);
+    if(!size)return FALSE;
     shot.header=(BITMAPINFO){.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),
         .biWidth=s->width,.biHeight=-s->height,.biPlanes=1,.biBitCount=32,.biCompression=BI_RGB}};
     shot.source=CreateCompatibleDC(NULL);
@@ -126,7 +130,9 @@ static BOOL mapFrame(HANDLE section){
         DeleteDC(shot.source);shot.dib=NULL;shot.oldDib=NULL;shot.source=NULL;
     }
     // GDI resource exhaustion should not disable selection.
-    shot.bgra=MapViewOfFile(section,FILE_MAP_READ,0,0,0);
+    // DIB creation also fails for an undersized section. Mapping all of
+    // that section would succeed but leave the last rows unreadable.
+    shot.bgra=MapViewOfFile(section,FILE_MAP_READ,0,0,size);
     return shot.bgra!=NULL;
 }
 static void studioEnd(void);
@@ -158,7 +164,7 @@ static void selectionFinished(void){
     if(shot.decision&&(!shot.ctl||!shot.ctl->dibSignal))SetEvent(shot.decision);
 }
 static void cancelEarly(void){
-    if(inProject()&&shot.early&&!confirmProjectClose(shot.early))return;
+    if(shot.early&&shot.haveFrame&&!confirmProjectClose(shot.early))return;
     if(shot.ctl)InterlockedExchange(&shot.ctl->phase,CANCELLED);
     selectionFinished();
 }
@@ -188,16 +194,24 @@ static void prepareCard(Session *s);
 static void previewComplete(void);
 static BOOL textAtRelease(void){
     return shot.ctl->cmd==SY_REGION&&!renderSource&&!inProject()&&
-           GetKeyState(VK_SPACE)<0&&((GetKeyState(VK_CONTROL)<0)!=(cfg.v[QUICK]&&cfg.spaceText));
+           GetKeyState(VK_SPACE)<0&&((GetKeyState(VK_CONTROL)<0)!=(autoCompleteShot()&&cfg.spaceText));
 }
+static void scanStart(HWND w,DWORD kind);
 static BOOL finishOnRelease(void){
-    return textAtRelease()||(cfg.v[QUICK]&&GetKeyState(VK_SPACE)>=0);
+    return shot.scanQr||textAtRelease()||(autoCompleteShot()&&GetKeyState(VK_SPACE)>=0);
 }
 static void dragDoneMode(BOOL asText){
     if(inProject()&&shot.review){saveDocument(shot.early,TRUE);return;}
     Session* s=shot.ctl;
     RECT r=selectionRect();
     if(r.right-r.left>=3&&r.bottom-r.top>=3){
+        if(shot.scanQr){
+            shot.review=shot.down=TRUE;
+            shot.start=(POINT){r.left,r.top};shot.last=(POINT){r.right,r.bottom};
+            invalidateMark(shot.early);
+            if(shot.haveFrame)scanStart(shot.early,SCAN_QR);
+            return;
+        }
         if(!stageResult(r)){
             shot.review=TRUE;shot.down=TRUE;
             if(testing)errors++;
@@ -323,8 +337,8 @@ static SelectionMark selectionMark(void){
     }
     // Reuse the existing dimensions plate and damage region. Never cover the
     // coordinates with truncated help on a narrow display or a large font.
-    if(!cfg.hideTips&&shot.source&&nativeFrame()&&shot.decision&&!renderSource&&
-       (shot.review||(cfg.v[QUICK]&&guideUses<2))){
+    if(!cfg.hideTips&&!shot.review&&shot.source&&nativeFrame()&&shot.decision&&!renderSource&&
+       autoCompleteShot()&&guideUses<2){
         WCHAR extra[96];SIZE size={0};
         StringCchPrintfW(extra,96,L"    ·    %s",!shot.review&&cfg.spaceText&&shot.ctl->cmd==SY_REGION?afterWord(AW_SPACE):discovery(shot.review?GUIDE_ENTER:GUIDE_HOLD));
         if(GetTextExtentPoint32W(shot.source,extra,lstrlenW(extra),&size)&&
@@ -445,20 +459,27 @@ static BOOL reviewFrame(HWND w,WPARAM key,LPARAM flags){
     invalidateMark(w);return TRUE;
 }
 #include "LaunchBar.h"
+static RECT editorObstruction;
 #include "FrameAssist.h"
 #include "MarkApi.h"
 #include "MarkBar.h"
+static void editorBarReset(void);
 #include "MarkScene.h"
 #include "MarkView.h"
 #include "MarkActions.h"
 #include "BarOptions.h"
 #include "FrameScale.h"
 static int currentPercent(void){return ed.scale?ed.scale:cfg.v[EXPORT_SCALE];}
+#include "EditorBar.h"
+#include "EditorHelp.h"
+#include "Ruler.h"
+#include "EditorScan.h"
 static void studioPaint(HDC dc,RECT r){
     paintView(dc,r);
     if(inStudio()){assistPaint(dc);drawSelection(dc);}
+    if(measuring){rulerPaint(dc);if(ed.message[0])infoPlate(dc,ed.notice,ed.message);return;}
     paintLaunchBar(dc,r);
-    if(inStudio()){markControls(dc,r);optionsPaint(dc,r);scalePaint(dc,r);}
+    if(inStudio()){paintEditorBar(dc);markControls(dc,r);optionsPaint(dc,r);scalePaint(dc,r);paintEditorHelp(dc);scanPaint(dc);}
 }
 #include "FrameCopy.h"
 static void presentStudio(HDC dst,RECT r){
@@ -540,14 +561,16 @@ static BOOL checkStudioPaint(HDC dc,DWORD *pixels,int stride,int rows){
     return ok;
 }
 #endif
-static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
+static LRESULT earlyMessage(HWND w,UINT m,WPARAM a,LPARAM b){
     if(m==WM_ERASEBKGND)return 1;
     if(m==WM_PAINT){
+        if(inStudio()&&w==shot.early)editorBarUpdate(w);
         PAINTSTRUCT ps;HDC dst=BeginPaint(w,&ps);
         presentStudio(dst,ps.rcPaint);
         EndPaint(w,&ps);return 0;
     }
     if(w!=shot.early||!shot.ctl)return DefWindowProcW(w,m,a,b);
+    if(scan.kind&&scanMessage(w,m,a,b))return m==WM_SETCURSOR?TRUE:0;
     if(ed.modal&&(m==WM_CLOSE||m==WM_CANCELMODE||m==WM_DISPLAYCHANGE))return 0;
     if(inProject()){
         if(m==WM_SETFOCUS&&!ed.modal){SetCapture(w);return 0;}
@@ -563,6 +586,12 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
             }
             return 0;
         }
+        if(m==WM_SYSKEYDOWN&&a==VK_F4&&(b&(1L<<29))){
+            if(!(b&(1L<<30)))cancelEarly();
+            return 0;
+        }
+        if(measuring){rulerKey(w,m,a,b);return 0;}
+        if(inStudio()&&editorBarKey(w,m,a,b))return 0;
         if(inStudio()&&optionsKey(w,m,a))return 0;
         if(scaleKey(w,m,a,b))return 0;
         if(studioKey(w,m,a,b))return 0;
@@ -579,6 +608,8 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
     case WM_CANCELMODE:if(ed.modal)return 0;
         // Only cancel the selection while this surface owns the input.
     case WM_RBUTTONDOWN:case WM_CLOSE:
+        if(m==WM_RBUTTONDOWN&&measuring){rulerEnd(w);return 0;}
+        if(m==WM_RBUTTONDOWN&&footer.help){editorShowHelp(w,FALSE);return 0;}
         if(m==WM_RBUTTONDOWN&&lb.inspect)cancelInspect(w);
         else if(m==WM_RBUTTONDOWN&&scaleMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)}))return 0;
         else if(m==WM_RBUTTONDOWN&&inStudio()&&optionsMouse(w,m,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)},0))return 0;
@@ -587,6 +618,8 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         else cancelEarly();
         return 0;
     case WM_SETCURSOR:
+        if(measuring){SetCursor(LoadCursorW(NULL,IDC_CROSS));return TRUE;}
+        if(footer.help||footer.hot||footer.down){SetCursor(LoadCursorW(NULL,footer.help?IDC_ARROW:IDC_HAND));return TRUE;}
         if(lb.inspect){setFrameCursor(0);return TRUE;}
         if(scaleVisible()){POINT v;BOOL hand=GetCursorPos(&v)&&scaleHit(framePoint(v));
             SetCursor(LoadCursorW(NULL,hand?IDC_HAND:IDC_ARROW));return TRUE;}
@@ -606,6 +639,7 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         }
         setFrameCursor(0);return TRUE;
     case WM_MOUSEWHEEL:{
+        if(measuring||footer.help||footer.down)return 0;
         POINT v=framePoint((POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)});
         int delta=GET_WHEEL_DELTA_WPARAM(a);
         if(!lb.inspect&&!scaleWheel(w,v,delta)&&!optionsMouse(w,m,v,delta)&&!viewWheel(w,v,delta,a))propsMouse(w,m,v,delta);
@@ -627,6 +661,7 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         POINT local=framePoint(p);
         if(inStudio()){
             ed.mouse=local;ed.mouseKnown=TRUE;
+            if(rulerMouse(w,m,local)||editorBarMouse(w,m,local))return 0;
             if(m==WM_LBUTTONUP&&lb.hidden){lb.hidden=FALSE;barRedraw(w,lb.box);}
             if(lb.visible&&!inProject()){
                 BOOL moving=shot.grip||(shot.down&&!shot.review);
@@ -660,7 +695,7 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
                 if(nativeFrame()&&!finishOnRelease()){
                     RECT r=selectionRect();
                     if(r.right-r.left>=3&&r.bottom-r.top>=3){
-                        if(cfg.v[QUICK]&&shot.decision&&!renderSource)guideUses=2;
+                        if(autoCompleteShot()&&shot.decision&&!renderSource)guideUses=2;
                         shot.review=TRUE;shot.start=(POINT){r.left,r.top};shot.last=(POINT){r.right,r.bottom};
                         invalidateMark(w);return 0;
                     }
@@ -672,6 +707,13 @@ static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
         return 0;
     }}
     return DefWindowProcW(w,m,a,b);
+}
+static LRESULT CALLBACK earlyProc(HWND w,UINT m,WPARAM a,LPARAM b){
+    LRESULT result=earlyMessage(w,m,a,b);
+    if(w==shot.early&&inStudio()&&(m==WM_KEYDOWN||m==WM_SYSKEYDOWN||m==WM_CHAR||
+       m==WM_LBUTTONUP||m==WM_LBUTTONDOWN||m==WM_MOUSEWHEEL||m==WM_TIMER||m==WM_RBUTTONDOWN))
+        editorBarUpdate(w);
+    return result;
 }
 static void beginEarly(void){
     if(testing)return;
@@ -760,6 +802,7 @@ static void displayFrame(void){
         if(!placed||!shot.drawn||!IsWindowVisible(early)||GetCapture()!=early||GetForegroundWindow()!=early||
             GetFocus()!=early||!GetClientRect(early,&client)||client.right!=s->width||client.bottom!=s->height)
             frameFailed();
+        else if(shot.scanQr&&shot.review)scanStart(early,SCAN_QR);
     }
 }
 static void endCapture(void){
@@ -812,6 +855,7 @@ static BOOL nextRegion(Session *s){
     if(!EqualRect(&old,&now))return FALSE;
     ResetEvent(shot.decision);
     s->phase=STARTING;s->frame=s->output=0;s->masked=s->tool=s->percent=0;
+    s->afterOptions&=~AF_COMPOSITED;
     allocateCaptureFrame(s,TRUE);
     if(!s->frame){dropPixels();return FALSE;}
     SetHandleInformation(shot.pixels,HANDLE_FLAG_INHERIT,0);
@@ -822,7 +866,8 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
     if(shot.busy)return FALSE;
     DWORD extra=entry->id==OCR_REGION?AF_TEXT_ONLY:entry->id==WINDOW_REGION?AF_WINDOW_AREA:
                 entry->id==WINDOW_DENSE?(AF_WINDOW_AREA|AF_DENSE_REQUEST):0;
-    if(extra)entry=getItem(SY_REGION);
+    BOOL forceEdit=entry->id==ANNOTATE_REGION,scanQr=entry->id==QR_REGION;
+    if(extra||forceEdit||scanQr)entry=getItem(SY_REGION);
     shot.quick=entry->id==SY_REGION||entry->id==MULTI_REGION||entry->id==SCROLL_REGION;
     if(entry->id!=SY_REGION||!shot.decision)quitIdle();
     BOOL reuse=worker&&WaitForSingleObject(worker,0)==WAIT_TIMEOUT&&shot.ctl&&
@@ -836,17 +881,20 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
             if(!shot.decision){freeSession();return FALSE;}
         }
     }
+    shot.forceEdit=forceEdit;shot.scanQr=scanQr;
     if(shot.decision)ResetEvent(shot.decision);
     Session *s=shot.ctl;
-    *s=(Session){.cmd=(LONG)entry->id,.target=(INT64)(INT_PTR)target,
+    // The explicit monitor protocol is also understood by 0.9 workers.
+    // The worker must not sample the mouse a second time or widen the area.
+    *s=(Session){.cmd=(LONG)captureWorkerCommand(entry->id),.target=(INT64)(INT_PTR)target,
         .afterOptions=extra|(cfg.fastPng?AF_FAST_PNG:0)|(cfg.after.show?AF_PREVIEW:0)|(cfg.after.clear&&cfg.v[COPY]?AF_EXPIRE:0),
         .decision=(INT64)(INT_PTR)shot.decision,
         .left=GetSystemMetrics(SM_XVIRTUALSCREEN),.top=GetSystemMetrics(SM_YVIRTUALSCREEN),
         .width=GetSystemMetrics(SM_CXVIRTUALSCREEN),.height=GetSystemMetrics(SM_CYVIRTUALSCREEN)};
     if(extra&AF_WINDOW_AREA){
         RECT r;
-        if(!target||!GetWindowRect(target,&r)||IsIconic(target)||r.right-r.left<96||r.bottom-r.top<64||
-           !syScreenFrameBytes(r.right-r.left,r.bottom-r.top)){
+        if(!target||!GetWindowRect(target,&r)||IsIconic(target)||
+           !syScreenRectBytes(r.left,r.top,r.right,r.bottom)||r.right-r.left<96||r.bottom-r.top<64){
             freeSession();report(owner,T(70));return TRUE;
         }
         s->left=r.left;s->top=r.top;s->width=r.right-r.left;s->height=r.bottom-r.top;
@@ -874,7 +922,8 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
         WCHAR args[MAX_PATH+180];STARTUPINFOW si={0};si.cb=sizeof(si);PROCESS_INFORMATION pi={0};
         StringCchPrintfW(args,ARRAYSIZE(args),L"\"%s\" %s %llu %llu %llu",engine,testing?L"--session-test":L"session",(UINT64)(UINT_PTR)owner,
             (UINT64)(UINT_PTR)shot.section,(UINT64)(UINT_PTR)shot.wake);
-        if(!CreateProcessW(engine,args,NULL,NULL,TRUE,0,NULL,NULL,&si,&pi)){
+        HANDLE inherit[]={shot.section,shot.wake,shot.pngEvent,shot.dibReady,shot.decision,shot.pixels};
+        if(!startCaptureProcess(engine,args,0,si,inherit,ARRAYSIZE(inherit),&pi)){
             endCapture();freeSession();return FALSE;
         }
         worker=pi.hProcess;shot.pid=pi.dwProcessId;CloseHandle(pi.hThread);
@@ -893,7 +942,7 @@ static BOOL beginSession(HWND owner,Entry* entry,HWND target){
 // The second command captures the current toolbar without changing the original selection.
 static BOOL captureOverlay(UINT cmd){
     Session *s=shot.ctl;
-    if(s&&shot.busy&&shot.decision&&shot.haveFrame&&!ed.action&&!ed.modal&&
+    if(s&&!shot.scanQr&&!scan.kind&&shot.busy&&shot.decision&&shot.haveFrame&&!ed.action&&!ed.modal&&
         (s->phase==PRESENTED||s->phase==DRAGGING)&&(cmd==109||cmd==110))
         return inspectFrame(cmd);
     return FALSE;
@@ -920,6 +969,7 @@ static LRESULT sessionEvent(UINT m,WPARAM pid){
         if(measured)recentTimes.saved=testMicros()-recentTimes.confirmed;
         if(s->file[0]&&!s->file[MAX_PATH-1]){
             StringCchCopyW(latestShot,MAX_PATH,s->file);
+            if(mainWnd&&workspacePage(ui.tab))PostMessageW(mainWnd,WM_APP+136,0,0);
             if(!testing)alRecordShot(latestShot);
             if(!testing&&published&&published->w&&!published->file.path[0]&&alIdentify(latestShot,&published->file)){
                 cardLayout(published,FALSE);InvalidateRect(published->w,NULL,FALSE);
@@ -930,7 +980,7 @@ static LRESULT sessionEvent(UINT m,WPARAM pid){
     if(m==CHECK_LAYOUT){
         RECT expected=frameDesktop(),actual=virtualDesktop();
         return !s->layoutChanged&&EqualRect(&expected,&actual)&&
-            (s->cmd!=CHOOSE_MONITOR||displayMatches(&selectedDisplay))&&(s->cmd!=SY_REPEAT||canRepeat());
+            ((s->cmd!=CHOOSE_MONITOR&&s->cmd!=SY_MONITOR)||monitorFrameMatches(s,actual))&&(s->cmd!=SY_REPEAT||canRepeat());
     }
     if(m==FRAME_READY){
         if(!testing&&s->cmd==SY_REGION)recentTimes.frame=testMicros()-recentTimes.start;

@@ -1,5 +1,6 @@
 r"""Windows x64. Run with python -B image_export.py path\to\ImageExport.dll."""
 import ctypes as c
+import mmap
 import random
 import struct
 import sys
@@ -19,6 +20,38 @@ class Pixels(c.Structure):
 
 dll = c.CDLL(str(Path(sys.argv[1]).resolve()))
 rng = random.Random(11)
+
+
+class Region(c.Structure):
+    _fields_ = [('address', c.c_void_p), ('allocation', c.c_void_p),
+                ('allocation_protection', c.c_uint32), ('partition', c.c_uint16),
+                ('length', c.c_size_t), ('state', c.c_uint32),
+                ('protection', c.c_uint32), ('kind', c.c_uint32)]
+
+
+def query(ptr):
+    region = Region()
+    assert c.windll.kernel32.VirtualQuery(c.c_void_p(ptr), c.byref(region), c.sizeof(region)) == c.sizeof(region)
+    return region
+
+
+def protected_png(pixels, level, *, fmt=0, scale=100, mode=0, quick=False, fail=False):
+    settings = (c.c_int * 6)(fmt, 91, level, 1, scale, mode)
+    data, size = c.c_void_p(), c.c_int()
+    code = dll.imagePngBuffer(c.byref(pixels), settings, c.byref(data), c.byref(size), int(quick))
+    if fail:
+        assert code != 0 and not data.value and size.value == 0
+        return
+    assert code == 0 and data.value and size.value > 0
+    try:
+        region = query(data.value)
+        assert region.state == 0x1000 and region.protection == 2  # committed, read-only
+        assert region.allocation == data.value and region.length == (size.value+mmap.PAGESIZE-1)//mmap.PAGESIZE*mmap.PAGESIZE
+        boundary = query(data.value + region.length)
+        assert boundary.state == 0x2000 and boundary.allocation == data.value  # reserved, inaccessible
+        return c.string_at(data, size.value)
+    finally:
+        assert c.windll.kernel32.VirtualFree(data, 0, 0x8000)
 
 
 def encode(pixels, level, fmt=0, threshold=1, scale=100, mode=0, fail=False):
@@ -108,6 +141,16 @@ assert encode(src, 1, 2, 100) == encode(src, 1)
 encode(src, 10, fail=True)
 encode(src, 1, mode=4, fail=True)
 encode(src, 1, scale=801, fail=True)
+protected_png(src, 1, fmt=1, fail=True)
+protected_png(src, 10, fail=True)
+protected_png(src, 1, scale=801, fail=True)
+for w, h in ((1, 1), (1, 1024), (128, 128), (1280, 360)):
+    for raw in (bytes(w*h*4), rng.randbytes(w*h*4)):
+        pixels = Pixels(w, h, raw)
+        for level in (0, 1, 9):
+            assert protected_png(pixels, level) == encode(pixels, level)
+            assert decode(protected_png(pixels, level, quick=True)) == (w, h, rgb(raw))
+print('Protected PNG pages, guard boundary, allocator ownership and byte equality OK')
 
 # Cross the parallel threshold and alternate stored and Huffman blocks.
 for w, h in ((679, 257), (680, 257), (21845, 13), (1920, 389)):

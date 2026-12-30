@@ -2,7 +2,7 @@
 // The destination already contains the independently rendered crop. Its
 // pixels and dimensions are authoritative. Ignore the preview in c.source.
 static BOOL renderAnnotations(Scratch *z,RECT area){
-    if(!z||!z->c.pixels||IsRectEmpty(&area))return FALSE;
+    if(!z||!z->c.pixels||!markAreaValid(area))return FALSE;
     int w=z->c.w,h=z->c.h;
     if(w<1||h<1||w>32767||h>32767||(UINT64)w*h>67108864)return FALSE;
     if(ed.kind==3&&(!ed.shape||ed.shapeN<3||ed.shapeN>MARK_PATH))return FALSE;

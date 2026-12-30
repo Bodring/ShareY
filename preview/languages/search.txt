@@ -1,0 +1,72 @@
+Запуск при входе в Windows|Start at sign-in|Beim Anmelden starten|Iniciar con Windows|Démarrer à la connexion|登录 Windows 时启动
+При открытии ShareY|When ShareY opens|Beim Öffnen von ShareY|Al abrir ShareY|À l’ouverture de ShareY|打开 ShareY 时
+Подсказки при наведении|Hover tips|Hinweise beim Zeigen|Ayuda al pasar el cursor|Infobulles au survol|悬停提示
+Подсказки при выделении|Selection tips|Auswahlhinweise|Ayuda al seleccionar|Aide à la sélection|选择时提示
+Пробел при отпускании|Space on release|Leertaste beim Loslassen|Espacio al soltar|Espace au relâchement|松开鼠标时按空格
+Увеличение лупы|Magnifier zoom|Lupenzoom|Aumento de lupa|Zoom de la loupe|放大镜倍率
+Масштаб панели как в окне|Match window scale|Fensterskalierung verwenden|Igualar escala de ventana|Échelle de la fenêtre|使用窗口缩放比例
+Масштаб панели захвата|Capture toolbar scale|Skalierung der Aufnahmeleiste|Escala de la barra de captura|Échelle de barre de capture|截图工具栏缩放
+Угол экрана для миниатюры|Thumbnail corner|Ecke für Vorschau|Esquina de miniatura|Coin de la miniature|缩略图位置
+Ширина миниатюры|Thumbnail width|Vorschaubreite|Ancho de miniatura|Largeur de miniature|缩略图宽度
+Время показа миниатюры|Thumbnail duration|Vorschaudauer|Duración de miniatura|Durée de la miniature|缩略图显示时间
+Двойной щелчок по миниатюре|Double-click thumbnail|Doppelklick auf Vorschau|Doble clic en miniatura|Double-clic sur miniature|双击缩略图
+Действия при наведении|Hover actions|Aktionen beim Zeigen|Acciones al pasar el cursor|Actions au survol|悬停操作
+Время в имени|Time in file name|Uhrzeit im Dateinamen|Hora en el nombre|Heure dans le nom|文件名中的时间
+Случайная часть имени|Random name suffix|Zufälliges Namenssuffix|Sufijo aleatorio|Suffixe aléatoire|文件名随机后缀
+Формат копирования цвета|Color code format|Farbcodeformat|Formato del color|Format du code couleur|颜色代码格式
+Количество цветов|Color count|Farbanzahl|Número de colores|Nombre de couleurs|颜色数
+Работает в окне Preview|Active in Preview|In Preview aktiv|Activo en Preview|Actif dans Preview|在预览窗口生效
+Только в окне|Window only|Nur im Fenster|Solo en ventana|Fenêtre seule|仅限窗口
+Тёмная схема|Dark mode|Dunkelmodus|Modo oscuro|Mode sombre|深色模式
+Светлая схема|Light mode|Heller Modus|Modo claro|Mode clair|浅色模式
+Системная схема|System theme|Systemdesign|Tema del sistema|Thème système|系统主题
+Буфер обмена|Clipboard|Zwischenablage|Portapapeles|Presse-papiers|剪贴板
+Включите историю для настройки хранения.|Enable history to set retention.|Verlauf für die Aufbewahrung aktivieren.|Activa el historial para configurar la retención.|Activez l’historique pour régler la conservation.|开启历史记录以设置保留时间。
+Включите историю, чтобы подключить папки.|Enable history to add folders.|Zum Hinzufügen von Ordnern Verlauf aktivieren.|Activa el historial para añadir carpetas.|Activez l’historique pour ajouter des dossiers.|开启历史记录以添加文件夹。
+Отключите общий масштаб, чтобы настроить панель отдельно.|Turn off shared zoom to scale the toolbar separately.|Gemeinsame Skalierung für eine eigene Leistengröße deaktivieren.|Desactiva la escala compartida para ajustar la barra.|Désactivez l’échelle partagée pour ajuster la barre séparément.|关闭共享缩放以单独设置工具栏大小。
+Доступно в режиме «Быстрый снимок».|Available in Quick capture.|In Schnellaufnahme verfügbar.|Disponible en Captura rápida.|Disponible en capture rapide.|仅快速截图模式可用。
+Отключите ручной битрейт для настройки качества.|Turn off manual bitrate to set quality.|Manuelle Bitrate deaktivieren, um Qualität einzustellen.|Desactiva la tasa manual para ajustar la calidad.|Désactivez le débit manuel pour régler la qualité.|关闭手动码率以调整质量。
+Режим запуска доступен при включённом автозапуске.|Enable autostart to choose a launch mode.|Startmodus bei aktiviertem Autostart verfügbar.|Activa el inicio automático para elegir el modo.|Activez le démarrage automatique pour choisir le mode.|开启自动启动后可选择启动模式。
+Включите лупу, чтобы выбрать увеличение.|Enable the magnifier to set zoom.|Lupe aktivieren, um Zoom einzustellen.|Activa la lupa para elegir el aumento.|Activez la loupe pour régler le zoom.|开启放大镜以设置倍率。
+Включите лупу, чтобы настроить сетку.|Enable the magnifier to adjust its grid.|Lupe aktivieren, um das Raster anzupassen.|Activa la lupa para ajustar la cuadrícula.|Activez la loupe pour régler la grille.|开启放大镜以设置网格。
+Для очистки нужен режим с копированием в буфер.|Choose a clipboard option to enable clearing.|Zum Leeren eine Zwischenablageoption wählen.|Elige copiar al portapapeles para activar el borrado.|Activez la copie dans le presse-papiers pour régler l’effacement.|先启用复制到剪贴板才能设置清除。
+Включите миниатюру для её настройки.|Turn on the thumbnail to customize it.|Vorschau zum Anpassen aktivieren.|Activa la miniatura para configurarla.|Activez la miniature pour la personnaliser.|开启缩略图以进行设置。
+Выберите|Choose|Wählen Sie|Elige|Choisissez|选择
+чтобы увидеть этот параметр|to show this setting|um diese Einstellung zu sehen|para ver este ajuste|pour voir ce réglage|以显示此设置
+Все результаты в галерее|All results in gallery|Alle Ergebnisse in Galerie|Ver todo en galería|Tous les résultats dans la galerie|在图库中显示全部结果
+Попробуйте название настройки, имя файла или запрос «видео вчера».|Try a setting, a file name or “video yesterday”.|Versuchen Sie eine Einstellung, einen Dateinamen oder „Video gestern“.|Prueba un ajuste, un archivo o «vídeo ayer».|Essayez un réglage, un fichier ou « vidéo hier ».|尝试设置名称、文件名或“昨天 视频”。
+Сочетание не назначено|No shortcut assigned|Kein Kürzel zugewiesen|Sin atajo asignado|Aucun raccourci défini|未分配快捷键
+PrtScr недоступна. Проверьте «Ножницы» и другие программы захвата.|PrtScr unavailable. Check Snipping Tool and other capture apps.|PrtScr nicht verfügbar. Snipping Tool und andere Aufnahmeprogramme prüfen.|PrtScr no disponible. Revisa Recortes y otras aplicaciones de captura.|PrtScr indisponible. Vérifiez l’Outil Capture et les autres applications.|PrtScr 不可用，请检查截图工具和其他截图程序。
+Windows не зарегистрировала сочетание. Возможно, оно уже занято.|Windows could not register this shortcut. It may be in use.|Windows konnte das Kürzel nicht registrieren. Eventuell ist es belegt.|Windows no registró el atajo. Puede estar ocupado.|Windows n’a pas enregistré ce raccourci. Il est peut-être utilisé.|Windows 未能注册此快捷键，可能已被占用。
+Сочетание работает глобально|Global shortcut active|Globales Kürzel aktiv|Atajo global activo|Raccourci global actif|全局快捷键已生效
+Глобальные клавиши выключены|Global shortcuts off|Globale Kürzel aus|Atajos globales desactivados|Raccourcis globaux désactivés|全局快捷键已关闭
+Глобальные клавиши включены|Global shortcuts on|Globale Kürzel an|Atajos globales activados|Raccourcis globaux activés|全局快捷键已开启
+Основной|Primary|Primär|Principal|Principal|主显示器
+Вертикальный|Portrait|Hochformat|Vertical|Portrait|纵向
+Нет подключённых экранов|No displays connected|Keine Bildschirme verbunden|No hay pantallas conectadas|Aucun écran connecté|未连接显示器
+Монитор отключён. Снова выбран экран под курсором.|Display disconnected. Now using the display under the pointer.|Bildschirm getrennt. Bildschirm unter dem Mauszeiger gewählt.|Pantalla desconectada. Se usa la pantalla bajo el cursor.|Écran déconnecté. L’écran sous le pointeur est sélectionné.|显示器已断开，已重新选择光标所在的显示器。
+Показаны первые 50 000 файлов. Для остальных откройте папку.|First 50,000 files shown. Open the folder to see the rest.|Erste 50.000 Dateien angezeigt. Weitere im Ordner.|Se muestran 50 000 archivos. Abre la carpeta para ver el resto.|Les 50 000 premiers fichiers sont affichés. Ouvrez le dossier pour les autres.|仅显示前 50,000 个文件。请打开文件夹查看其他文件。
+Имя файла изменено|File renamed|Datei umbenannt|Archivo renombrado|Fichier renommé|文件已重命名
+Снимок в буфере обмена|Capture on clipboard|Bild in Zwischenablage|Captura en portapapeles|Capture dans le presse-papiers|截图已在剪贴板中
+Сохранено в папку снимков|Saved to capture folder|Im Aufnahmeordner gespeichert|Guardado en la carpeta de capturas|Enregistré dans le dossier des captures|已保存到截图文件夹
+Изображение скопировано|Image copied|Bild kopiert|Imagen copiada|Image copiée|图片已复制
+Нажмите сочетание|Press a shortcut|Tastenkürzel drücken|Pulsa un atajo|Tapez un raccourci|按下快捷键
+Нажмите новое сочетание или Backspace, чтобы убрать назначение.|Press a new shortcut or Backspace to clear.|Neues Kürzel drücken oder mit Rücktaste löschen.|Pulsa un nuevo atajo o Retroceso para borrarlo.|Tapez un raccourci ou Retour arrière pour l’effacer.|按下新快捷键，或按退格键清除。
+Без сочетания|No shortcut|Kein Kürzel|Sin atajo|Aucun raccourci|无快捷键
+Уже назначено команде|Already assigned to|Bereits zugewiesen an|Ya asignado a|Déjà attribué à|已分配给
+Команда останется доступна по кнопке.|The command will remain available by clicking.|Der Befehl bleibt per Klick verfügbar.|El comando seguirá disponible con clic.|La commande restera accessible par clic.|仍可通过点击按钮使用此命令。
+После сохранения Preview проверит доступность.|Preview checks availability after saving.|Preview prüft die Verfügbarkeit nach dem Speichern.|Preview comprobará la disponibilidad al guardar.|Preview vérifiera la disponibilité après enregistrement.|保存后预览版将检查可用性。
+Глобальные клавиши пока выключены.|Global shortcuts are off.|Globale Kürzel sind aus.|Atajos globales desactivados.|Les raccourcis globaux sont désactivés.|全局快捷键当前已关闭。
+Эта клавиша зарезервирована. Выберите другую.|This key is reserved. Choose another.|Taste reserviert. Andere wählen.|Tecla reservada. Elige otra.|Touche réservée. Choisissez-en une autre.|此键已被保留，请选择其他键。
+Добавьте Ctrl, Alt или Win либо выберите функциональную клавишу.|Add Ctrl, Alt or Win, or use a function key.|Strg, Alt oder Win ergänzen oder Funktionstaste wählen.|Añade Ctrl, Alt o Win o elige una tecla de función.|Ajoutez Ctrl, Alt ou Win ou choisissez une touche de fonction.|添加 Ctrl、Alt 或 Win，或使用功能键。
+Вернуть стандартные сочетания?|Restore default shortcuts?|Standardkürzel wiederherstellen?|¿Restaurar atajos predeterminados?|Rétablir les raccourcis par défaut ?|恢复默认快捷键？
+Масштаб готового снимка|Output scale|Ausgabemaßstab|Escala de salida|Échelle de sortie|成品缩放
+Настроить захват из браузера|Set up browser capture|Browseraufnahme einrichten|Configurar captura del navegador|Configurer la capture du navigateur|设置浏览器截图
+Открыть PDF|Open PDF|PDF öffnen|Abrir PDF|Ouvrir un PDF|打开 PDF
+Вернуть стандартное|Restore default|Standard wiederherstellen|Restaurar predeterminado|Rétablir la valeur initiale|恢复默认
+Стандартное сочетание|Default shortcut|Standardkürzel|Atajo predeterminado|Raccourci par défaut|默认快捷键
+Убрать|Remove|Entfernen|Quitar|Retirer|移除
+Изменятся только перечисленные команды. Состояние глобальных клавиш останется прежним.|Only the listed commands change. Global shortcut status stays the same.|Nur diese Befehle ändern sich. Globale Kürzel behalten ihren Status.|Solo cambian los comandos indicados. Se mantiene el estado global.|Seules les commandes indiquées changent. L’état global reste identique.|仅更改所列命令。全局快捷键的开关状态不会变化。
+Например, область, OCR или имя файла|Area, OCR or a file name|Bereich, OCR oder Dateiname|Área, OCR o nombre de archivo|Zone, OCR ou nom de fichier|例如区域、OCR 或文件名
+Глобальные клавиши можно включить в разделе «Сочетания клавиш». Пока они выключены, Preview не перехватывает клавиши других программ.|Enable global shortcuts in keyboard settings. While off, Preview leaves other apps’ shortcuts alone.|Globale Kürzel in den Tastatureinstellungen aktivieren. Sonst bleiben die Kürzel anderer Apps frei.|Activa los atajos globales en los ajustes de teclado. Desactivados, no afectan a otras aplicaciones.|Activez les raccourcis globaux dans les réglages clavier. Désactivés, ils n’affectent pas les autres applications.|可在快捷键设置中开启全局快捷键。关闭时，预览版不会拦截其他应用的按键。
+Ctrl + пробел|Ctrl + Space|Strg + Leertaste|Ctrl + Espacio|Ctrl + Espace|Ctrl + 空格

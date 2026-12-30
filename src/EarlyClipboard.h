@@ -26,7 +26,7 @@ static BOOL finalPixels(Session *s,FinalPixels *result){
         *result=(FinalPixels){MapViewOfFile(copy,FILE_MAP_READ,0,0,(SIZE_T)w*h*4),w,h,w,TRUE};
         CloseHandle(copy);return result->pixels!=NULL;
     }
-    if(dense||s->masked||!shot.bgra)return FALSE;
+    if(dense||s->masked||(s->afterOptions&AF_COMPOSITED)||!shot.bgra)return FALSE;
     *result=(FinalPixels){(const DWORD*)shot.bgra+(size_t)s->y*s->width+s->x,s->w,s->h,s->width,FALSE};
     return TRUE;
 }

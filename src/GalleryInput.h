@@ -9,16 +9,20 @@ static void alSetTags(AlFile *f,DWORD mask,BOOL add){
     f->tags=mark->mask=add?mark->mask|mask:mark->mask&~mask;
 }
 static void alSelectNone(void){
-    alClearCopy();
+    al->selecting=FALSE;alClearCopy();
     if(al->selected)for(int i=0;i<al->months;i++){
         AlMonth *m=al->w->months+i;if(!m->loaded)continue;
         for(int j=0;j<m->n;j++)m->files[j].selected=FALSE;
     }
     al->selected=al->selectedImages=0;al->anchor=NULL;al->focus=NULL;
 }
+static void alClearSelection(void){
+    AlFile *focus=al->focus;
+    alSelectNone();al->focus=focus;
+}
 static void alSelect(int idx,BOOL ctrl,BOOL range){
     if(idx<0||idx>=al->n)return;
-    alClearCopy();
+    al->selecting=FALSE;alClearCopy();
     AlFile *f=al->cells[idx].file;
     int from=range?alIndex(al->anchor):-1;
     if(!ctrl&&from<0)alSelectNone();
@@ -132,11 +136,13 @@ static void alCopy(BOOL paths,AlFile *one){
         }
     }
     free(batch);
-    if(!ok){if(mem)GlobalFree(mem);MessageBeep(MB_ICONWARNING);}
+    if(!ok){if(mem)GlobalFree(mem);feedback(noticeWord(NT_BUSY),noticeWord(NT_RETRY),-1,TRUE);}
+    else feedback(noticeWord(paths?NT_PATH:NT_FILES),NULL,-1,FALSE);
 }
-static void alOpen(AlFile *f,BOOL reveal){
-    if(testing||!f)return;
-    WCHAR path[MAX_PATH];wcscpy(path,f->path);
+static void alOpenPath(LPCWSTR source,BOOL reveal){
+    if(testing||!source)return;
+    WCHAR path[MAX_PATH];
+    if(FAILED(StringCchCopyW(path,MAX_PATH,source))){report(mainWnd,T(207));return;}
     if(!alSafeFile(path)){report(mainWnd,T(207));return;}
     if(!reveal){
         if((INT_PTR)ShellExecuteW(mainWnd,L"open",path,NULL,NULL,SW_SHOWNORMAL)<=32)report(mainWnd,T(207));
@@ -146,6 +152,9 @@ static void alOpen(AlFile *f,BOOL reveal){
     PIDLIST_ABSOLUTE p=ILCreateFromPathW(path);BOOL ok=p&&SUCCEEDED(SHOpenFolderAndSelectItems(p,0,NULL,0));
     if(p)ILFree(p);if(SUCCEEDED(init))CoUninitialize();if(!ok)report(mainWnd,T(207));
 }
+static void alOpen(AlFile *f,BOOL reveal){if(f)alOpenPath(f->path,reveal);}
+static void startFileOcr(HWND,LPCWSTR);
+#include "GalleryViewLaunch.h"
 #include "GalleryActions.h"
 static void alZoom(int value){
     int last=alZoomMax();value=min(last,max(0,value));
@@ -204,17 +213,22 @@ static BOOL alMouse(UINT msg,LPARAM b){
     if(msg==WM_MOUSELEAVE){
         if(!al->drag)alHover(0,-1,-1);return FALSE;
     }
-    if(msg==WM_CAPTURECHANGED){if(al->drag)alHover(0,-1,-1);al->drag=al->pressed=0;return FALSE;}
+    if(msg==WM_CAPTURECHANGED){if(al->drag)alHover(0,-1,-1);al->drag=al->pressed=0;al->pressedKey=NULL;return FALSE;}
     POINT p={logical(GET_X_LPARAM(b)),logical(GET_Y_LPARAM(b))},pt={GET_X_LPARAM(b),GET_Y_LPARAM(b)};
     ClientToScreen(mainWnd,&pt);
     AlHit hit=alAt(p);int id=hit.id,idx=hit.idx;
-    BOOL popup=id==AH_OPTIONS||id==AH_ACTIONS||id==AH_CAPTURE||id==AH_OCR||id==AH_SEND||id==AH_ROOT||id==AH_YEAR||id==AH_BOOK||id==AH_SET||id==AH_ADD;
+    BOOL tileAction=alTileAction(id);
+    BOOL popup=tileAction||id==AH_TRIM||id==AH_COMPARE||id==AH_EDIT||id==AH_VIEW||id==AH_PREVIEW||
+        id==AH_PIN||id==AH_PIXELS||id==AH_COPY||id==AH_EXPORT||id==AH_OPTIONS||id==AH_ACTIONS||id==AH_CAPTURE||id==AH_OCR||id==AH_SEND||id==AH_ROOT||id==AH_YEAR||id==AH_BOOK||id==AH_SET||id==AH_ADD;
     if(msg==WM_LBUTTONDOWN&&popup){
-        SetFocus(mainWnd);SetCapture(mainWnd);al->pressed=id;return TRUE;
+        SetFocus(mainWnd);SetCapture(mainWnd);al->pressed=id;al->skipOpen=TRUE;
+        al->pressedTile=idx;al->pressedKey=tileAction&&idx>=0&&idx<al->n?al->cells[idx].file->path:NULL;
+        return TRUE;
     }
     if(msg==WM_LBUTTONUP&&al->pressed){
-        int pressed=al->pressed;ReleaseCapture();
-        if(pressed!=id)return TRUE;
+        BOOL same=al->pressed==id&&(!tileAction||(al->pressedTile==idx&&idx>=0&&idx<al->n&&al->pressedKey==al->cells[idx].file->path));
+        al->pressed=0;al->pressedKey=NULL;ReleaseCapture();
+        if(!same||!al||ui.tab)return TRUE;
         msg=WM_LBUTTONDOWN;
     }
     if(msg==WM_MOUSEMOVE||msg==WM_LBUTTONUP){
@@ -233,10 +247,10 @@ static BOOL alMouse(UINT msg,LPARAM b){
         return id!=0;
     }
     if(msg==WM_RBUTTONUP){
-        if(id==AH_TILE||id==AH_FAV||id==AH_CHECK){alContext(idx,pt);return TRUE;}return FALSE;
+        if(tileAction||id==AH_TILE||id==AH_FAV||id==AH_CHECK){alContext(idx,pt);return TRUE;}return FALSE;
     }
     if(msg==WM_LBUTTONDBLCLK){
-        if(!al->skipOpen&&!al->selected&&id==AH_TILE&&idx<al->n)alOpen(al->cells[idx].file,FALSE);
+        if(!al->skipOpen&&!al->selected&&id==AH_TILE&&idx>=0&&idx<al->n)alPreview(al->cells[idx].file);
         return TRUE;
     }
     if(msg!=WM_LBUTTONDOWN)return FALSE;
@@ -247,6 +261,13 @@ static BOOL alMouse(UINT msg,LPARAM b){
     }
     if(!id)return FALSE;
     SetFocus(mainWnd);
+    if(tileAction){
+        if(idx<0||idx>=al->n)return TRUE;
+        AlFile *f=al->cells[idx].file;
+        if(id==AH_TILE_OCR)alOcr(f);
+        else alShowImage(f,id==AH_QUICK?VIEW_LIGHTBOX:id==AH_TILE_PIN?VIEW_PIN:id==AH_TILE_EDIT?VIEW_EDIT:VIEW_COPY);
+        return TRUE;
+    }
     switch(id){
         case AH_ALL:case AH_STAR:case AH_SETS:alTab(id-AH_ALL);break;
         case AH_TILE:
@@ -266,13 +287,20 @@ static BOOL alMouse(UINT msg,LPARAM b){
             SetCapture(mainWnd);al->drag=id;
             if(id==AH_BAR)alScrub(p.y);else alZoom(MulDiv(p.x-alEnd()+111,alZoomMax(),107));
             break;
-        case AH_X:SetDlgItemTextW(mainWnd,AL_FIND,L"");break;
+        case AH_X:SetDlgItemTextW(mainWnd,AL_FIND,L"");SetFocus(GetDlgItem(mainWnd,AL_FIND));break;
+        case AH_RESET:alResetFilters();break;
+        case AH_SELECT_ALL:alSelectAll();break;
         case AH_ADD:case AH_BOOK:alBooks(pt,id==AH_ADD,NULL);break;
         case AH_MORE:alNew(TRUE);break;
         case AH_SET:if(al->album>=0){
             Entry drop={4000,7,0,gw(GW_DROP)};if(alMenu(&drop,1,pt)&&al)alForget(al->album);
         }else alNew(TRUE);break;
-        case AH_CANCEL:if(al->naming)alNew(FALSE);else alSelectNone();break;
+        case AH_CANCEL:if(al->naming)alNew(FALSE);else alClearSelection();break;
+        case AH_COMPARE:case AH_PREVIEW:case AH_VIEW:alActivateSelection();break;
+        case AH_EDIT:case AH_PIXELS:case AH_PIN:
+            alShowImage(alSingle(),id==AH_PIXELS?VIEW_COPY:id==AH_EDIT?VIEW_EDIT:VIEW_PIN);break;
+        case AH_EXPORT:alExport(NULL,pt);break;
+        case AH_TRIM:{AlFile *f=alSingle();if(f&&f->kind==3&&!testing)movieDialog(f->path);break;}
         case AH_SAVE:alCreate();break;
         case AH_ACTIONS:alContext(-1,pt);break;
         case AH_CAPTURE:runItem(trayWnd,109);break;
@@ -298,9 +326,10 @@ static BOOL galleryKey(MSG *msg,int source){
     }
     if(k==VK_ESCAPE){
         if(al->drag){al->scrub=0;ReleaseCapture();alRedraw();return TRUE;}
+        if(al->selecting){al->selecting=FALSE;alRedraw();return TRUE;}
         if(al->calendar)al->calendar=0;
         else if(al->naming)alNew(FALSE);
-        else if(al->selected)alSelectNone();
+        else if(al->selected)alClearSelection();
         else SetDlgItemTextW(mainWnd,AL_FIND,L"");
         alRedraw();return TRUE;
     }
@@ -310,8 +339,20 @@ static BOOL galleryKey(MSG *msg,int source){
         return TRUE;
     }
     if(k==VK_PRIOR||k==VK_NEXT){alScroll((k==VK_PRIOR?-1:1)*max(100,al->bottom-alTop()-40));return TRUE;}
-    if(ctrl&&!shift&&k=='T'){
-        if(!(msg->lParam&(1L<<30)))alOcr(al->selected?NULL:al->focus);
+    if(ctrl&&!shift&&k=='A'){
+        if(!(msg->lParam&(1L<<30)))alSelectAll();
+        return TRUE;
+    }
+    if(ctrl&&k=='T'){
+        AlFile *f=alSingle();
+        if(f&&f->kind==1&&!(msg->lParam&(1L<<30))){
+            if(shift){if(!testing)startFileOcr(trayWnd,f->path);}
+            else alOcr(f);
+        }
+        return TRUE;
+    }
+    if(ctrl&&!shift&&(k=='E'||k=='P'||k=='I')){
+        if(!(msg->lParam&(1L<<30)))alShowImage(alSingle(),k=='E'?VIEW_EDIT:k=='P'?VIEW_PIN:VIEW_COPY);
         return TRUE;
     }
     if(ctrl&&k=='C'){alCopy(shift,al->selected?NULL:al->focus);return TRUE;}
@@ -325,10 +366,13 @@ static BOOL galleryKey(MSG *msg,int source){
     if(k=='F'&&al->selected){
         BOOL starred;if(!(msg->lParam&(1L<<30))&&alSelectedFile(&starred))alFavoriteSelection(!starred);return TRUE;
     }
+    if(k==VK_RETURN){
+        if(!(msg->lParam&(1L<<30)))alActivateSelection();
+        return TRUE;
+    }
     if(!al->n)return FALSE;
     int idx=alIndex(al->focus),next=idx;
     if(k==VK_SPACE&&idx>=0){if(!(msg->lParam&(1L<<30)))alSelect(idx,TRUE,shift);return TRUE;}
-    if(k==VK_RETURN&&idx>=0){alOpen(al->focus,FALSE);return TRUE;}
     if(k=='F'&&idx>=0){if(!(msg->lParam&(1L<<30)))alStar(al->focus);return TRUE;}
     if((k==VK_APPS||(k==VK_F10&&shift))&&idx>=0){
         POINT pt={u(alLeft()+12),u(alTop()+al->cells[idx].y-al->scroll+10)};ClientToScreen(mainWnd,&pt);alContext(idx,pt);return TRUE;

@@ -1,0 +1,104 @@
+/* M · The command box stays in the title bar when it is edited. */
+#desk #app[data-view=M] .titlebar .command-field{
+ position:absolute;left:50%;transform:translateX(-50%);margin:0;cursor:text;max-width:calc(100% - 380px);
+ border:1px solid var(--m-stroke);color:var(--m-hint);background:color-mix(in srgb,var(--text) 4.5%,transparent);
+ transition:box-shadow .14s,border-color .14s,background-color .14s
+}
+#desk #app[data-view=M][data-frame=column] .titlebar .command-field{
+ left:calc(50% + var(--current-nav)/2);max-width:calc(100% - var(--current-nav) - 368px)
+}
+#desk #app[data-view=M] .titlebar .command-field>svg{flex:none;height:16px;width:16px}
+#desk #app .command-field .header-input{
+ flex:1;min-width:0;line-height:1.3;height:100%;padding:0;outline:0;font-size:13px;letter-spacing:-.18px;
+ color:var(--text);text-overflow:ellipsis;caret-color:var(--accent)
+}
+#desk .header-input::placeholder{color:var(--m-hint);opacity:1}
+#desk .header-input::-webkit-search-cancel-button{cursor:pointer;opacity:.72}
+#desk #app[data-view=M] .titlebar .command-field:hover{background:var(--m-control);border-color:var(--outline)}
+#desk #app[data-view=M] .titlebar .command-field:focus-within{
+ background:var(--m-card);color:var(--m-labelink);
+ border-color:color-mix(in srgb,var(--accent) 62%,transparent);
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)
+}
+#desk #app .command-field:focus-within .keys{display:none}
+#desk .command-panel{
+ position:absolute;overflow:auto;overscroll-behavior:contain;
+ max-height:min(460px,calc(100cqh - 76px));padding:7px;border-radius:13px;
+ background:var(--menu-paper);border:1px solid var(--edge);
+ box-shadow:0 12px 36px #0003,0 2px 7px #0002;backdrop-filter:blur(25px)
+}
+#desk.light .command-panel{background:#fffffff7;box-shadow:0 6px 28px #18243f1f,0 1px 3px #17234112}
+#desk #command-list button{
+ width:100%;justify-content:flex-start;min-height:36px;height:36px;gap:11px;font-size:13px;font-weight:400;letter-spacing:-.12px;
+ padding:0 11px;text-align:left;border-radius:8px
+}
+#desk #command-list button.tinted{background:var(--sel);color:var(--text)}
+#desk #command-list button:not(.tinted):hover{background:none}
+#desk #command-list button kbd{margin-left:auto;flex:none;font-size:11px;color:var(--muted);border:0;box-shadow:none;background:none}
+#desk #command-list button>span:not(.pop-thumb){min-width:0;overflow:hidden;text-overflow:ellipsis}
+#desk #command-list .result-group{font-size:12px;font-weight:600;color:var(--muted);padding:7px 11px}
+#desk #command-list p{margin:12px;color:var(--muted);font-size:13px}
+#desk #command-list .rule{margin:7px 11px 2px;opacity:.6}
+/* Reduce the hint first. Keep an editable field even on compact windows. */
+@container shell (width<855px){
+ #desk #app[data-view=M] .command-field .keys{display:none!important}
+ #desk #app[data-view=M] .titlebar .command-field{min-width:0;width:clamp(192px,34cqw,298px)}
+}
+@container shell (width<620px){
+ #desk #app[data-view=M] .titlebar .command-field,
+ #desk #app[data-view=M][data-frame=column] .titlebar .command-field{
+  min-width:0;max-width:none;width:clamp(104px,calc(100cqw - 336px),205px);left:50%;padding:0 8px;gap:7px
+ }
+}
+@container shell (width<476px){
+ #desk #app[data-view=M]:has(.command-field) .brand{font-size:0;gap:0;margin:0}
+ #desk #app[data-view=M]:has(.command-field) .titlebar{gap:4px}
+ #desk #app[data-view=M] .titlebar .command-field,
+ #desk #app[data-view=M][data-frame=column] .titlebar .command-field{
+  width:calc(100cqw - 264px);left:calc(50% - 17px)
+ }
+}
+@container shell (width<400px){
+ #desk #app[data-view=M] .titlebar .command-field,
+ #desk #app[data-view=M][data-frame=column] .titlebar .command-field{width:calc(100cqw - 254px);left:calc(50% - 22px)}
+}
+
+
+#desk #layer{--menu-paper:color-mix(in srgb,var(--panel),var(--accent) 6%)}
+#desk[data-theme=Linear]:not(.light):not([data-user-colors=true]) #layer{--menu-paper:#242632}
+#desk.light #layer{--menu-paper:white}
+#desk #command-list button.match-file{height:43px}
+#desk #command-list .match-file small{font-weight:400;color:var(--soft)}
+#desk #command-list button.tinted{background:color-mix(in srgb,var(--accent) 16%,var(--menu-paper))}
+#desk #command-list .rule{height:1px;background:color-mix(in srgb,var(--text) 13%,transparent)}
+#desk .shade:has(.command-dialog){
+ align-items:start;padding-top:clamp(15px,calc((100cqh - 450px)*.36),150px);
+ background:#06081a45
+}
+#desk .command-dialog{
+ position:relative;overflow:hidden;width:min(495px,100%);padding:0 7px 7px;border-radius:15px;
+ background:var(--menu-paper);box-shadow:0 18px 58px #0304143b,0 3px 8px #07081320
+}
+#desk .command-dialog .inline{position:absolute;top:10px;right:10px}
+#desk .command-dialog #dlg-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#desk .command-dialog .command-line{
+ display:flex;align-items:center;padding:0 48px 0 12px;gap:11px;height:52px;color:var(--soft);
+ border-bottom:1px solid var(--line);margin-bottom:4px;cursor:text
+}
+#desk .command-line svg{height:17px;width:17px;flex:none}
+#desk .command-line .quickSearch{
+ flex:1;min-width:0;height:44px;font-size:14px;padding:0;margin:0;background:transparent;
+ color:var(--text);outline:0;caret-color:var(--accent)
+}
+#desk .command-line .quickSearch::placeholder{color:var(--soft)}
+#desk .command-dialog .results{max-height:min(390px,calc(100cqh - 110px));overscroll-behavior:contain}
+#desk .command-dialog [data-act=exit]{
+ font-size:11.5px;color:var(--muted);height:26px;min-height:26px;width:34px;border:1px solid var(--line);
+ border-radius:6px;margin-top:3px
+}
+#desk .command-dialog [data-act=exit]:hover{background:var(--hover);color:var(--text)}
+#desk .command-dialog .quickSearch::-webkit-search-cancel-button{cursor:pointer;opacity:.72}
+@container shell (width<430px){
+ #desk #command-list button{padding:0 8px;gap:9px}
+ #desk #command-list button kbd{display:none}
+}

@@ -1,0 +1,155 @@
+Без сохранения файла|No file saved|Ohne Speichern|Sin guardar archivo|Sans fichier|不保存文件
+При запуске|On startup|Beim Start|Al iniciar|Au démarrage|启动时
+Подсказки|Tips|Hinweise|Consejos|Aide|提示
+При наведении в окне|On hover|Beim Zeigen|Al pasar el cursor|Au survol|悬停时
+Для значков и недоступных команд. F1 работает всегда.|For icons and disabled commands. F1 always works.|Für Symbole und inaktive Befehle. F1 bleibt aktiv.|Para iconos y comandos inactivos. F1 siempre funciona.|Icônes et commandes inactives. F1 reste disponible.|用于图标和不可用的命令。始终可按 F1 获取提示。
+При выделении области|During selection|Bei Bereichsauswahl|Al seleccionar una región|Pendant la sélection|选择区域时
+Краткая инструкция на рамке при первом выделении.|Show a short guide on the first selection.|Beim ersten Auswählen einen kurzen Hinweis am Rahmen anzeigen.|Mostrar una guía breve en la primera selección.|Afficher un guide sur le cadre à la première sélection.|首次选择时在边框上显示简短说明。
+Классическое окно|Classic window|Klassisches Fenster|Ventana clásica|Fenêtre classique|经典窗口
+Все прежние инструменты в отдельном окне Preview.|Open the original tools in a separate Preview window.|Bisherige Werkzeuge in einem eigenen Preview-Fenster öffnen.|Abrir las herramientas anteriores en otra ventana de Preview.|Ouvrir les outils d’origine dans une fenêtre Preview distincte.|在独立的预览版窗口中打开原有工具。
+Параметры Windows|Windows settings|Windows-Einstellungen|Ajustes de Windows|Paramètres Windows|Windows 设置
+Язык и оформление классических окон|Classic language and appearance|Sprache und Aussehen klassischer Fenster|Idioma y aspecto clásicos|Langue et apparence classiques|经典窗口的语言和外观
+После выделения откроются инструменты разметки.|Open annotation tools after selection.|Nach Auswahl die Markierungswerkzeuge öffnen.|Abrir herramientas tras seleccionar.|Afficher les outils après la sélection.|选区后打开标注工具。
+Пробел распознаёт текст, Ctrl + пробел открывает разметку.|Space reads text. Ctrl + Space opens markup.|Leertaste liest Text. Strg + Leertaste öffnet die Werkzeuge.|Espacio lee texto. Ctrl + Espacio abre las anotaciones.|Espace lit le texte. Ctrl + Espace ouvre les annotations.|空格键识别文字，Ctrl + 空格键打开标注。
+Пробел открывает разметку, Ctrl + пробел распознаёт текст.|Space opens markup. Ctrl + Space reads text.|Leertaste öffnet die Werkzeuge. Strg + Leertaste liest Text.|Espacio abre las anotaciones. Ctrl + Espacio lee texto.|Espace ouvre les annotations. Ctrl + Espace lit le texte.|空格键打开标注，Ctrl + 空格键识别文字。
+Рамка выделения|Selection frame|Auswahlrahmen|Marco de selección|Cadre de sélection|选区边框
+Пробел при отпускании мыши|Hold Space on release|Leertaste beim Loslassen|Espacio al soltar el ratón|Espace au relâchement|松开鼠标时按住空格键
+Открыть разметку|Open markup|Markieren|Abrir anotaciones|Ouvrir les annotations|打开标注
+Пропорции|Aspect ratio|Seitenverhältnis|Proporción|Proportions|宽高比
+Щелчок выделит окно. Удерживайте Alt для точной рамки.|Click to select a window. Hold Alt for precise selection.|Klicken wählt ein Fenster. Für eine genaue Auswahl Alt halten.|Haz clic para seleccionar una ventana. Mantén Alt para ajustar el marco.|Cliquez pour sélectionner une fenêtre. Maintenez Alt pour ajuster le cadre.|点击选择窗口，按住 Alt 精确框选。
+Для снимка целого окна. При выделении области тень не добавляется.|Only for full windows. Region captures omit shadows.|Nur bei ganzen Fenstern. Bereichsaufnahmen haben keinen Schatten.|Solo para ventanas completas. Las regiones no llevan sombra.|Uniquement pour une fenêtre entière. Les zones n’ont pas d’ombre.|仅适用于完整窗口，区域截图不包含阴影。
+Ручное перемещение имеет приоритет.|Manual positioning takes priority.|Manuelle Position hat Vorrang.|La posición manual tiene prioridad.|Le déplacement manuel est prioritaire.|手动移动优先。
+Вид и масштаб панели|Toolbar appearance and size|Leiste und Größe|Aspecto y escala de barra|Aspect et taille de la barre|工具栏外观和缩放
+Компактная|Compact|Kompakt|Compacta|Compacte|紧凑
+Масштаб окна|Window scale|Fensterskalierung|Escala de ventana|Échelle de fenêtre|窗口缩放
+Подтверждение|Confirmation|Bestätigung|Confirmación|Confirmation|确认
+Масштаб панели соответствует масштабу интерфейса.|Use the interface scale for the toolbar.|Leiste wie die Oberfläche skalieren.|Usar la escala de la interfaz en la barra.|La barre suit l’échelle de l’interface.|工具栏跟随界面缩放。
+Масштаб панели|Toolbar scale|Leistengröße|Escala de barra|Échelle de la barre|工具栏缩放
+Малая|Small|Klein|Pequeña|Petite|小
+Большая|Large|Groß|Grande|Grande|大
+При наведении отсчёт приостанавливается.|Hover to pause the timer.|Beim Zeigen pausiert der Timer.|Al pasar el cursor se pausa el tiempo.|Le survol met le compte à rebours en pause.|悬停时暂停倒计时。
+Один щелчок откроет разметку.|One click opens markup.|Ein Klick öffnet die Werkzeuge.|Un clic abre las anotaciones.|Un clic ouvre les annotations.|单击即可打开标注。
+Показывать действия при наведении|Show actions on hover|Aktionen beim Zeigen|Acciones al pasar el cursor|Actions au survol|悬停时显示操作
+При фокусе с клавиатуры кнопки видны всегда. Перейти к миниатюре из окна можно по F6.|Actions stay visible with keyboard focus. Press F6 to focus the thumbnail.|Bei Tastaturfokus bleiben die Schaltflächen sichtbar. F6 fokussiert die Vorschau.|Los botones se ven con el foco del teclado. F6 pasa a la miniatura.|Les boutons restent visibles au clavier. Appuyez sur F6 pour accéder à la miniature.|使用键盘聚焦时按钮始终可见。按 F6 跳转到缩略图。
+Сохранить на диск и скопировать для вставки.|Save to disk and copy to the clipboard.|Speichern und in die Zwischenablage kopieren.|Guardar en disco y copiar al portapapeles.|Enregistrer sur le disque et copier dans le presse-papiers.|保存到磁盘并复制到剪贴板。
+Сохранить на диск и оставить буфер без изменений.|Save to disk and keep the clipboard unchanged.|Speichern und Zwischenablage beibehalten.|Guardar sin modificar el portapapeles.|Enregistrer sans modifier le presse-papiers.|保存到磁盘，剪贴板保持不变。
+Скопировать для вставки без сохранения на диск.|Copy to the clipboard without saving a file.|Ohne Speichern in die Zwischenablage kopieren.|Copiar al portapapeles sin guardar.|Copier dans le presse-papiers sans enregistrer.|仅复制到剪贴板，不保存文件。
+Папка и имя файла|Folder and file name|Ordner und Dateiname|Carpeta y nombre|Dossier et nom de fichier|文件夹和文件名
+Не очищать|Never clear|Nie leeren|No borrar|Ne pas effacer|不清空
+Через 15 секунд|After 15 seconds|Nach 15 Sekunden|Tras 15 segundos|Après 15 secondes|15 秒后
+Через 30 секунд|After 30 seconds|Nach 30 Sekunden|Tras 30 segundos|Après 30 secondes|30 秒后
+Через минуту|After 1 minute|Nach 1 Minute|Tras 1 minuto|Après 1 minute|1 分钟后
+Через 2 минуты|After 2 minutes|Nach 2 Minuten|Tras 2 minutos|Après 2 minutes|2 分钟后
+Через 5 минут|After 5 minutes|Nach 5 Minuten|Tras 5 minutos|Après 5 minutes|5 分钟后
+Показывать после захвата|Show after capture|Nach Aufnahme anzeigen|Mostrar al capturar|Afficher après capture|截图后显示
+Звуки|Sounds|Töne|Sonidos|Sons|声音
+Пример при сохранении в файл|Example for saved files|Beispiel beim Speichern|Ejemplo de archivo guardado|Exemple de fichier enregistré|保存到文件时的示例
+Пример имени снимка|Example file name|Beispielname|Nombre de ejemplo|Exemple de nom|文件名示例
+Год и месяц|Year and month|Jahr und Monat|Año y mes|Année et mois|年和月
+Год, месяц и день|Year, month and day|Jahr, Monat und Tag|Año, mes y día|Année, mois et jour|年、月、日
+Год / месяц|Year / Month|Jahr / Monat|Año / mes|Année / mois|年 / 月
+Год / месяц / день|Year / Month / Day|Jahr / Monat / Tag|Año / mes / día|Année / mois / jour|年 / 月 / 日
+Только год|Year only|Nur Jahr|Solo año|Année seule|仅年份
+Без вложенных папок|No subfolders|Keine Unterordner|Sin subcarpetas|Sans sous-dossier|无子文件夹
+Без даты|No date|Ohne Datum|Sin fecha|Sans date|无日期
+Без времени|No time|Ohne Uhrzeit|Sin hora|Sans heure|无时间
+Случайная часть|Random suffix|Zufallsteil|Sufijo aleatorio|Suffixe aléatoire|随机后缀
+Отключена|Off|Aus|Desactivado|Désactivé|已关闭
+Примеры имён|Example names|Namensbeispiele|Ejemplos de nombres|Exemples de noms|文件名示例
+Если файл уже существует|If a file exists|Bei vorhandener Datei|Si el archivo ya existe|Si le fichier existe|文件已存在时
+Если приложение неизвестно или файл уже существует|If the app is unknown or the file already exists|Bei unbekannter App oder vorhandener Datei|Si la aplicación es desconocida o el archivo ya existe|Si l’application est inconnue ou si le fichier existe|应用未知或文件已存在时
+Снимки с HDR-экрана|HDR display captures|Aufnahmen von HDR-Bildschirmen|Capturas de pantalla HDR|Captures d’écran HDR|HDR 屏幕截图
+Помнить цвета между запусками|Remember colors between sessions|Farben beim Beenden speichern|Recordar colores entre sesiones|Mémoriser les couleurs entre sessions|重新打开时保留颜色
+Сохранять до восьми последних цветов в профиле Preview.|Keep up to eight recent colors in the Preview profile.|Bis zu acht Farben im Preview-Profil speichern.|Guardar hasta ocho colores en el perfil de Preview.|Conserver les huit dernières couleurs dans le profil Preview.|在预览版中保留最近八种颜色。
+цветов|colors|Farben|colores|couleurs|色
+без звука|no audio|ohne Ton|sin sonido|sans son|无声
+Качество записи|Recording quality|Aufnahmequalität|Calidad de grabación|Qualité d’enregistrement|录制质量
+По качеству (CRF)|Quality (CRF)|Qualität (CRF)|Calidad (CRF)|Qualité (CRF)|按质量 (CRF)
+Ручной битрейт отключает CRF.|Manual bitrate disables CRF.|Bei manueller Bitrate ist CRF aus.|La tasa manual desactiva el CRF.|Le débit manuel désactive le CRF.|手动设置码率时禁用 CRF。
+Меньше значение — выше качество.|Lower values give higher quality.|Kleinere Werte erhöhen die Qualität.|Un valor menor da más calidad.|Une valeur plus basse améliore la qualité.|数值越低，质量越高。
+виден|visible|sichtbar|visible|visible|显示
+скрыт|hidden|ausgeblendet|oculto|masqué|隐藏
+Зависит от настройки снимков.|Follows the screenshot setting.|Folgt der Screenshot-Einstellung.|Depende de las capturas.|Suit le réglage des captures.|跟随截图设置。
+Кольцо в месте нажатия, даже если курсор скрыт.|Show a ring on click even when the cursor is hidden.|Klicks auch bei verborgenem Zeiger mit einem Ring markieren.|Mostrar un anillo al hacer clic aunque el cursor esté oculto.|Afficher un cercle au clic même si le pointeur est masqué.|即使光标隐藏也在点击处显示圆环。
+Расширенные параметры записи|Advanced recording settings|Weitere Aufnahmeoptionen|Ajustes avanzados de grabación|Options avancées d’enregistrement|高级录制设置
+Битрейт и профили|Bitrate and presets|Bitrate und Profile|Tasa de bits y perfiles|Débit et profils|码率和预设
+Сочетания клавиш|Keyboard shortcuts|Tastenkürzel|Atajos de teclado|Raccourcis clavier|键盘快捷键
+Снимки и цвет|Captures and color|Bilder und Farbe|Capturas y color|Captures et couleur|截图和颜色
+Подсказка|Help|Hilfe|Ayuda|Aide|提示
+Следующая страница|Next page|Nächste Seite|Página siguiente|Page suivante|下一页
+Предыдущая страница|Previous page|Vorherige Seite|Página anterior|Page précédente|上一页
+Края списка|First or last item|Listenanfang oder -ende|Inicio o fin|Début ou fin|列表首尾
+Развернуть просмотр|Expand viewer|Ansicht vergrößern|Ampliar visor|Agrandir la vue|展开预览
+Вписать в окно|Fit to window|Einpassen|Ajustar a ventana|Ajuster à la fenêtre|适应窗口
+Поменять режим|Switch mode|Modus wechseln|Cambiar modo|Changer de mode|切换模式
+Сдвинуть границу|Move divider|Trennlinie verschieben|Mover divisor|Déplacer le séparateur|移动分界线
+Записи в просмотре|Playback controls|Wiedergabe|Reproducción|Lecture|播放控制
+Пауза и воспроизведение|Play or pause|Wiedergabe oder Pause|Reproducir o pausar|Lire ou suspendre|播放或暂停
+Перемотка на 5 секунд|Seek 5 seconds|5 Sekunden springen|Saltar 5 segundos|Sauter 5 secondes|跳转 5 秒
+Выбор|Select|Auswahl|Selección|Sélection|选择
+Изменения|Changes|Änderungen|Cambios|Modifications|更改
+Удалить отметку|Remove annotation|Markierung entfernen|Quitar anotación|Retirer l’annotation|移除标注
+Показать или скрыть лупу|Toggle magnifier|Lupe umschalten|Alternar lupa|Afficher ou masquer la loupe|切换放大镜
+Разметка при быстром захвате|Markup in quick capture|Markieren bei Schnellaufnahme|Anotar en captura rápida|Annotation en capture rapide|快速截图时标注
+Ctrl Пробел|Ctrl Space|Strg Leertaste|Ctrl Espacio|Ctrl Espace|Ctrl 空格键
+Текст при быстром захвате|Text in quick capture|Text bei Schnellaufnahme|Texto en captura rápida|Texte en capture rapide|快速截图时提取文字
+Подтвердить область|Confirm region|Bereich bestätigen|Confirmar región|Valider la zone|确认区域
+Пауза MP4|Pause MP4|MP4 pausieren|Pausar MP4|Suspendre le MP4|暂停 MP4
+Завершить запись|Stop recording|Aufnahme beenden|Finalizar grabación|Arrêter l’enregistrement|结束录制
+Перед записью|Before recording|Vor der Aufnahme|Antes de grabar|Avant l’enregistrement|录制前
+Сдвинуть область|Move region|Bereich verschieben|Mover región|Déplacer la zone|移动区域
+Глобальные сочетания Preview|Global Preview shortcuts|Globale Preview-Kürzel|Atajos globales de Preview|Raccourcis globaux de Preview|预览版全局快捷键
+Работают и при свёрнутом окне. Занятые сочетания останутся у других программ.|Work when minimized. Shortcuts in use stay with other apps.|Auch im Hintergrund aktiv. Belegte Kürzel bleiben bei anderen Apps.|Funcionan con la ventana minimizada. Otras aplicaciones conservan sus atajos.|Actifs même avec la fenêtre réduite. Les autres applications gardent leurs raccourcis.|最小化时也可用。已占用的快捷键继续由其他应用使用。
+Выключены, чтобы установленная ShareY продолжала получать PrtScr.|Off so your installed ShareY can keep using PrtScr.|Deaktiviert, damit die installierte ShareY-Version PrtScr behält.|Desactivados para que ShareY instalado siga usando PrtScr.|Désactivés pour que votre version installée conserve PrtScr.|已禁用，以便安装的 ShareY 继续使用 PrtScr。
+Есть занятые клавиши|Shortcuts in use|Belegte Kürzel|Atajos en uso|Raccourcis utilisés|存在被占用的快捷键
+Закройте приложение, которое использует эти сочетания, или назначьте другие.|Close the app using these keys or assign other shortcuts.|Die App mit diesen Kürzeln schließen oder andere Kürzel wählen.|Cierra la aplicación que usa estos atajos o elige otros.|Fermez l’application qui les utilise ou choisissez d’autres raccourcis.|关闭占用这些快捷键的应用或另选按键。
+Справочник · навигация|Navigation shortcuts|Navigationstasten|Atajos de navegación|Raccourcis de navigation|导航快捷键
+Оформление окна|Appearance|Darstellung|Aspecto|Apparence|窗口外观
+Приложение|Application|Anwendung|Aplicación|Application|应用
+Те же файлы и параметры Preview.|Uses the same Preview files and settings.|Verwendet die gleichen Preview-Dateien und -Einstellungen.|Usa los mismos archivos y ajustes de Preview.|Utilise les mêmes fichiers et réglages de Preview.|使用相同的预览版文件和设置。
+Закрытие окна|Closing the window|Fenster schließen|Al cerrar|Fermeture de la fenêtre|关闭窗口
+Крестик скрывает окно в трей. Полный выход также доступен по Ctrl + Q.|Close hides the window in the tray. Ctrl + Q quits the app.|Schließen minimiert in den Infobereich. Strg + Q beendet die App.|Cerrar oculta la ventana en la bandeja. Ctrl + Q sale de la aplicación.|Fermer réduit dans la zone de notification. Ctrl + Q quitte l’application.|点击关闭可隐藏到托盘。按 Ctrl + Q 完全退出。
+Настройка изменена|Setting changed|Einstellung geändert|Ajuste modificado|Réglage modifié|设置已更改
+Настройки изменились. Предыдущая отмена недоступна.|Settings changed. The previous change can no longer be undone.|Geänderte Einstellungen. Rückgängig nicht mehr möglich.|Los ajustes cambiaron. Ya no se puede deshacer.|Les réglages ont changé. Annulation impossible.|设置已变化，无法再撤销上次更改。
+Изменение отменено|Change undone|Änderung rückgängig gemacht|Cambio deshecho|Modification annulée|已撤销更改
+настройку|setting|Einstellung|ajuste|réglage|设置
+Настройка сброшена|Setting reset|Einstellung zurückgesetzt|Ajuste restablecido|Réglage réinitialisé|已重置设置
+Отменить сброс|Undo reset|Zurücksetzen widerrufen|Deshacer reinicio|Annuler la réinitialisation|撤销重置
+Свои настройки|Custom settings|Eigene Einstellungen|Ajustes propios|Réglages personnalisés|自定义设置
+Шаблон имени сброшен|Name template reset|Namensvorlage zurückgesetzt|Plantilla restablecida|Modèle de nom réinitialisé|命名模板已重置
+Раздел сброшен|Section reset|Bereich zurückgesetzt|Sección restablecida|Section réinitialisée|已重置此部分
+Угол экрана|Screen corner|Bildschirmecke|Esquina de pantalla|Coin de l’écran|屏幕角落
+Пример на встроенном изображении, без снимка экрана|Use a sample image without capturing your screen|Vorschau mit Beispielbild ohne Bildschirmaufnahme|Usar imagen de ejemplo sin capturar la pantalla|Afficher une image d’exemple sans capturer l’écran|使用示例图像，不截取屏幕
+Изменить сочетание|Change shortcut|Kürzel ändern|Cambiar atajo|Modifier le raccourci|更改快捷键
+Мои профили…|My profiles…|Meine Profile…|Mis perfiles…|Mes profils…|我的配置…
+Инструменты разметки, порядок и оформление|Annotation tools, order and style|Werkzeuge, Reihenfolge und Stil|Herramientas, orden y estilo|Outils, ordre et style|标注工具、顺序和外观
+Показать пример|Show example|Beispiel zeigen|Ver ejemplo|Voir l’exemple|查看示例
+Приложение «Блокнот»|Notepad app|Editor-App|Bloc de notas|Bloc-notes|记事本应用
+Без названия приложения|No app name|Ohne App-Namen|Sin aplicación|Sans nom d’application|无应用名称
+При совпадении имён|Duplicate names|Bei gleichem Namen|Nombres repetidos|Noms identiques|名称重复时
+В режиме «Авто» расширение зависит от размера PNG.|In Auto mode the PNG size determines the file extension.|Im Automatikmodus bestimmt die PNG-Größe die Endung.|En modo automático la extensión depende del tamaño del PNG.|En mode Auto, la taille du PNG détermine l’extension.|自动模式根据 PNG 大小确定扩展名。
+Назначить|Assign|Zuweisen|Asignar|Attribuer|分配
+Проверить снова|Check again|Erneut prüfen|Verificar de nuevo|Réessayer|重新检查
+Назначения|Assignments|Belegung|Asignaciones|Affectations|按键分配
+Выйти из Preview|Quit Preview|Preview beenden|Salir de Preview|Quitter Preview|退出预览版
+Вернуть стандартные…|Restore defaults…|Zurücksetzen…|Restablecer…|Rétablir…|恢复默认值…
+Классические инструменты|Classic tools|Klassische Werkzeuge|Herramientas clásicas|Outils classiques|经典工具
+Темы INI, локальные шрифты, значки и другие настройки|INI themes, local fonts, icons and other settings|INI-Designs, lokale Schriften, Symbole und weitere Einstellungen|Temas INI, fuentes locales, iconos y otros ajustes|Thèmes INI, polices locales, icônes et autres réglages|INI 主题、本地字体、图标和其他设置
+Галерея и «Копировать как…»|Gallery and Copy as…|Galerie und „Kopieren als…“|Galería y «Copiar como…»|Galerie et « Copier en tant que… »|图库和“复制为…”
+Подготовка захвата|Capture preparation|Aufnahmevorbereitung|Preparación de captura|Préparation de la capture|截图准备
+Как долго держать модуль захвата в памяти|How long to keep capture ready in memory|Vorhaltezeit des Aufnahmemoduls im Speicher|Cuánto tiempo mantener la captura en memoria|Durée de maintien du module en mémoire|截图模块驻留内存的时长
+Импорт и экспорт темы INI|Import and export INI themes|INI-Designs importieren und exportieren|Importar y exportar temas INI|Importer et exporter des thèmes INI|导入和导出 INI 主题
+Цвета классического окна|Classic window colors|Farben des klassischen Fensters|Colores de la ventana clásica|Couleurs de la fenêtre classique|经典窗口颜色
+Загрузка TTF и OTF|Import TTF and OTF|TTF und OTF importieren|Importar TTF y OTF|Importer des fichiers TTF et OTF|导入 TTF 和 OTF
+Свои наборы значков|Custom icon sets|Eigene Symbolsätze|Paquetes de iconos propios|Jeux d’icônes personnalisés|自定义图标包
+Выбрать набор или открыть папку|Select a set or open the folder|Satz auswählen oder Ordner öffnen|Elegir paquete o abrir carpeta|Choisir un jeu ou ouvrir le dossier|选择图标包或打开文件夹
+Облако Mail и rclone|Mail Cloud and rclone|Mail Cloud und rclone|Mail Cloud y rclone|Mail Cloud et rclone|Mail 云盘和 rclone
+Подключения классического окна|Classic window connections|Verbindungen des klassischen Fensters|Conexiones de la ventana clásica|Connexions de la fenêtre classique|经典窗口连接
+Обновление {0}|Update {0}|Update {0}|Actualización {0}|Mise à jour {0}|更新 {0}
+Копировать версию|Copy version|Version kopieren|Copiar versión|Copier la version|复制版本
+Копировать отчёт|Copy report|Bericht kopieren|Copiar informe|Copier le rapport|复制报告
+Последний захват области|Last region capture|Letzte Bereichsaufnahme|Última captura de área|Dernière capture de zone|上次区域截图
+От команды до рамки|Command to selection frame|Vom Befehl bis zum Rahmen|Desde la orden hasta el marco|De la commande au cadre|从发出命令到显示选框
+Отсчёт после выделения|Time after selection|Zeit nach der Auswahl|Tiempo desde la selección|Délai après la sélection|选区确认后的用时
+В оперативной памяти|In RAM|Im Arbeitsspeicher|En memoria RAM|En mémoire vive|当前占用内存
+Выделенная память|Committed memory|Zugesicherter Speicher|Memoria asignada|Mémoire engagée|已提交内存

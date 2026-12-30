@@ -36,6 +36,13 @@ internal static partial class LiteCapture {
         if(!Path.IsPathFullyQualified(folder)) folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),"Screenshots");
         return folder;
     }
+#if PREVIEW_SHIPPING
+    static bool testing=>false;
+    [System.Diagnostics.Conditional("CAPTURE_DIAGNOSTICS")]
+    static void Trace(string message){}
+    [System.Diagnostics.Conditional("CAPTURE_DIAGNOSTICS")]
+    static void Report(string step){}
+#else
     [StructLayout(LayoutKind.Sequential)]
     struct Counters {
         public uint cb,faults;
@@ -49,11 +56,12 @@ internal static partial class LiteCapture {
     static int exceptions;
     static long start=Environment.TickCount64;
     static bool testing;
+    static readonly string testlog=Path.GetFullPath("engine-test.log");
+    static void Trace(string s) { if(testing) File.AppendAllText(testlog,s+Environment.NewLine); }
+#endif
     static int failed;
     static string mode;
     static IntPtr foreground;
-    static readonly string testlog=Path.GetFullPath("engine-test.log");
-    static void Trace(string s) { if(testing) File.AppendAllText(testlog,s+Environment.NewLine); }
     static void Fail(Exception e) {
         failed=1;
         if(testing) Trace(e.ToString()); else MessageBox(IntPtr.Zero,LiteMessages.Localized(e.GetBaseException().Message,Pref("Language","ru")),"ShareY",0x30);
@@ -137,9 +145,13 @@ internal static partial class LiteCapture {
             return SourceMain(args);
         }
         if(args.Length>0&&args[0]=="--make-icons")return IconCompiler.Run(args);
+#if PREVIEW_SHIPPING
+        if(args.Length>0&&args[0]=="session"){
+#else
         if(args.Length==1&&args[0]=="--export-test")return CheckExports();
         if(args.Length==1&&args[0]=="--png-benchmark")return CheckPngPerformance();
         if(args.Length>0&&(args[0]=="session"||args[0]=="--session-test")){
+#endif
             SetProcessDpiAwarenessContext(new IntPtr(-4));return SessionMain(args);
         }
         return OtherCommand(args);
@@ -147,15 +159,22 @@ internal static partial class LiteCapture {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     static int OtherCommand(string[] args) {
         if(args.Length<1||args.Length>3)return 2;
-        mode=args[0];testing=mode=="--self-test"||mode=="--surface-test"||mode=="--sdr-test"||mode=="--hdr-test";
+        mode=args[0];
+#if PREVIEW_SHIPPING
+        if(mode!="window"&&mode!="monitor")return 2;
+#else
+        testing=mode=="--self-test"||mode=="--surface-test"||mode=="--sdr-test"||mode=="--hdr-test";
+#endif
         if(!testing&&args.Length>=2){
             if(!ulong.TryParse(args[1],NumberStyles.None,CultureInfo.InvariantCulture,out var hwnd))return 2;
             trayWindow=new IntPtr(unchecked((long)hwnd));
         }
+#if !PREVIEW_SHIPPING
         if(testing){root=Path.GetFullPath("engine-test"); File.WriteAllText(testlog,"LiteCapture test\n");
             AppDomain.CurrentDomain.FirstChanceException+=(s,e)=>{
                 if(System.Threading.Interlocked.Increment(ref exceptions)<6) Trace("FirstChance "+e.Exception.GetType().Name+" "+e.Exception.Message);
             };}
+#endif
         try {
             SetProcessDpiAwarenessContext(new IntPtr(-4));
             Report("runtime");
@@ -164,6 +183,7 @@ internal static partial class LiteCapture {
                 if(args.Length==3&&ulong.TryParse(args[2],NumberStyles.None,CultureInfo.InvariantCulture,out var target)&&target!=0)
                     foreground=new IntPtr(unchecked((long)target));
             }
+#if !PREVIEW_SHIPPING
             if(testing){
                 // Actually resolve desktop services. Preparing methods cannot detect lazy dependencies.
                 var desktop=HdrCamera.DesktopBounds();
@@ -200,7 +220,9 @@ internal static partial class LiteCapture {
                     if(decoded?.Width!=96||decoded.Height!=64)throw new IOException("Encoder test");
                 }
                 Report("PNG + JPEG OK");
-            }else if(mode=="window"||mode=="monitor"){
+            }else
+#endif
+            if(mode=="window"||mode=="monitor"){
                 using var image=mode=="window"?Camera().CaptureWindow(foreground):Camera().CaptureActiveMonitor();
                 Finish(image,ProcessName(foreground),WholePercent());
             }else return 2;

@@ -69,7 +69,11 @@ static int railNext(int page,int direction){
 }
 static int railHeight(void){return ui.edit.rail.density==1?30:ui.edit.rail.density==2?44:36;}
 static int railStart(void){return railTop()+(ui.rail==78?174:200);}
-static int railSlots(void){return max(1,(ui.ch-62-railStart())/railHeight());}
+static int railGroupBreak(void){
+    if(ui.rail==78||ui.edit.rail.hidden||memcmp(ui.edit.rail.order,railDefault,sizeof(railDefault)))return 0;
+    return ui.ch-65-railStart()>=railHeight()*(RAIL_COUNT-1)+32?32:0;
+}
+static int railSlots(void){return max(1,(ui.ch-62-railStart()-railGroupBreak())/railHeight());}
 static int railRow(int page){
     int row=0;
     for(int i=1;i<RAIL_COUNT;i++){
@@ -86,11 +90,13 @@ static void railReveal(int page){
 }
 static int markerFor(int page){
     if(!page)return railTop();
+    if(workspacePage(page))return railTop()+42+36*(page-CAPTURE_PAGE);
     int row=railRow(railPage(page))-ui.railScroll;
-    return row<0||row>=railSlots()?-100:railStart()+row*railHeight();
+    return row<0||row>=railSlots()?-100:railStart()+row*railHeight()+(row>=6?railGroupBreak():0);
 }
 static HWND railFocus(int page){
     if(page==11)return GetDlgItem(mainWnd,800);
+    if(workspacePage(page))return GetDlgItem(mainWnd,101+page-CAPTURE_PAGE);
     return GetDlgItem(mainWnd,markerFor(page)<0?SIDEBAR_FOLD:PAGE+railPage(page));
 }
 static void railTabOrder(void){
@@ -130,7 +136,8 @@ static void railLayout(void){
     ui.rail=plan.sidebar;
     if(resized||autoCompact!=plan.autoCompact){navTips(FALSE);railReveal(ui.tab);}
     ui.railScroll=min(ui.railScroll,max(0,railRow(-1)-railSlots()));
-    int gutter=ui.tab?max(plan.inset,(ui.cw-ui.rail-672)/2):plan.inset;
+    int cap=workspacePage(ui.tab)?848:692;
+    int gutter=ui.tab?max(plan.inset,(ui.cw-ui.rail-cap)/2):plan.inset;
     ui.left=ui.rail+gutter;ui.right=ui.cw-gutter;
     int target=markerFor(ui.tab);
     if(target!=ui.to){
@@ -143,46 +150,48 @@ static void railChrome(HDC d){
     int margin=slim?13:20;
     drawRect(d,margin,railTop()+162,ui.rail-2*margin,1,ui.line);
     if(!slim){
-        if(headingIndex(&ui.edit)==16){
-            WCHAR group[64];StringCchCopyW(group,ARRAYSIZE(group),T(138));
-            CharUpperBuffW(group,lstrlenW(group));
+        int gap=railGroupBreak();
+        for(int i=0;i<(gap?2:1);i++){
+            LPCWSTR label=gap?workspaceWord(i?WS_APPEARANCE:WS_CORE):T(138);
+            WCHAR group[70];StringCchCopyW(group,70,label);CharUpperBuffW(group,lstrlenW(group));
+            int pos=i?railStart()+6*railHeight()+5:railTop()+170;
             int previous=SetTextCharacterExtra(d,u(1));
-            textAt(d,20,railTop()+170,ui.rail-40,24,group,ui.labelSmall?ui.labelSmall:ui.small,ui.dim,0);
+            textAt(d,24,pos,ui.rail-42,24,group,ui.labelSmall?ui.labelSmall:ui.small,ui.dim,0);
             SetTextCharacterExtra(d,previous);
-        }else textAt(d,20,railTop()+170,ui.rail-40,24,T(138),ui.labelSmall?ui.labelSmall:ui.small,ui.dim,0);
+        }
     }
     drawRect(d,margin,ui.ch-60,ui.rail-2*margin,1,ui.line);
-    if(ui.marker>=0)box(d,slim?3:5,ui.marker+((ui.tab?railHeight():36)-18)/2,3,18,1,ui.accent,ui.accent);
+    if(ui.marker>=0)box(d,slim?6:5,ui.marker+((ui.tab&&!workspacePage(ui.tab)?railHeight():36)-20)/2,3,20,2,ui.activeRail,ui.activeRail);
     int count=railRow(-1),slots=railSlots();
     if(count>slots){
         int span=slots*railHeight();
         drawRect(d,ui.rail-5,railStart()+span*ui.railScroll/count,3,span*slots/count,ui.dim);
     }
-    if(ui.tab&&(ui.modified||ui.saved)){
-        if(ui.ch-96<railStart()+min(slots,count)*railHeight()){
+    if(ui.tab&&!workspacePage(ui.tab)&&(ui.modified||ui.saved)){
+        if(ui.ch-96<railStart()+railGroupBreak()+min(slots,count)*railHeight()){
             if(!slim)textAt(d,ui.rail-48,railTop()+170,28,24,ui.modified?L"…":L"\xE73E",ui.modified?ui.small:ui.symbol,ui.modified?ui.dim:ui.accent,DT_CENTER);
         }else if(slim)textAt(d,0,ui.ch-96,ui.rail-1,25,ui.modified?L"…":L"\xE73E",ui.modified?ui.small:ui.symbol,ui.modified?ui.dim:ui.accent,DT_CENTER);
         else textAt(d,20,ui.ch-96,ui.rail-40,25,ui.modified?T(139):T(140),ui.small,ui.modified?ui.dim:ui.accent,0);
     }
 }
 static void drawRailButton(HDC dc,HWND c,int id,int img,int h,LPCWSTR title,BOOL hover,double heat){
-    BOOL slim=(ui.rail==78),selected=id==PAGE+railPage(ui.tab);
+    BOOL slim=(ui.rail==78),selected=workspacePage(ui.tab)?id==101+ui.tab-CAPTURE_PAGE:id==PAGE+railPage(ui.tab);
     int w=slim?36:220,curve=radiusFor(h);
-    COLORREF ink=selected?mix(ui.fg,ui.accent,46):ui.fg;
+    COLORREF ink=selected?ui.activeRail:ui.fg;
     if(c==menuAnchor)buttonBox(dc,0,0,w,h,curve,mix(ui.side,ui.accent,19),mix(ui.side,ui.accent,31),TRUE);
     else if(heat>0||selected){
         COLORREF fill=selected?mix(ui.side,ui.accent,13):slideMix(ui.side,ui.hi,heat);
         buttonBox(dc,0,0,w,h,curve,fill,fill,selected);
     }
-    int x=10,y=(h-16)/2;
+    int size=16,x=slim?10:14,y=(h-size)/2;
     LPCWSTR key=railIcon(id);
-    COLORREF iconInk=ip.mode==7?(selected?ui.activeRail:hover?ui.fg:ui.dim):ui.fg;
+    COLORREF iconInk=ip.mode==7?(selected?ui.activeRail:hover?ui.ink:ui.dim):ui.ink;
     if(id==PAGE+11){
-        textAt(dc,x,0,16,h,L"\xE721",ui.symbol,ink,DT_CENTER);
+        textAt(dc,x,0,size,h,L"\xE721",ui.symbol,iconInk,DT_CENTER);
         title=displayOnly(ui.edit.v[HEAD_FACE])?ST(32):ST(1);
     }
-    if(id==PAGE+13&&!packDraw(dc,key,u(x),u(y),u(16),iconInk))textAt(dc,x,0,16,h,L"\xE946",ui.symbol,ink,DT_CENTER);
-    if(img>=0&&(!key||!packDraw(dc,key,u(x),u(y),u(16),iconInk)))glyph(dc,img,x,y);
+    if(id==PAGE+13&&!packDraw(dc,key,u(x),u(y),u(size),iconInk))textAt(dc,x,0,size,h,L"\xE946",ui.symbol,iconInk,DT_CENTER);
+    if(img>=0&&(!key||!packDraw(dc,key,u(x),u(y),u(size),iconInk)))sizedGlyph(dc,img,x,y,size);
     if(slim){
         if(id==PAGE+4&&keyConflicts())box(dc,w-8,4,5,5,3,ui.accent,ui.accent);
         return;
@@ -211,14 +220,14 @@ static void drawRailButton(HDC dc,HWND c,int id,int img,int h,LPCWSTR title,BOOL
     if(id==PAGE+4&&keyConflicts()){
         end=w-30;textAt(dc,end,0,24,h,L"!",ui.heading,ui.accent,DT_CENTER);
     }
-    labelAt(dc,37,0,end-37,h,title,selected&&ui.edit.v[ACCENT_TITLES]?ui.activeRail:ink,0);
+    labelAt(dc,43,0,end-43,h,title,selected&&ui.edit.v[ACCENT_TITLES]?ui.activeRail:ink,0);
 }
 static void drawNavButton(HDC dc,int id,int w,int h,BOOL hover,BOOL enabled){
-    COLORREF ink=enabled?ui.fg:mix(ui.side,ui.fg,32);
+    COLORREF ink=enabled?ui.ink:mix(ui.header,ui.fg,32);
     if(hover&&enabled)buttonBox(dc,1,1,w-2,h-2,5,ui.hi,ui.hi,FALSE);
     if(id==SIDEBAR_FOLD){
         int x=(w-16)/2,y=(h-14)/2;
-        COLORREF inside=hover?ui.hi:ui.side;
+        COLORREF inside=hover?ui.hi:ui.header;
         glyphBox(dc,x,y,16,14,3,inside,ink);
         drawRect(dc,x+5,y+1,1,12,ink);
     }else{

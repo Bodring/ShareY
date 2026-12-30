@@ -18,12 +18,13 @@
 #define NAME L"ShareY"
 #include "../shared/Commands.h"
 #include "language.h"
+#include "WorkspaceWords.h"
 #include "CaptureLabels.h"
 #include "StudioWords.h"
 typedef struct Entry {
     UINT id; int image; int msg;LPCWSTR command;
 } Entry;
-enum { OPEN_PROJECT=1002, OCR_REGION, WINDOW_REGION, WINDOW_DENSE };
+enum { OPEN_PROJECT=1002, OCR_REGION, WINDOW_REGION, WINDOW_DENSE, ANNOTATE_REGION, QR_REGION };
 static Entry entries[]={
     {101,0,58,NULL}, {102,4,59,NULL},
     {SY_PICKER,6,18,NULL}, {104,7,60,NULL},
@@ -34,7 +35,7 @@ static Entry entries[]={
     {SY_WINDOW,3,15,L"window"}, {SY_VIDEO,4,66,NULL},
     {SY_GIF,5,0,NULL}, {114,4,67,NULL},
     {OPEN_PROJECT,7,0,NULL}, {115,15,0,NULL}, {116,2,0,NULL}, {117,9,0,NULL},
-    {SY_REPEAT,1,0,NULL},{SY_OCR,2,0,NULL},{OCR_REGION,2,0,NULL},{WINDOW_REGION,3,0,NULL},{WINDOW_DENSE,3,0,NULL},{CHOOSE_MONITOR,3,0,NULL},
+    {ANNOTATE_REGION,1,0,NULL},{SY_REPEAT,1,0,NULL},{SY_OCR,2,0,NULL},{OCR_REGION,2,0,NULL},{QR_REGION,2,0,NULL},{WINDOW_REGION,3,0,NULL},{WINDOW_DENSE,3,0,NULL},{CHOOSE_MONITOR,3,0,NULL},
     {MULTI_REGION,1,0,NULL},{SCROLL_REGION,1,0,NULL},{SHOT_DELAY,4,0,NULL},{CANCEL_SHOT,5,0,NULL}
 };
 static LPCWSTR galleryLabel(int code);
@@ -53,6 +54,8 @@ static LPCWSTR menuTitle(const Entry *e){
     }
     if(e->id==SY_OCR||e->id==SY_REPEAT||(e->id>=CHOOSE_MONITOR&&e->id<=CANCEL_SHOT))return captureLabel(e->id);
     if(e->id>=4000||((e->id==112||e->id==301||e->id==302)&&e->msg==0&&e->command))return e->command;
+    if(e->id==ANNOTATE_REGION)return workspaceWord(WS_ANNOTATE);
+    if(e->id==QR_REGION)return workspaceWord(WS_QR);
     if(e->id==OPEN_PROJECT){
         static LPCWSTR const title[]={L"Открыть проект…",L"Open project…",L"Projekt öffnen…",L"Abrir proyecto…",L"Ouvrir un projet…",L"打开项目…"};
         return title[currentLanguage];
@@ -77,10 +80,12 @@ static Entry* getItem(UINT cmd){
 }
 static void report(HWND w,LPCWSTR msg);
 static void runItem(HWND w,UINT cmd);
+static void rememberActive(HWND candidate);
 static BOOL recordActive(void);
 static BOOL recKeyEvent(const MSG *msg);
 #include "keydefs.h"
 #include "settings.h"
+#include "Feedback.h"
 #include "action.h"
 #include "keys.h"
 static HFONT appFontPx(int,int,LPCWSTR);
@@ -91,6 +96,7 @@ static BOOL nextMessage(MSG *msg);
 #include "packs.h"
 #include "VersionCheck.h"
 #include "ui.h"
+#include "Toast.h"
 #define CLICK 71
 #define CAPTURE 72
 #define REOPEN (WM_APP+33)
@@ -98,6 +104,8 @@ static BOOL pending,suppress,quitAfterSave;
 static UINT delayedAction,queuedShot;
 enum { RUN_QUEUED=WM_APP+104 };
 static HWND captureTarget,menuTarget;
+typedef struct { HWND window;DWORD process,thread; } WindowRef;
+static WindowRef priorWindow,captureWindow,queuedWindow;
 static int errors;
 static void report(HWND w,LPCWSTR msg){
     if(testing){errors++;return;}
@@ -120,6 +128,36 @@ static BOOL isTarget(HWND target){
     return lstrcmpW(name,L"Shell_TrayWnd")&&lstrcmpW(name,L"Shell_SecondaryTrayWnd")&&lstrcmpW(name,L"NotifyIconOverflowWindow")&&
         lstrcmpW(name,L"TopLevelWindowForOverflowXamlIsland")&&lstrcmpW(name,L"Progman")&&lstrcmpW(name,L"WorkerW");
 }
+static BOOL windowCommand(UINT cmd){return cmd==SY_WINDOW||cmd==WINDOW_REGION||cmd==WINDOW_DENSE;}
+static WindowRef windowRef(HWND w){
+    WindowRef ref={0};
+    if(!isTarget(w))return ref;
+    ref.thread=GetWindowThreadProcessId(w,&ref.process);
+    if(ref.thread&&ref.process)ref.window=w;
+    return ref;
+}
+static HWND resolveWindow(WindowRef ref){
+    if(!ref.window)return NULL;
+    WindowRef current=windowRef(ref.window);
+    return current.process==ref.process&&current.thread==ref.thread?current.window:NULL;
+}
+static void rememberActive(HWND candidate){
+    DWORD pid=0;
+    if(!candidate||!GetWindowThreadProcessId(candidate,&pid)||pid==GetCurrentProcessId())return;
+    priorWindow=windowRef(candidate);
+}
+static void runWorkspaceAction(UINT cmd){
+    HWND saved=menuTarget;
+    if(windowCommand(cmd)){
+        menuTarget=resolveWindow(priorWindow);
+        if(!menuTarget){
+            menuTarget=saved;
+            if(!testing)feedback(T(70),NULL,5,TRUE);
+            return;
+        }
+    }
+    runItem(trayWnd,cmd);menuTarget=saved;
+}
 static BOOL openSource(BOOL setup){
     STARTUPINFOW si={.cb=sizeof(si)};PROCESS_INFORMATION pi={0};
     WCHAR line[MAX_PATH+50];
@@ -131,8 +169,14 @@ static BOOL openSource(BOOL setup){
 static void setup(POINT pt);
 static void releaseStyle(void);
 #include "CaptureMenu.h"
-static void runItem(HWND w,UINT cmd){
+static void runItemOnDisplay(HWND w,UINT cmd,const CaptureDisplay *frozen,const RECT *preset){
+    CaptureDisplay requested={0};
+    if(cmd==SY_MONITOR){
+        if(frozen)requested=*frozen;
+        else if(!displayAtPointer(&requested)){report(w,captureLabel(DISPLAY_CHANGED));return;}
+    }
     if(quitAfterSave||openTrayExtra(w,cmd))return;
+    closeFeedback();dismissCommands(TRUE);
     Entry *e=getItem(cmd);if(!e)return;
     if(cmd==CANCEL_SHOT){cancelShot(w);return;}
     if(mainWnd&&!saveChanged())return;
@@ -146,25 +190,41 @@ static void runItem(HWND w,UINT cmd){
     if(cmd==104){
         if(!dirExists(cfg.folder))SHCreateDirectoryExW(w,cfg.folder,NULL);
         if(!dirExists(cfg.folder)||(INT_PTR)ShellExecuteW(w,L"open",cfg.folder,NULL,NULL,SW_SHOWNORMAL)<=32)
-            report(w,T(69));
+            feedback(T(69),cfg.folder,5,TRUE);
         return;
     }
     if(cmd==OPEN_PROJECT){if(!launchProject())report(w,T(68));return;}
     if(cmd==115||cmd==116){if(!openSource(cmd==116))report(w,T(68));return;}
     if(cmd==103){pickColor(w);return;}
-    if(cmd>=112&&cmd<=114){if(!shot.busy&&!delayedAction){quitIdle();recordCommand(cmd);}return;}
+    if(cmd>=112&&cmd<=114){
+        if(!shot.busy&&!delayedAction){
+            quitIdle();
+            if(preset)recordCommandAt(cmd,frozen,preset);
+            else recordCommand(cmd);
+        }
+        return;
+    }
     if(cmd==SHOT_DELAY){if(!delayedAction)captureChoice(w,FALSE);return;}
-    if((cmd>=OCR_REGION&&cmd<=WINDOW_DENSE)||(cmd>=109&&cmd<=111)||cmd==SY_REPEAT||cmd==SY_OCR||cmd==CHOOSE_MONITOR||cmd==MULTI_REGION||cmd==SCROLL_REGION){
+    if((cmd>=OCR_REGION&&cmd<=QR_REGION)||(cmd>=109&&cmd<=111)||cmd==SY_REPEAT||cmd==SY_OCR||cmd==CHOOSE_MONITOR||cmd==MULTI_REGION||cmd==SCROLL_REGION){
         if(shot.busy){
             if(!captureOverlay(cmd)&&!testing&&shot.ctl&&shot.ctl->phase==CROPPED&&
-               shot.ctl->cmd==SY_REGION&&cmd>=109&&cmd<=111&&!queuedShot)queuedShot=cmd;
+               shot.ctl->cmd==SY_REGION&&cmd>=109&&cmd<=111&&!queuedShot){
+                queuedShot=cmd;
+                if(cmd==SY_MONITOR)queuedDisplay=requested;
+                if(cmd==SY_WINDOW)queuedWindow=windowRef(menuTarget?menuTarget:GetForegroundWindow());
+            }
             return;
         }
         if(delayedAction||recordActive())return;
         if(cmd==SY_REPEAT&&!canRepeat()){report(w,captureLabel(NO_REGION));return;}
         if(cmd==CHOOSE_MONITOR&&!captureChoice(w,TRUE))return;
-        captureTarget=isTarget(menuTarget)?menuTarget:GetForegroundWindow();
-        if(!isTarget(captureTarget))captureTarget=NULL;
+        if(cmd==SY_MONITOR){
+            if(!displayMatches(&requested)){report(w,captureLabel(DISPLAY_CHANGED));return;}
+            selectedDisplay=requested;
+        }
+        captureWindow=windowRef(menuTarget?menuTarget:GetForegroundWindow());
+        captureTarget=resolveWindow(captureWindow);
+        if(windowCommand(cmd)&&!captureTarget&&!testing){report(w,T(70));return;}
         // Screenshots must include the app itself, even when it is the active window.
         if(testing){rawActions++;return;}
         if(cmd==111&&captureTarget&&captureTarget!=GetForegroundWindow())SetForegroundWindow(captureTarget);
@@ -172,6 +232,9 @@ static void runItem(HWND w,UINT cmd){
         scheduleShot(w,cmd);
     }
 }
+#include "CommandPalette.h"
+#include "WorkspacePages.h"
+static void runItem(HWND w,UINT cmd){runItemOnDisplay(w,cmd,NULL,NULL);}
 static BOOL loadIcons(void){
     HRSRC data=FindResourceW(inst,MAKEINTRESOURCEW(102),RT_RCDATA);
     if(!data||SizeofResource(inst,data)!=65536)return FALSE;
@@ -282,15 +345,27 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
       case REOPEN:showNative(0);return 0;
       case SHAREY_QUERY_VERSION:return (LRESULT)trayBuild(NULL);
       case WM_DISPLAYCHANGE:
-        SetRectEmpty(&lastRegion);
+        SetRectEmpty(&lastRegion);queuedDisplay=(CaptureDisplay){0};
         if(delayedAction)cancelShot(w);
         if(shot.busy&&shot.ctl)InterlockedExchange(&shot.ctl->layoutChanged,1);
+        // End a session before a different desktop can fill its old rectangle.
+        // Preserve encoded segments even when the display is disconnected.
+        if(recordActive()&&rec.state<REC_SAVING){
+            if(rec.state==REC_LIVE)recStop();else recCancel();
+            if(!testing)feedback(captureLabel(DISPLAY_CHANGED),NULL,5,TRUE);
+        }
         return 0;
       case WM_HOTKEY:
         if(a==COUNTDOWN_KEY){if(countdown.escape)cancelShot(w);return 0;}
         dispatchKey(w,a,b);return 0;
       case RUN_QUEUED:
-        if(queuedShot){UINT next=queuedShot;queuedShot=0;runItem(w,next);}return 0;
+        if(queuedShot){
+            UINT next=queuedShot;queuedShot=0;
+            HWND saved=menuTarget;
+            if(next==SY_WINDOW&&!(menuTarget=resolveWindow(queuedWindow))){menuTarget=saved;report(w,T(70));return 0;}
+            runItemOnDisplay(w,next,&queuedDisplay,NULL);menuTarget=saved;
+        }
+        return 0;
       case WM_RENDERFORMAT:if(a==earlyClip.format)renderEarlyClip(TRUE);return 0;
       case WM_RENDERALLFORMATS:renderEarlyClip(FALSE);return 0;
       case WM_DESTROYCLIPBOARD:forgetEarlyClip();return 0;
@@ -321,6 +396,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         return 0;
       case WM_TIMER:
         if(a==OCR_POLL){pollLatestOcr(w);return 0;}
+        if(a==AL_VIEW_POLL){alPollImage(FALSE);return 0;}
         if(a==AL_EXPIRY){alExpiryTick();return 0;}
         if(a==SHOT_CLEAR_TIMER){tickShotClear(GetTickCount64());return 0;}
         if(a==PK_TIMER){finishImport();return 0;}
@@ -332,14 +408,17 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
         if(a==CLICK&&pending){pending=FALSE;runItem(w,109);}
         if(a==CAPTURE&&delayedAction&&!testing){
            UINT cmd=delayedAction;delayedAction=0;
-           if(!isTarget(captureTarget))captureTarget=GetForegroundWindow();
-           if((cmd==111||cmd==WINDOW_REGION||cmd==WINDOW_DENSE)&&!isTarget(captureTarget)){report(w,T(70));return 0;}
+           // Do not substitute an unrelated foreground window after a delay.
+           if(windowCommand(cmd)){
+               captureTarget=resolveWindow(captureWindow);
+               if(!captureTarget){report(w,T(70));return 0;}
+           }
            launch(w,getItem(cmd));
         }
         return 0;
       case WM_ENDSESSION: if(!a)break;DestroyWindow(w);return 0;
       case WM_DESTROY:
-        stopLatestOcr(w);
+        closeFeedback();stopLatestOcr(w);alPollImage(TRUE);
         renderEarlyClip(FALSE);forgetEarlyClip();stopAfterActions();
         cancelShot(w);
         recordingOwner=NULL;recordShutdown();if(mainWnd)DestroyWindow(mainWnd);
@@ -382,7 +461,7 @@ static BOOL nextMessage(MSG *msg){
     }
 }
 static BOOL checkMenu(HMENU m){
-    if(!m||GetMenuItemCount(m)!=10+!!keyConflicts()+!!recentMenuFiles.count||GetMenuItemCount(GetSubMenu(m,0))!=(delayedAction?19:18)||GetMenuItemCount(GetSubMenu(m,1))!=5)return FALSE;
+    if(!m||GetMenuItemCount(m)!=10+!!keyConflicts()+!!recentMenuFiles.count||GetMenuItemCount(GetSubMenu(m,0))!=(delayedAction?21:20)||GetMenuItemCount(GetSubMenu(m,1))!=5)return FALSE;
     for(int i=0;i<(int)ARRAYSIZE(entries);i++){
         MENUITEMINFOW item={0};item.cbSize=sizeof(item);item.fMask=MIIM_DATA;
         if(entries[i].id==CANCEL_SHOT&&!delayedAction)continue;
@@ -397,12 +476,16 @@ static BOOL checkMenu(HMENU m){
 #include "test-gallery.h"
 #endif
 #include "test-icons.h"
+#ifdef PARITY_CHECK
+#include "tests/parity.h"
+#endif
 #include "SourceEditor.h"
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR args,int show){
     (void)prev;(void)show;
     inst=h;SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if(!wcsncmp(args,L"--edit-shot ",12)){
-        if(!paths()||!loadIcons()||!mapCardArgument(args))return 2;
+        if(!paths()||!loadIcons())return 2;
+        if(!mapCardArgument(args)){MessageBoxW(NULL,T(207),NAME,MB_ICONWARNING);return 2;}
         readPack();return runProject(afterWord(AW_PREVIEW));
     }
     WCHAR projectPath[MAX_PATH];
@@ -473,6 +556,9 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR args,int show){
         #ifdef GALLERY_CHECK
         if(!lstrcmpW(args,L"--self-test"))return galleryCheck();
         #endif
+        #ifdef PARITY_CHECK
+        if(!lstrcmpW(args,L"--self-test"))return parityCheck(w);
+        #endif
         int outcome=packTest?iconTest():nativeTest?testSimple(w):profileTest?testVisibleProfile(w):liveTest?testSession(w):probe?keyProbe():runTest(w,traytest,!lstrcmpW(args,L"--ui-test"));
         DestroyWindow(w);if(outcome)return outcome;
     }else{
@@ -487,6 +573,8 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR args,int show){
         else if(!lstrcmpW(args,L"--page=14"))showNative(LOOK_FONTS);
         else if(!lstrcmpW(args,L"--page=15"))showNative(LOOK_SHAPE);
         else if(!lstrcmpW(args,L"--page=16"))showNative(LOOK_ICONS);
+        else if(!lstrcmpW(args,L"--capture"))showNative(CAPTURE_PAGE);
+        else if(!lstrcmpW(args,L"--record"))showNative(RECORD_PAGE);
         else if(lstrcmpW(args,L"--tray")!=0)showNative(0);
         MSG msg;
         while(nextMessage(&msg)&&msg.message!=WM_QUIT){

@@ -8,10 +8,10 @@ static RECT copyBounds(void){
 }
 static BOOL renderCopy(RECT rect,UINT command){
     Session *s=shot.ctl;
+    DWORD size=syScreenRectBytes(rect.left,rect.top,rect.right,rect.bottom);
+    if(!s||s->reserved||!shot.decision||!shot.bgra||!size||rect.left==LONG_MIN||rect.top==LONG_MIN)return FALSE;
     int width=rect.right-rect.left,height=rect.bottom-rect.top;
-    UINT64 size=(UINT64)width*height*4;
-    if(!s||s->reserved||!shot.decision||!shot.bgra||width<1||height<1||size>256ull*1024*1024)return FALSE;
-    HANDLE map=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,(DWORD)size,NULL);
+    HANDLE map=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,size,NULL);
     if(!map)return FALSE;
     BITMAPINFO bi=shot.header;bi.bmiHeader.biWidth=width;bi.bmiHeader.biHeight=-height;
     void *target=NULL;
@@ -22,8 +22,8 @@ static BOOL renderCopy(RECT rect,UINT command){
         HGDIOBJ old=SelectObject(dc,image);
         BOOL was=shot.drawn;shot.drawn=FALSE;
         if(old&&old!=HGDI_ERROR&&SetViewportOrgEx(dc,-rect.left,-rect.top,NULL)){
-            studioPaint(dc,rect);GdiFlush();
-            if(shot.drawn)DuplicateHandle(GetCurrentProcess(),map,worker,&remote,0,FALSE,DUPLICATE_SAME_ACCESS);
+            studioPaint(dc,rect);
+            if(GdiFlush()&&shot.drawn)DuplicateHandle(GetCurrentProcess(),map,worker,&remote,0,FALSE,DUPLICATE_SAME_ACCESS);
         }
         shot.drawn=was;if(old&&old!=HGDI_ERROR)SelectObject(dc,old);
     }
@@ -70,10 +70,8 @@ static BOOL inspectFrame(UINT command){
         barRedraw(shot.early,lb.box);return TRUE;
     }
     if(testing)return renderCopy(lb.work,110);
-    POINT p;GetCursorPos(&p);
-    MONITORINFO monitor={.cbSize=sizeof(monitor)};
-    if(!GetMonitorInfoW(MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST),&monitor))return FALSE;
-    OffsetRect(&monitor.rcMonitor,-shot.ctl->left,-shot.ctl->top);
-    RECT r;
-    return IntersectRect(&r,&monitor.rcMonitor,&lb.desktop)&&renderCopy(r,110);
+    CaptureDisplay target;RECT desktop=virtualDesktop(),frame=frameDesktop(),r,clipped;
+    return displayAtPointer(&target)&&EqualRect(&desktop,&frame)&&!shot.ctl->layoutChanged&&
+        singleDisplayBounds(desktop,target.info.rcMonitor,GetSystemMetrics(SM_CMONITORS),&r)&&
+        IntersectRect(&clipped,&r,&lb.desktop)&&EqualRect(&r,&clipped)&&renderCopy(r,SY_MONITOR);
 }

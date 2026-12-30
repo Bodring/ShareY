@@ -42,7 +42,13 @@ internal static class NativeExport {
     [DllImport(Library,ExactSpelling=true)]
     static extern ulong imageClipboard(IntPtr owner,IntPtr png,uint size,in Pixels source);
     [DllImport(Library,ExactSpelling=true)]
-    static extern int imageBufferFast(in Pixels source,in Settings settings,out IntPtr data,out int bytes);
+    static extern int imagePngBuffer(in Pixels source,in Settings settings,out PngBuffer data,out int bytes,int quick);
+    sealed class PngBuffer : SafeHandle {
+        [DllImport("kernel32.dll")] static extern bool VirtualFree(IntPtr address,nuint size,uint type);
+        public PngBuffer():base(IntPtr.Zero,true){}
+        public override bool IsInvalid=>handle==IntPtr.Zero;
+        protected override bool ReleaseHandle()=>VirtualFree(handle,0,0x8000);
+    }
     [DllImport(Library,ExactSpelling=true)]
     static extern int imageBuffer(in Pixels source,in Settings settings,out IntPtr data,out int bytes);
     static void Check(int status){
@@ -111,8 +117,16 @@ internal static class NativeExport {
     internal static SKData Encode(SKBitmap image,Settings settings,bool simple=false){
         using var converted=Normalize(image);
         var source=converted??image;
-        int status=simple?imageBufferFast(new Pixels(source),settings,out var data,out var count)
-                         :imageBuffer(new Pixels(source),settings,out data,out count);
+        if(settings.Format==0){
+            int code=imagePngBuffer(new Pixels(source),settings,out var pages,out var bytes,simple?1:0);
+            GC.KeepAlive(source);
+            try{
+                Check(code);
+                return SKData.Create(pages.DangerousGetHandle(),bytes,static(_,owner)=>((PngBuffer)owner).Dispose(),pages)
+                    ??throw new IOException(SizeLimit);
+            }catch{pages?.Dispose();throw;}
+        }
+        int status=imageBuffer(new Pixels(source),settings,out var data,out var count);
         GC.KeepAlive(source);Check(status);
         try{
             return SKData.Create(data,count,static(ptr,_)=>Marshal.FreeCoTaskMem(ptr))??throw new IOException(SizeLimit);

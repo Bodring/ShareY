@@ -35,7 +35,7 @@ static void captionPosition(int id,int *x,int *y,int *width,int *height){
 }
 static void previewHeader(HDC d,int width,const int *v,BOOL hover){
     HeadLayout a=headerFor(v,width);
-    drawRect(d,0,0,width,a.height,ui.side);
+    drawRect(d,0,0,width,a.height,ui.header);
     headerText(d,a,width,TRUE);
     int buttons[]={SIDEBAR_FOLD,NAVBACK,NAVFORWARD,MINBTN,MAXBTN,CLOSEBTN};
     if(v[HEAD_SIDE]){buttons[3]=CLOSEBTN;buttons[4]=MINBTN;buttons[5]=MAXBTN;}
@@ -49,7 +49,7 @@ static void previewHeader(HDC d,int width,const int *v,BOOL hover){
         else captionGlyph(d,buttons[i],w,h,hover&&v[CAPTION_OPT]!=3&&v[CAPTION_OPT]!=4&&buttons[i]==MAXBTN,v[CAPTION_OPT],v[HEAD_SIZE]);
         RestoreDC(d,saved);
     }
-    drawRect(d,0,a.height-1,width,1,ui.line);
+    if(!ui.edit.theme.unified)drawRect(d,0,a.height-1,width,1,ui.line);
 }
 static void previewToolRow(HDC d,int x,int y,int room){
     int cell=ui.edit.v[COMPACT]?26:31,px=ui.edit.v[COMPACT]?16:20;
@@ -62,7 +62,7 @@ static void previewToolRow(HDC d,int x,int y,int room){
             int inset=ui.edit.raised?1:0;
             buttonBox(d,xx+inset,y+5+inset,cell-2*inset,cell-2*inset,radiusFor(cell),k?ui.fill:mix(ui.fill,ui.accent,18),k?ui.edge:ui.accent,!k);
         }
-        packBlit(d,tools[k],-1,u(xx+(cell-px)/2),u(y+5+(cell-px)/2),u(px),ip.mode==7&&!k?ui.activeRail:ui.fg,255);
+        packBlit(d,tools[k],ip.editor,u(xx+(cell-px)/2),u(y+5+(cell-px)/2),u(px),ip.mode==7&&!k?ui.activeRail:ui.fg,255);
     }
 }
 static void renderSample(HDC d,BOOL header,BOOL initial){
@@ -285,6 +285,7 @@ static int gallerySample(HDC d){
     if(personal)useColors(&sample,&myColors()[id-COLOR_USE]);
     else {
         sample.v[THEME]=theme;
+        *activeRoles(&sample)=(ThemeRoles){0};
         sample.v[PAPER]=sample.v[INK]=sample.v[ACCENT]=16777216;
     }
     SurfaceStyle surface=surfaceForSide(&sample,sample.side==1);
@@ -313,16 +314,17 @@ static void appearancePaint(HDC d){
         case 8:
             textAt(d,x,197,w/3,24,T(235),ui.heading,ui.fg,0);
             textAt(d,x+w/3,197,w-w/3,24,appearanceWord(LOOK_HOVER),ui.small,ui.dim,DT_RIGHT);
-            for(int i=0;i<3;i++)row(d,391+i*44,44,T(236+i),NULL,162);
-            textAt(d,x,524,w-250,47,appearanceWord(LOOK_CONTENT),ui.heading,ui.fg,0);
-            for(int i=0;i<3;i++)if(i!=2||measureHeader().showName)row(d,572+i*44,44,T(239+i),NULL,84);
+            for(int i=0;i<3;i++)row(d,385+i*40,40,T(236+i),NULL,162);
+            row(d,505,40,roleWord(RW_HEADER),NULL,84);
+            textAt(d,x,545,w-250,40,appearanceWord(LOOK_CONTENT),ui.heading,ui.fg,0);
+            for(int i=0;i<3;i++)if(i!=2||measureHeader().showName)row(d,585+i*40,40,T(239+i),NULL,84);
             break;
         case 9:
             row(d,312,48,T(187),NULL,416);
             row(d,360,48,activeThemeLabel(&ui.edit),NULL,423);
             userColorRow(d,x,r);
-            row(d,500,48,accentLabel(),NULL,402);
-            row(d,548,52,ST(29),NULL,78);
+            row(d,548,33,accentLabel(),NULL,402);
+            row(d,581,33,ST(29),NULL,78);
             break;
         case LOOK_FONTS:
             row(d,326,58,T(210),NULL,253);

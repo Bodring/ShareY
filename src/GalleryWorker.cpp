@@ -172,8 +172,10 @@ static std::wstring lineText(OcrResult *result){
     return text;
 }
 
-static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag,std::wstring *fullText=nullptr,IStream *memory=nullptr){
-    if(!fullText&&!alValidRequest(&request))return AL_ERROR;
+#include "OcrStats.h"
+#include "SecretBoxes.h"
+static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag,std::wstring *fullText=nullptr,IStream *memory=nullptr,ScanReply *masks=nullptr){
+    if(!fullText&&!masks&&!alValidRequest(&request))return AL_ERROR;
     ComPtr<IInspectable> input;
     if(memory)check(CreateRandomAccessStreamOverStream(memory,BSOS_DEFAULT,iidRandomStream,
                                           reinterpret_cast<void**>(input.GetAddressOf())));
@@ -200,6 +202,7 @@ static BYTE process(const AlRequest& request,Recognizer& ocr,LPCWSTR tag,std::ws
     check(size->setWidth(width));check(size->setHeight(height));
     if(!request.limit){
         auto result=ocr.read(frame.Get(),size.Get());
+        if(masks){detectSecrets(result.Get(),*masks,w,h,width,height);return AL_MATCH;}
         if(fullText){*fullText=lineText(result.Get());return AL_MATCH;}
         String value;check(result->text(&value.value));
         return alWords(WindowsGetStringRawBuffer(value.value,nullptr),request.value)?AL_MATCH:AL_MISS;
@@ -222,7 +225,8 @@ static int recognizeFile(LPCWSTR path,LPCWSTR tag,bool fallback,std::wstring& te
     try{
         deadline=GetTickCount64()+60000;
         AlRequest request{};
-        if(wcslen(path)>=MAX_PATH)return OCR_NO_FILE;
+        text.clear();
+        if(!path||wcslen(path)>=MAX_PATH||GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES)return OCR_NO_FILE;
         wcscpy_s(request.path,MAX_PATH,path);
         Recognizer ocr;ocr.prepare(tag,fallback);
         return process(request,ocr,tag,&text)==AL_MATCH?0:OCR_FAILED;
@@ -231,6 +235,9 @@ static int recognizeFile(LPCWSTR path,LPCWSTR tag,bool fallback,std::wstring& te
 }
 
 #include "OcrWindow.h"
+#ifdef SHAREY_SCAN
+#include "ScanWorker.h"
+#endif
 
 // Keep at most 96 results in this gallery worker, never on disk. A changed
 // file cannot reuse text from a prior path, even after an atomic replacement.
@@ -282,7 +289,7 @@ static int run(HANDLE in,HANDLE out,LPCWSTR tag){
         if(!WriteFile(out,&result,1,&n,nullptr)||n!=1)return 1;
     }
 }
-static int formatPreview(WCHAR **args){
+static int formatPreview(WCHAR **args,bool suppliedPixels=false){
     WCHAR *end=nullptr;
     auto section=wcstoull(args[2],&end,10);
     if(!section||end==args[2]||*end)return 2;
@@ -295,13 +302,22 @@ static int formatPreview(WCHAR **args){
     }
     output::Settings opt{p[0],p[1],p[2],p[3],p[4],p[5]};
     WCHAR photo[MAX_PATH];
-    DWORD n=GetModuleFileNameW(nullptr,photo,MAX_PATH);
-    if(!n||n>=MAX_PATH||!PathRemoveFileSpecW(photo)||!PathAppendW(photo,L"Example.jpg"))return 3;
+    if(!suppliedPixels){
+        DWORD n=GetModuleFileNameW(nullptr,photo,MAX_PATH);
+        if(!n||n>=MAX_PATH||!PathRemoveFileSpecW(photo)||!PathAppendW(photo,L"Example.jpg"))return 3;
+    }
     HMODULE dll=LoadLibraryExW(L"ImageExport.dll",nullptr,LOAD_LIBRARY_SEARCH_APPLICATION_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
     if(!dll)return 4;
-    using Preview=int (*)(HANDLE,LPCWSTR,const output::Settings*);
-    auto run=reinterpret_cast<Preview>(GetProcAddress(dll,"imagePreview"));
-    int result=run?run(reinterpret_cast<HANDLE>(section),photo,&opt):5;
+    int result=5;
+    if(suppliedPixels){
+        using Preview=int (*)(HANDLE,const output::Settings*);
+        auto run=reinterpret_cast<Preview>(GetProcAddress(dll,"imagePreviewPixels"));
+        if(run)result=run(reinterpret_cast<HANDLE>(section),&opt);
+    }else{
+        using Preview=int (*)(HANDLE,LPCWSTR,const output::Settings*);
+        auto run=reinterpret_cast<Preview>(GetProcAddress(dll,"imagePreview"));
+        if(run)result=run(reinterpret_cast<HANDLE>(section),photo,&opt);
+    }
     FreeLibrary(dll);
     return result;
 }
@@ -327,18 +343,29 @@ static int copyMappedText(HANDLE pipe,LPCWSTR tag){
     int status=copyText(owner,text,&data.sequence);
     DestroyWindow(owner);return status;
 }
+#ifdef SHAREY_VIEW
+#include "Viewer.h"
+#endif
 static int dispatch(int argc,WCHAR **argv){
     if(argc==10&&!wcscmp(argv[1],L"--format-preview"))return formatPreview(argv);
     if(argc!=5)return 1;
+#ifndef PREVIEW_SHIPPING
     if(!wcscmp(argv[1],L"--ocr-test")){
         std::wstring text;
         int error=recognizeFile(argv[2],argv[3],true,text);
         if(error)return 3;
         return FindStringOrdinal(FIND_FROMSTART,text.c_str(),-1,argv[4],-1,TRUE)<0?4:0;
     }
+#endif
     HANDLE input=reinterpret_cast<HANDLE>(wcstoull(argv[2],nullptr,10));
     HANDLE output=reinterpret_cast<HANDLE>(wcstoull(argv[3],nullptr,10));
     if(GetFileType(input)!=FILE_TYPE_PIPE||GetFileType(output)!=FILE_TYPE_PIPE)return 1;
+#ifdef SHAREY_SCAN
+    if(!wcscmp(argv[1],L"--scan-area"))return runScan(input,argv[4]);
+#endif
+#ifdef SHAREY_VIEW
+    if(!wcscmp(argv[1],L"--view"))return view::runViewer(input,output,argv[4]);
+#endif
     if(!wcscmp(argv[1],L"--gallery-job"))return run(input,output,argv[4]);
     if(!wcscmp(argv[1],L"--ocr-pixels"))return copyMappedText(input,argv[4]);
     bool preview=!wcscmp(argv[1],L"--ocr");

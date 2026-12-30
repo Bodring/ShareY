@@ -100,9 +100,7 @@ static void fitMarkText(Mark*m){
 static void removeSelected(HWND w){
     if(!recordBatch(ed.pick.mask,FALSE,TRUE))return;
     MarkDelta *d=lastChange();setFocusMark(w,0);
-    for(int j=d->count-1;j>=0;j--){
-        Mark old;popMark(d->items[j].pos,&old);releaseMark(&old);
-    }
+    for(int j=d->count-1;j>=0;j--)popMark(d->items[j].pos,&d->items[j].m);
     finishChange();
 }
 static void enterText(Mark*m){
@@ -203,7 +201,7 @@ static void *pasteImage(HWND w,int *width,int *height){
     CloseClipboard();return image;
 }
 static BOOL imageAt(HWND w,POINT p,BOOL paste){
-    if(ed.n>=MAX_MARKS||ed.imageN>=64||!studioPrepare()||!startPaint())return FALSE;
+    if(ed.n>=MAX_MARKS||!canAddImage()||!studioPrepare()||!startPaint())return FALSE;
     int width=0,height=0;void*data=NULL;
     if(paste){
         data=pasteImage(w,&width,&height);
@@ -218,12 +216,14 @@ static BOOL imageAt(HWND w,POINT p,BOOL paste){
         if(!chosen)return FALSE;
         data=ed.file(path,&width,&height);
     }
-    if(!data||width<1||height<1||ed.imageBytes+(UINT64)width*height*4>128ull*1024*1024){
+    if(!data||width<1||height<1||ed.n>=MAX_MARKS||!canAddImage()||
+       ed.imageBytes+(UINT64)width*height*4>128ull*1024*1024){
         if(data)ed.freeImage(data);
         studioNotice(currentLanguage?L"Cannot add this image":L"Не удалось добавить изображение");return FALSE;
     }
     if(!recordDelta(ed.n,TRUE,FALSE)){ed.freeImage(data);return FALSE;}
     ed.imageBytes+=(UINT64)width*height*4;
+    ed.imageSize[ed.imageN]=(SIZE){width,height};
     ed.images[ed.imageN++]=data;
     RECT r=shot.review?selectionRect():lb.desktop;
     double factor=min(1.,min((r.right-r.left)/(double)width,(r.bottom-r.top)/(double)height));
@@ -278,7 +278,12 @@ static void styleApplied(MarkStyle before){
 }
 static BOOL propsMouse(HWND w,UINT msg,POINT p,int wheel){
     if(!inStudio()||ed.action||lb.press||shot.grip||(shot.down&&!shot.review))return FALSE;
-    if(msg==WM_LBUTTONDOWN||msg==WM_MOUSEWHEEL)ed.hexEdit=FALSE;
+    if((msg==WM_LBUTTONDOWN||msg==WM_MOUSEWHEEL)&&ed.hexEdit){
+        ed.hexEdit=FALSE;
+        if(mbp.focus==MBP_HEX&&(!*mbp.input||!mbCommitInput(activeStyle()))){
+            *activeStyle()=ed.hexOriginal;dirtyMark(focusedMark());
+        }else styleApplied(ed.hexOriginal);
+    }
     MarkStyle before=*activeStyle();
     BOOL handled=markBarMouse(w,msg,p,wheel,activeStyle());
     if(handled){

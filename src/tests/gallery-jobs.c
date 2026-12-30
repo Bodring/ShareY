@@ -129,11 +129,17 @@ int wmain(int argc,WCHAR **argv){
     expireDays=30;CHECK(!alEligible(&r,later)&&alEligible(&r,r.saved+30*AL_DAY));
     expireDays=90;CHECK(!alEligible(&r,r.saved+89*AL_DAY)&&alEligible(&r,r.saved+90*AL_DAY));expireDays=7;
     AlWorker prefs={0};prefs.heap=HeapCreate(0,0,0);
+    CHECK(alPrefsFile(&prefs,FALSE)&&prefs.prefs.stamp.present);
     AlMark *fav=alMark(&prefs,path,TRUE);CHECK(fav);fav->mask=1;
     CHECK(alPrefsFile(&prefs,TRUE)&&!alEligible(&r,later));fav->mask=0;CHECK(alPrefsFile(&prefs,TRUE));
     WCHAR index[MAX_PATH];CHECK(PathCombineW(index,dataDir,L"gallery-v1.txt"));
     FILE *broken=_wfopen(index,L"wb");CHECK(broken);fputs("broken",broken);fclose(broken);
-    CHECK(!alEligible(&r,later)&&alPrefsFile(&prefs,TRUE));
+    CHECK(!alEligible(&r,later)&&!alPrefsFile(&prefs,TRUE));
+    WIN32_FILE_ATTRIBUTE_DATA remaining;
+    CHECK(GetFileAttributesExW(index,GetFileExInfoStandard,&remaining)&&remaining.nFileSizeLow==6);
+    // Restore the precise bound bytes for the independent identity checks.
+    FILE *clean=_wfopen(index,L"wt, ccs=UTF-8");CHECK(clean);
+    CHECK(fwprintf(clean,L"ShareY.Gallery.1\n")>0&&fclose(clean)==0&&alEligible(&r,later));
     HeapDestroy(prefs.heap);
     AlRecord dummy;
     CHECK(GetFullPathNameW(L"shots\\movie.mp4",MAX_PATH,other,NULL)&&!alIdentify(other,&dummy));

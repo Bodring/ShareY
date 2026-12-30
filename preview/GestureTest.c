@@ -1,0 +1,182 @@
+// Reuse the editor's synthetic surface, simulated modifiers and private clipboard.
+#define wmain originalFixtureMain
+#include "tests/editor.c"
+#undef wmain
+
+static void releaseRules(void){
+    scene();fixture.cmd=SY_REGION;fixture.tool=1;
+    for(int fast=0;fast<2;fast++)for(int once=0;once<2;once++)
+    for(int markup=0;markup<2;markup++)for(int text=0;text<2;text++){
+        cfg.v[QUICK]=fast;cfg.spaceText=text;
+        pvOnceQuick=once;shot.forceEdit=markup;
+        int effective=(fast||once)&&!markup;
+        CHECK(!!autoCompleteShot()==effective);
+        for(int ctrl=0;ctrl<2;ctrl++){
+            modifiers=ctrl?MOD_CONTROL:0;
+            CHECK(!textAtRelease()&&!!finishOnRelease()==effective);
+            modifiers|=0x4000; // the testKey substitute maps this bit to Space
+            int expected=ctrl!=(effective&&text);
+            CHECK(!!textAtRelease()==expected&&!!finishOnRelease()==expected);
+        }
+        CHECK(cfg.v[QUICK]==fast&&cfg.spaceText==text);
+    }
+    fixture.cmd=MULTI_REGION;CHECK(!textAtRelease());
+    fixture.cmd=SCROLL_REGION;CHECK(!textAtRelease());
+    modifiers=0;fixture.cmd=SY_REGION;pvOnceQuick=shot.forceEdit=cfg.spaceText=0;
+    cfg.v[QUICK]=1;
+    puts("S09-01 S09-07 S21-04: quick mode, forced edit, one-shot preference, both Space policies and Ctrl inversion OK");
+    for(int r=0;r<=4;r++)for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2){
+        POINT a={190,220},b={190+x*123,220+y*175};
+        POINT c=fitRatio(a,b,r);
+        if(!r){CHECK(c.x==b.x&&c.y==b.y);continue;}
+        int dx=(c.x-a.x)*x,dy=(c.y-a.y)*y;
+        CHECK(dx>0&&dy>0&&dx<=123&&dy<=175&&dx*ratios[r].y==dy*ratios[r].x);
+    }
+    fixture.left=-W;fixture.top=-220;
+    POINT edge=framePoint((POINT){-1,H-221});CHECK(edge.x==W&&edge.y==H);
+    fixture.left=fixture.top=0;
+    puts("S09-02: free, 1:1, 4:3, 16:9, 9:16 in four directions and last pixel of negative-origin display OK");
+}
+static void panels(void){
+    scene();fixture.cmd=SY_REGION;fixture.tool=1;cfg.v[QUICK]=1;
+    RECT work={0,0,1500,930};
+    int layouts=0;
+    for(int scale=75;scale<=200;scale+=25)for(int compact=0;compact<=1;compact++)
+    for(int review=0;review<=1;review++)for(int buttons=0;buttons<=3;buttons++){
+        cfg.v[COMPACT]=compact;cfg.v[FRAME_BUTTONS]=buttons;shot.review=review;
+        endLaunchBar();lb.count=22;
+        for(int i=0;i<lb.count;i++)lb.order[i]=i+1;
+        arrangeLaunchBar(work,scale);
+        int expected=buttons?buttons:review?3:0;
+        CHECK(lb.visible&&lb.step==MulDiv(compact?28:40,scale,100));
+        CHECK(!IsRectEmpty(&lb.key[LB_OK])==!!(expected&1));
+        CHECK(!IsRectEmpty(&lb.key[LB_CANCEL])==!!(expected&2));
+        CHECK(lb.box.left>=0&&lb.box.right<=work.right&&lb.box.bottom<=work.bottom);
+        for(int id=1;id<=22;id++){
+            RECT r=lb.key[id];
+            CHECK(!IsRectEmpty(&r)&&r.left>=lb.box.left&&r.right<=lb.box.right&&r.bottom<=lb.box.bottom);
+            CHECK(barHit((POINT){(r.left+r.right)/2,(r.top+r.bottom)/2})==id);
+        }
+        layouts++;
+    }
+    printf("S09-08 S09-10: %d valid layouts, all 22 tools, compact/normal, four modes, quick and review, 75-200%% OK\n",layouts);
+    cfg.v[FRAME_BUTTONS]=3;cfg.v[COMPACT]=0;shot.review=TRUE;
+    shot.start=(POINT){200,0};shot.last=(POINT){1350,160};
+    for(int manual=0;manual<2;manual++)for(int automatic=0;automatic<2;automatic++){
+        endLaunchBar();lb.count=1;lb.order[0]=1;arrangeLaunchBar(work,100);
+        cfg.autoBar=automatic;lb.manual=manual;
+        RECT old=lb.box,key=lb.key[LB_OK],intersection;
+        RECT area=selectionRect();CHECK(IntersectRect(&intersection,&area,&old));
+        redrawBarConfirm(NULL);
+        if(!manual&&automatic){
+            CHECK(lb.box.top>area.bottom&&!IntersectRect(&intersection,&area,&lb.box));
+            CHECK(lb.key[LB_OK].top-key.top==lb.box.top-old.top);
+        }else CHECK(EqualRect(&old,&lb.box)&&EqualRect(&key,&lb.key[LB_OK]));
+    }
+    puts("S09-09: automatic relocation avoids selection, manual placement and disabled state take precedence OK");
+    cfg.v[SCALE]=150;cfg.v[TOOLBAR]=90;
+    for(int linked=0;linked<2;linked++){
+        cfg.v[TOOLBAR_LINKED]=linked;beginLaunchBar();
+        CHECK(lb.visible&&lb.layoutScale==(linked?150:90));
+    }
+    fixture.cmd=SCROLL_REGION;fixture.tool=14;beginLaunchBar();
+    CHECK(lb.count==1&&lb.order[0]==1&&fixture.tool==1&&IsRectEmpty(&lb.key[LB_UNDO]));
+    fixture.cmd=SY_REGION;cfg.v[SCALE]=cfg.v[TOOLBAR]=100;
+    endLaunchBar();
+    puts("S09-11 S13-05: linked and independent scales, scrolling locks rectangular selection and omits annotation history OK");
+}
+static void richText(void){
+    for(int t=10;t<=11;t++){
+        scene();Mark *m=shape(t,210,155,92,42);
+        CHECK(m&&ed.text);
+        changeText(L"Первая");
+        CHECK(textInput(NULL,WM_CHAR,L' '));changeText(L"строка");
+        modifiers=MOD_SHIFT;CHECK(textInput(NULL,WM_KEYDOWN,VK_RETURN)&&ed.text);modifiers=0;
+        changeText(L"下一行");
+        CHECK(textInput(NULL,WM_KEYDOWN,VK_RETURN)&&!ed.text);
+        CHECK(m->text&&!wcscmp(m->text,L"Первая строка\n下一行"));
+        CHECK(recordDelta(ed.pick.focus-1,FALSE,FALSE));enterText(m);changeText(L"discard");
+        CHECK(textInput(NULL,WM_KEYDOWN,VK_ESCAPE)&&!ed.text);
+        CHECK(ed.n==1&&ed.list[0].text&&!wcscmp(ed.list[0].text,L"Первая строка\n下一行"));
+    }
+    puts("S20-05 S21-06: text and callout, Unicode with space, Shift+Enter, commit and Esc restore OK");
+    scene();Mark *src=shape(5,65,92,88,40);
+    src->style.stroke=RGB(18,113,247);shortcut(MOD_CONTROL|MOD_ALT,'C');CHECK(ed.hasSample);
+    Mark *dst=shape(5,300,140,116,52);dst->style.stroke=RGB(177,103,1);
+    POINT a=dst->a,b=dst->b;
+    shortcut(MOD_CONTROL|MOD_ALT,'V');
+    CHECK(dst->style.stroke==RGB(18,113,247)&&dst->a.x==a.x&&dst->a.y==a.y&&dst->b.x==b.x&&dst->b.y==b.y);
+    shortcut(MOD_CONTROL,'Z');CHECK(ed.list[1].style.stroke==RGB(177,103,1));
+    shortcut(MOD_CONTROL,'Y');CHECK(ed.list[1].style.stroke==RGB(18,113,247));
+    puts("S20-21: copy and paste style preserve geometry, undo and redo OK");
+}
+static void clickEndpoint(void){
+    RECT button=mbp.key[MBP_HEAD];
+    POINT p={(button.left+button.right)/2,(button.top+button.bottom)/2};
+    CHECK(!IsRectEmpty(&button)&&mbHit(p)==MBP_HEAD);
+    CHECK(propsMouse(NULL,WM_LBUTTONDOWN,p,0)&&propsMouse(NULL,WM_LBUTTONUP,p,0));
+    CHECK(!mbp.pressed&&!mbp.menu);
+}
+static void endpoints(void){
+    scene();shortcut(MOD_SHIFT,'A');CHECK(studioTool()==7&&mbp.tool==7);
+    MarkStyle before=*activeStyle();activeStyle()->width=5;styleApplied(before);
+    clickEndpoint();CHECK(studioTool()==8&&mbp.tool==8);
+    before=*activeStyle();activeStyle()->width=9;styleApplied(before);
+    clickEndpoint();CHECK(studioTool()==7&&activeStyle()->width==5);
+    shortcut(0,'A');CHECK(studioTool()==8&&activeStyle()->width==9);
+    Mark *m=shape(8,100,120,210,145);
+    POINT a=m->a,b=m->b;
+    studioChoose(NULL,4);setFocusMark(NULL,1);
+    CHECK(makeScratch(&other,lb.desktop,NULL));memcpy(other.c.pixels,pixels(),sizeof(source));
+    clickEndpoint();
+    CHECK(ed.list[0].tool==7&&ed.list[0].style.width==9&&studioTool()==4);
+    CHECK(ed.list[0].a.x==a.x&&ed.list[0].a.y==a.y&&ed.list[0].b.x==b.x&&ed.list[0].b.y==b.y);
+    CHECK(memcmp(other.c.pixels,pixels(),sizeof(source))&&ed.style[7].width==5&&ed.style[8].width==9);
+    undoMark(NULL,FALSE);CHECK(ed.list[0].tool==8&&!memcmp(other.c.pixels,pixels(),sizeof(source)));
+    undoMark(NULL,TRUE);CHECK(ed.list[0].tool==7&&mbp.tool==7);
+    clickEndpoint();CHECK(ed.list[0].tool==8&&!memcmp(other.c.pixels,pixels(),sizeof(source)));
+    ed.list[0].locked=TRUE;int cursor=ed.cursor;
+    clickEndpoint();CHECK(ed.list[0].tool==8&&ed.cursor==cursor);
+    puts("S20-04: Line and Arrow with independent width, endpoint toggle, locked layer, unchanged geometry and pixel-identical undo OK");
+}
+static void panCanvas(void){
+    scene();fixture.cmd=SY_REGION;fixture.phase=PRESENTED;
+    POINT start={360,244},dragged={240,184},outside={-9999,19999};
+    modifiers=0x4000;
+    CHECK(!pvPanInput(NULL,WM_LBUTTONDOWN,start));
+    shot.review=shot.down=TRUE;
+    shot.start=(POINT){120,100};shot.last=(POINT){670,390};
+    CHECK(spaceReadsArea()&&!pvPanInput(NULL,WM_LBUTTONDOWN,start));
+    RECT crop=selectionRect();int percent=currentPercent(),cursor=ed.cursor;
+    changeView(NULL,3,start,0,0);
+    POINT origin=ed.pan;
+    CHECK(pvCanPan()&&!spaceReadsArea());
+    ed.text=TRUE;CHECK(!pvPanInput(NULL,WM_LBUTTONDOWN,start));ed.text=FALSE;
+    modifiers|=MOD_CONTROL;CHECK(!pvPanInput(NULL,WM_LBUTTONDOWN,start));modifiers=0x4000;
+    CHECK(pvPanInput(NULL,WM_LBUTTONDOWN,start));
+    CHECK(pvPanInput(NULL,WM_MOUSEMOVE,dragged)&&ed.pan.x==origin.x+40&&ed.pan.y==origin.y+20);
+    CHECK(pvPanInput(NULL,WM_MOUSEMOVE,outside)&&ed.pan.x==W-W/3&&ed.pan.y==0);
+    CHECK(pvPanInput(NULL,WM_MOUSEMOVE,dragged)&&ed.pan.x==origin.x+40&&ed.pan.y==origin.y+20);
+    pvPanUndo(NULL);CHECK(pvPanInput(NULL,WM_LBUTTONUP,dragged)&&!ed.dragView);
+    CHECK(ed.pan.x==origin.x&&ed.pan.y==origin.y&&ed.cursor==cursor&&currentPercent()==percent);
+    RECT after=selectionRect();CHECK(EqualRect(&crop,&after));
+    EditorShortcut rows[32];
+    int count=editorShortcuts(rows);BOOL hint=FALSE;
+    CHECK(count>0&&count<=32);
+    for(int i=0;i<count;i++)if(!wcscmp(rows[i].key,L"Space")&&!wcscmp(rows[i].label,pvPanLabel()))hint=TRUE;
+    CHECK(hint);
+    shortcut(MOD_CONTROL,'0');CHECK(!pvCanPan()&&spaceReadsArea());
+    shot.down=shot.review=FALSE;projectView=(RECT){0,0,520,390};modifiers=0x4000;
+    CHECK(pvCanPan()&&pvPanInput(NULL,WM_LBUTTONDOWN,start));modifiers=0;
+    CHECK(pvPanInput(NULL,WM_LBUTTONUP,dragged)&&!ed.dragView);
+    CHECK(ed.pan.x==120&&ed.pan.y==60&&ed.cursor==cursor&&currentPercent()==percent&&!ed.modified);
+    projectView=(RECT){0};
+    puts("S21-07: Space+drag at 3x, edge clamping, Esc undo, F1, 1x frame OCR and project panning preserve crop, history and export size OK");
+}
+int wmain(void){
+    testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
+    for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
+    releaseRules();panels();richText();endpoints();panCanvas();
+    studioEnd();dropScratch(&result);dropScratch(&other);
+    return 0;
+}

@@ -30,9 +30,8 @@ static void pickedString(COLORREF c,int format,WCHAR text[PICKED_TEXT]){
     }else if(format==1)StringCchPrintfW(text,PICKED_TEXT,L"rgb(%d, %d, %d)",r,g,b);
     else StringCchPrintfW(text,PICKED_TEXT,L"#%02X%02X%02X",r,g,b);
 }
-static BOOL copyFormattedColor(HWND w,COLORREF c,int format){
-    if(testing||c==CLR_INVALID)return FALSE;
-    WCHAR text[PICKED_TEXT];pickedString(c,format,text);
+static BOOL copyNativeTextAt(HWND w,LPCWSTR text,BOOL guard,DWORD sequence){
+    if(testing||!w||!text||!*text)return FALSE;
     size_t size=(wcslen(text)+1)*sizeof(WCHAR);
     HGLOBAL mem=GlobalAlloc(GMEM_MOVEABLE,size);
     if(!mem)return FALSE;
@@ -41,11 +40,17 @@ static BOOL copyFormattedColor(HWND w,COLORREF c,int format){
     CopyMemory(bytes,text,size);GlobalUnlock(mem);
     BOOL ok=FALSE;
     if(OpenClipboard(w)){
-        if(EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,mem))ok=TRUE;
+        if((!guard||GetClipboardSequenceNumber()==sequence)&&EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,mem))ok=TRUE;
         CloseClipboard();
     }
     if(!ok)GlobalFree(mem);
     return ok;
+}
+static BOOL copyNativeText(HWND w,LPCWSTR text){return copyNativeTextAt(w,text,FALSE,0);}
+static BOOL copyFormattedColor(HWND w,COLORREF c,int format){
+    if(c==CLR_INVALID)return FALSE;
+    WCHAR text[PICKED_TEXT];pickedString(c,format,text);
+    return copyNativeText(w,text);
 }
 // Appearance dialogs advertise HEX explicitly. Keep them independent.
 static BOOL copyPickedColor(HWND w,COLORREF c){return copyFormattedColor(w,c,0);}
@@ -102,8 +107,11 @@ static void finishPicker(HWND w){
     updatePicker(w);COLORREF c=colorPick.color;
     BOOL ok=copyFormattedColor(w,c,cfg.hdr.format);
     DestroyWindow(w);
-    if(ok){rememberPickedColor(c);hdrHistoryChanged();playActionSound();}
-    else report(trayWnd,T(42));
+    if(ok){
+        WCHAR value[PICKED_TEXT];pickedString(c,cfg.hdr.format,value);
+        rememberPickedColor(c);hdrHistoryChanged();playActionSound();
+        feedback(noticeWord(NT_COLOR),value,2,FALSE);
+    }else feedback(T(42),noticeWord(NT_RETRY),-1,TRUE);
 }
 static LRESULT CALLBACK pickerProc(HWND w,UINT msg,WPARAM a,LPARAM b){
     switch(msg){

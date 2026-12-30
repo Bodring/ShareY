@@ -34,9 +34,17 @@ static void policy(){
     assert(!valid({0,INT32_MAX,32,32}));
     assert(!valid({0,0,0,1}));
     assert(!syScreenFrameBytes(8193,8192));
+    assert(syScreenRectBytes(-8192,-2048,0,6144)==256u*1024*1024);
+    assert(!syScreenRectBytes(INT32_MIN,-1,INT32_MAX,1));
+    assert(!syScreenRectBytes(INT32_MAX,0,INT32_MIN,2));
+    assert(!syScreenRectBytes(0,-30000,1,40000));
     Frame out{};
     Box bad{0,0,-1,42};
     assert(screenGrab(&bad,0,0,nullptr,&out)==Invalid&&!out.pixels&&!out.bitmap);
+    out.pixels=&bad;
+    assert(windowRedraw(nullptr,&bad,1,nullptr,&out)==Invalid&&!out.pixels&&!out.bitmap);
+    out.pixels=&bad;
+    assert(screenGrabHdr(&right,0,0,nullptr,&out,nullptr)==Invalid&&!out.pixels&&!out.bitmap);
 }
 
 struct Section {
@@ -124,6 +132,7 @@ int main(){
     constexpr Box full{0,0,161,85},crop{3,6,131,67};
     auto raw=source.select(full,nullptr);
     assert(raw&&GdiFlush());
+    assert(!source.select(full,nullptr)); // No stale selected DIB on accidental reuse.
     for(int y=0;y<full.h;y++)for(int x=0;x<full.w;x++)
         raw[y*full.w+x]=uint32_t((x<<16)|(y<<8)|0x3a);
     DWORD size=syScreenFrameBytes(crop.w,crop.h);
@@ -132,6 +141,7 @@ int main(){
     View reader{MapViewOfFile(section.owned,FILE_MAP_READ,0,0,size)};
     assert(reader.ptr);
     auto empty=[](HDC,Box,uint32_t*){};
+    assert(readFrame(source.dc,crop,nullptr,SRCCOPY,empty,nullptr)==Invalid);
     Frame out{};
     Section small{CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,4096,nullptr)};
     assert(small.owned&&readFrame(source.dc,crop,small.owned,SRCCOPY,empty,&out)==Unavailable&&!out.pixels&&!out.bitmap);

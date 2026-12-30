@@ -1,0 +1,135 @@
+Сначала новые|Newest first|Neueste zuerst|Más recientes primero|Les plus récentes|从新到旧
+Сначала старые|Oldest first|Älteste zuerst|Más antiguas primero|Les plus anciennes|从旧到新
+По имени внутри дня|Name within each day|Name je Tag|Nombre dentro de cada día|Nom au sein de chaque jour|每天按名称排列
+Любая дата|All dates|Alle Daten|Cualquier fecha|Toutes les dates|所有日期
+В избранном пока пусто|No favorites yet|Noch keine Favoriten|Aún no hay favoritos|Aucun favori|暂无收藏
+Подборка пуста|Empty collection|Leere Sammlung|Colección vacía|Collection vide|合集为空
+Файлы не найдены|No files found|Keine Dateien gefunden|No se encontraron archivos|Aucun fichier trouvé|找不到文件
+Нажмите звёздочку на снимке или записи.|Click the star on a capture or recording.|Klicken Sie auf den Stern eines Bildes oder Videos.|Pulsa la estrella de una captura o grabación.|Cliquez sur l’étoile d’une capture ou d’une vidéo.|点击截图或录屏上的星标。
+Выберите файлы в галерее и нажмите «В подборку».|Select files in the gallery and click Add to collection.|Dateien in der Galerie wählen und zur Sammlung hinzufügen.|Selecciona archivos en la galería y pulsa Añadir a colección.|Sélectionnez des fichiers et cliquez sur Ajouter à la collection.|在图库中选择文件，然后点击“添加到合集”。
+Измените название, тип файла или дату.|Try a different name, file type or date.|Anderen Namen, Dateityp oder anderes Datum versuchen.|Prueba otro nombre, tipo de archivo o fecha.|Essayez un autre nom, type ou date.|尝试更改名称、文件类型或日期。
+По имени|By name|Nach Name|Por nombre|Par nom|按名称
+Тип файла|File type|Dateityp|Tipo de archivo|Type de fichier|文件类型
+Сортировка|Sort|Sortieren|Ordenar|Trier|排序
+Добавить в подборку|Add to collection|Zur Sammlung hinzufügen|Añadir a colección|Ajouter à la collection|添加到合集
+В профиле уже 30 подборок.|This profile already has 30 collections.|Dieses Profil enthält bereits 30 Sammlungen.|Este perfil ya tiene 30 colecciones.|Ce profil comporte déjà 30 collections.|此配置已有 30 个合集。
+Переименовать подборку|Rename collection|Sammlung umbenennen|Renombrar colección|Renommer la collection|重命名合集
+Файлов в подборке|Files in collection|Dateien in Sammlung|Archivos en la colección|Fichiers de la collection|合集内文件
+Такое название уже есть.|This name is already in use.|Name bereits vergeben.|El nombre ya existe.|Ce nom existe déjà.|名称已被使用。
+Переместить оригинал|Move original|Original verschieben|Mover original|Déplacer l’original|移动原件
+Переместить оригиналы|Move originals|Originale verschieben|Mover originales|Déplacer les originaux|移动原件
+Открыть в Windows|Open in Windows|In Windows öffnen|Abrir en Windows|Ouvrir dans Windows|在 Windows 中打开
+Открепить снимок|Unpin capture|Bild lösen|Desfijar captura|Détacher la capture|取消置顶
+В корзину|Recycle|In den Papierkorb|A la papelera|À la corbeille|移到回收站
+Воспроизвести|Play|Abspielen|Reproducir|Lire|播放
+Сравнить снимки|Compare captures|Bilder vergleichen|Comparar capturas|Comparer les captures|比较截图
+Показать в хронологии|Show in timeline|In Zeitleiste anzeigen|Mostrar en cronología|Voir dans la chronologie|在时间轴中显示
+Копировать файл|Copy file|Datei kopieren|Copiar archivo|Copier le fichier|复制文件
+Экспортировать копии|Export copies|Kopien exportieren|Exportar copias|Exporter des copies|导出副本
+Выбрано файлов|Files selected|Ausgewählte Dateien|Archivos elegidos|Fichiers sélectionnés|已选文件
+Введите имя файла.|Enter a file name.|Dateinamen eingeben.|Escribe un nombre de archivo.|Saisissez un nom de fichier.|请输入文件名。
+Выберите допустимое для Windows имя.|Enter a valid Windows file name.|Gültigen Windows-Dateinamen eingeben.|Usa un nombre válido para Windows.|Utilisez un nom valide sous Windows.|请输入有效的 Windows 文件名。
+Файл с таким именем уже есть.|A file with this name already exists.|Eine Datei mit diesem Namen existiert bereits.|Ya existe un archivo con ese nombre.|Un fichier du même nom existe déjà.|已存在同名文件。
+Файл будет переименован на диске.|The file will be renamed on disk.|Die Datei wird auf dem Datenträger umbenannt.|El archivo se renombrará en el disco.|Le fichier sera renommé sur le disque.|磁盘上的文件将被重命名。
+Удалить подборку?|Delete this collection?|Sammlung löschen?|¿Eliminar la colección?|Supprimer cette collection ?|删除合集？
+Удалить подборку|Delete collection|Sammlung löschen|Eliminar colección|Supprimer la collection|删除合集
+Подборка удалена. Файлы сохранены.|Collection deleted. Files kept.|Sammlung gelöscht. Dateien erhalten.|Colección eliminada. Archivos conservados.|Collection supprimée. Fichiers conservés.|合集已删除，文件已保留。
+В корзине|In Recycle Bin|Im Papierkorb|En la papelera|Dans la corbeille|已移到回收站
+Галерея занята. Повторите действие чуть позже.|The gallery is busy. Try again shortly.|Die Galerie ist beschäftigt. Versuchen Sie es gleich noch einmal.|La galería está ocupada. Inténtalo de nuevo en un momento.|La galerie est occupée. Réessayez dans un instant.|图库正忙，请稍后重试。
+Файлы от 4 ГиБ останутся на диске.|Files of 4 GiB or more will stay on disk.|Dateien ab 4 GiB bleiben auf dem Datenträger.|Los archivos de 4 GiB o más se quedarán en el disco.|Les fichiers de 4 Gio ou plus resteront sur le disque.|4 GiB 及以上的文件将保留在磁盘上。
+Не удалось переместить файлы в корзину.|Could not move the files to the Recycle Bin.|Die Dateien konnten nicht in den Papierkorb verschoben werden.|No se pudieron mover los archivos a la papelera.|Impossible de déplacer les fichiers vers la corbeille.|无法将文件移到回收站。
+Остались на месте|Unchanged|Unverändert|Sin cambios|Inchangés|未移动
+Переместить файл в корзину?|Move file to Recycle Bin?|Datei in den Papierkorb verschieben?|¿Mover el archivo a la papelera?|Mettre le fichier à la corbeille ?|要将文件移到回收站吗？
+Переместить файлы в корзину?|Move files to Recycle Bin?|Dateien in den Papierkorb verschieben?|¿Mover los archivos a la papelera?|Mettre les fichiers à la corbeille ?|要将这些文件移到回收站吗？
+Подборка|Collection|Sammlung|Colección|Collection|合集
+Добавлено в подборку|Added to collection|Zur Sammlung hinzugefügt|Se añadió a la colección|Ajout à la collection|已添加到合集
+Создана подборка|Created collection|Sammlung erstellt|Colección creada|Collection créée|已创建合集
+Действия с подборкой|Collection actions|Sammlungsaktionen|Acciones de colección|Actions de la collection|合集操作
+Действия с выбранными файлами|Actions for selected files|Aktionen für ausgewählte Dateien|Acciones de archivos seleccionados|Actions sur la sélection|已选文件操作
+Например, Интерфейс|For example, Interface|Zum Beispiel Oberfläche|Por ejemplo, Interfaz|Par exemple, Interface|例如，界面
+История выключена|History is off|Verlauf deaktiviert|Historial desactivado|Historique désactivé|历史记录已关闭
+Галерея не сканирует папки. Файлы остаются на диске.|The gallery is not scanning folders. Your files stay on disk.|Der Ordnerscan ist aus. Dateien bleiben auf dem Datenträger.|La galería no analiza carpetas. Los archivos siguen en el disco.|La galerie n’analyse pas les dossiers. Les fichiers restent sur le disque.|图库不会扫描文件夹，文件仍保存在磁盘上。
+Включить историю|Enable history|Verlauf aktivieren|Activar historial|Activer l’historique|开启历史记录
+Папка недоступна|Folder unavailable|Ordner nicht verfügbar|Carpeta no disponible|Dossier inaccessible|文件夹不可用
+Проверить расположение|Check location|Pfad prüfen|Verificar ubicación|Vérifier l’emplacement|检查位置
+Подборок пока нет|No collections yet|Noch keine Sammlungen|Aún no hay colecciones|Aucune collection|暂无合集
+Объединяйте снимки и записи в подборки. Файлы останутся на своих местах.|Group captures and recordings without moving the files.|Bilder und Videos gruppieren, ohne die Dateien zu verschieben.|Agrupa capturas y grabaciones sin mover los archivos.|Regroupez captures et vidéos sans déplacer les fichiers.|将截图和录屏整理到合集中，文件位置不变。
+Создать подборку|Create collection|Sammlung erstellen|Crear colección|Créer une collection|创建合集
+Здесь будут снимки и записи|Captures and recordings will appear here|Hier erscheinen Bilder und Videos|Aquí verás capturas y grabaciones|Vos captures et vidéos apparaîtront ici|截图和录屏将显示在这里
+Preview использует отдельную папку. Можно сделать первый снимок или выбрать папку с готовыми файлами.|Preview uses its own folder. Take a capture or add a folder with existing files.|Preview nutzt einen eigenen Ordner. Machen Sie eine Aufnahme oder fügen Sie einen Ordner hinzu.|Preview usa una carpeta propia. Haz una captura o añade una carpeta con archivos.|Preview utilise son propre dossier. Faites une capture ou ajoutez un dossier existant.|预览版使用独立文件夹。可以进行截图或添加已有的文件夹。
+Новая подборка|New collection|Neue Sammlung|Nueva colección|Nouvelle collection|新建合集
+К дате|Go to date|Zum Datum|Ir a fecha|Aller à la date|跳转到日期
+Файлы останутся на диске и в других подборках.|Files will remain on disk and in other collections.|Dateien bleiben auf dem Datenträger und in anderen Sammlungen.|Los archivos se conservarán en el disco y en otras colecciones.|Les fichiers seront conservés sur le disque et dans les autres collections.|文件将保留在磁盘和其他合集中。
+Файлов выбрано|Selected files|Gewählte Dateien|Archivos seleccionados|Fichiers sélectionnés|所选文件
+Ещё файлов|More files|Weitere Dateien|Más archivos|Autres fichiers|更多文件
+Это оригиналы на диске. Если корзина недоступна, файл останется на месте.|These are the original files. If the Recycle Bin is unavailable, the files will stay in place.|Dies sind Originaldateien. Ist der Papierkorb nicht verfügbar, bleiben sie an ihrem Ort.|Son los archivos originales. Si la papelera no está disponible, no se moverán.|Ce sont les originaux. Si la corbeille est indisponible, les fichiers resteront en place.|这些是原始文件。如果回收站不可用，文件将留在原处。
+снимок|capture|Aufnahme|captura|capture|张截图
+снимка|captures|Aufnahmen|capturas|captures|张截图
+запись|recording|Video|grabación|vidéo|个录屏
+записей|recordings|Videos|grabaciones|vidéos|个录屏
+Приложения|Apps|Programme|Aplicaciones|Applications|应用
+Выбрать приложение по имени файла|Choose app by file name|App nach Dateinamen auswählen|Elegir aplicación por nombre de archivo|Choisir l’application par nom de fichier|按文件名选择应用
+Перейти к дате|Jump to date|Zum Datum springen|Ir a la fecha|Aller à la date|跳转到日期
+Группы приложений|App groups|App-Gruppen|Grupos de aplicaciones|Groupes d’applications|应用分组
+Предыдущий месяц|Previous month|Voriger Monat|Mes anterior|Mois précédent|上个月
+Месяц|Month|Monat|Mes|Mois|月份
+Следующий месяц|Next month|Nächster Monat|Mes siguiente|Mois suivant|下个月
+К последней дате|Latest date|Neuestes Datum|Última fecha|Date la plus récente|最新日期
+Предыдущий год|Previous year|Vorjahr|Año anterior|Année précédente|上一年
+Следующий год|Next year|Folgejahr|Año siguiente|Année suivante|下一年
+Вернуть хронологию|Show timeline|Zur Zeitleiste|Volver a cronología|Revenir à la chronologie|返回时间轴
+Нет снимков для поиска|No captures to search|Keine Aufnahmen für die Suche|No hay capturas que buscar|Aucune capture à rechercher|没有可搜索的截图
+Не все папки доступны|Some folders unavailable|Einige Ordner nicht verfügbar|Algunas carpetas no disponibles|Certains dossiers sont inaccessibles|部分文件夹不可用
+Показаны последние 50 000 файлов. Поиск работает в пределах этого списка.|Search covers the latest 50,000 files shown.|Suche in den letzten 50.000 angezeigten Dateien.|Se busca en los últimos 50 000 archivos mostrados.|La recherche porte sur les 50 000 derniers fichiers affichés.|仅显示并搜索最近的 50,000 个文件。
+Не удалось прочитать снимки. Проверьте языки OCR в Windows.|Cannot read captures. Check Windows OCR languages.|Bilder nicht lesbar. Windows-OCR-Sprachen prüfen.|No se pudieron leer las capturas. Comprueba los idiomas OCR de Windows.|Lecture impossible. Vérifiez les langues OCR dans Windows.|无法读取截图。请检查 Windows OCR 语言。
+Поиск остановлен|Search stopped|Suche gestoppt|Búsqueda detenida|Recherche arrêtée|已停止搜索
+Совпадений в тексте|Text matches|Texttreffer|Coincidencias de texto|Résultats dans le texte|文字匹配
+Пропущено|Skipped|Übersprungen|Omitidos|Ignorés|已跳过
+Только по имени|Name only|Nur Name|Solo nombre|Nom seulement|仅名称
+Перемещено|Moved|Verschoben|Movidos|Déplacés|已移动
+Сохранено копий|Copies saved|Gespeicherte Kopien|Copias guardadas|Copies enregistrées|已保存副本
+Перемещение|Moving|Verschieben|Moviendo|Déplacement|正在移动
+Копирование|Copying|Kopieren|Copiando|Copie|正在复制
+Итоги|Summary|Ergebnis|Resumen|Bilan|结果
+Показать|Show|Anzeigen|Mostrar|Afficher|显示
+Расположение снимка в галерее|Location in gallery|Position in Galerie|Ubicación en galería|Emplacement dans la galerie|在图库中的位置
+Вернуться к результатам|Back to results|Zurück zu Treffern|Volver a resultados|Revenir aux résultats|返回结果
+Введите до 259 символов для поиска.|Use up to 259 characters.|Bis zu 259 Zeichen eingeben.|Escribe hasta 259 caracteres.|Saisissez jusqu’à 259 caractères.|最多可输入 259 个字符。
+Формат копий|Copy format|Kopieformat|Formato de copia|Format des copies|副本格式
+Длинная сторона|Long edge|Lange Seite|Lado largo|Côté long|长边
+Копировать в папку|Copy to folder|In Ordner kopieren|Copiar a carpeta|Copier dans un dossier|复制到文件夹
+Пропорции сохраняются|Aspect ratio maintained|Seitenverhältnis bleibt|Se mantienen las proporciones|Proportions conservées|保留宽高比
+Файлы сменят папку и останутся в подборках и избранном. При совпадении имён оба файла останутся на месте.|Files stay in collections and favorites. Files with conflicting names are not moved.|Sammlungen und Favoriten bleiben erhalten. Dateien mit Namenskonflikten bleiben am Ort.|Se conservan colecciones y favoritos. No se moverán archivos con nombres repetidos.|Les collections et favoris sont conservés. Les fichiers de même nom restent en place.|移动后仍保留合集和收藏。遇到同名文件时不移动。
+При совпадении имён к копии добавится номер. Оригиналы останутся на месте.|Copies with conflicting names get a number. Originals stay in place.|Gleichnamige Kopien erhalten eine Nummer. Originale bleiben am Ort.|Los nombres repetidos se numeran. Los originales no se mueven.|Les copies de même nom sont numérotées. Les originaux restent en place.|遇到同名文件时会给副本添加编号，原件保持不变。
+Не удалось переместить|Move failed|Verschieben fehlgeschlagen|Error al mover|Échec du déplacement|移动失败
+Перемещено не всё|Some files were not moved|Nicht alle Dateien verschoben|Faltan archivos por mover|Déplacement partiel|部分文件未移动
+Перемещение завершено|Move complete|Verschieben abgeschlossen|Traslado completo|Déplacement terminé|移动完成
+Перемещение оригиналов|Moving originals|Originale verschieben|Moviendo originales|Déplacement des originaux|正在移动原件
+Ошибка копирования|Copy failed|Kopieren fehlgeschlagen|Error al copiar|Échec de la copie|复制失败
+Копирование остановлено|Copy stopped|Kopieren gestoppt|Copia detenida|Copie arrêtée|已停止复制
+Скопировано не всё|Some files were not copied|Nicht alle Dateien kopiert|Faltan archivos por copiar|Copie partielle|部分文件未复制
+Копирование завершено|Copy complete|Kopieren abgeschlossen|Copia completa|Copie terminée|复制完成
+Копирование файлов|Copying files|Dateien kopieren|Copiando archivos|Copie des fichiers|正在复制文件
+Сохранено|Saved|Gespeichert|Guardado|Enregistré|已保存
+С новым именем|Renamed|Umbenannt|Con otro nombre|Renommés|已重命名
+первые|first|erste|primeros|premiers|前
+Папка будет подключена к галерее вместе с остальными снимками и записями.|The folder will be added to the gallery with your other captures and recordings.|Der Ordner wird zur Galerie hinzugefügt.|La carpeta se añadirá a la galería con las otras capturas y grabaciones.|Le dossier rejoindra les autres captures et vidéos de la galerie.|该文件夹将与其他截图和录屏一起添加到图库。
+Переместить и подключить|Move and add|Verschieben und hinzufügen|Mover y añadir|Déplacer et ajouter|移动并添加
+Дополнительные папки не участвуют в автосохранении и очистке. Файлы в них можно перемещать вручную.|Extra folders are excluded from autosave and cleanup. You can move files manually.|Zusätzliche Ordner sind von automatischem Speichern und Bereinigen ausgenommen. Dateien lassen sich manuell verschieben.|Las carpetas adicionales se excluyen del guardado y limpieza automáticos. Puedes mover archivos a mano.|Les dossiers ajoutés sont exclus de l’enregistrement et du nettoyage automatiques. Le déplacement manuel reste possible.|其他文件夹不参与自动保存和清理，可以手动移动其中的文件。
+В фоне|In background|Im Hintergrund|En segundo plano|En arrière-plan|在后台
+Искать внутри снимков|Search inside captures|In Bildern suchen|Buscar en capturas|Chercher dans les captures|搜索截图内容
+Не удалось прочитать подборки. Файл оставлен без изменений.|Could not read collections. File unchanged.|Sammlungen nicht lesbar. Datei unverändert.|No se pudieron leer las colecciones. Archivo intacto.|Collections illisibles. Fichier inchangé.|无法读取合集，文件未更改。
+Дополнительных папок|Extra folders|Weitere Ordner|Carpetas extra|Dossiers ajoutés|额外文件夹
+В корзину через|Recycle after|In Papierkorb nach|A la papelera tras|À la corbeille après|移到回收站的天数
+дн.|days|Tagen|días|jours|天
+избранное защищено|favorites protected|Favoriten geschützt|favoritos protegidos|favoris protégés|收藏已保护
+Бессрочно|Forever|Unbegrenzt|Siempre|Indéfiniment|永久
+7 дней|7 days|7 Tage|7 días|7 jours|7 天
+30 дней|30 days|30 Tage|30 días|30 jours|30 天
+90 дней|90 days|90 Tage|90 días|90 jours|90 天
+Срок хранения|Retention|Aufbewahrung|Retención|Conservation|保留时间
+Автоматическая очистка отключена.|Automatic cleanup is off.|Automatische Bereinigung aus.|Limpieza automática desactivada.|Nettoyage automatique désactivé.|自动清理已关闭。
+Не удалось прочитать журнал. Очистка недоступна.|Log unavailable. Cleanup is disabled.|Protokoll nicht lesbar. Bereinigung deaktiviert.|El registro no se pudo leer. Limpieza desactivada.|Journal inaccessible. Nettoyage désactivé.|无法读取日志，清理已停用。
+Сейчас подходят|Eligible now|Derzeit geeignet|Aptos ahora|Éligibles|当前符合条件
+В корзину попадут только новые снимки ShareY без изменений. Избранное, видео и файлы из других папок останутся на месте.|Only new, unchanged ShareY captures go to the Recycle Bin. Favorites, videos and files in other folders stay in place.|Nur neue unveränderte ShareY-Bilder kommen in den Papierkorb. Favoriten, Videos und andere Ordner bleiben erhalten.|Solo las nuevas capturas sin cambios irán a la papelera. Se conservan favoritos, vídeos y archivos de otras carpetas.|Seules les nouvelles captures intactes vont à la corbeille. Les favoris, vidéos et autres dossiers sont conservés.|仅将未更改的 ShareY 新截图移到回收站。收藏、视频和其他文件夹中的文件将保留。
+Хранить снимки|Keep captures|Aufnahmen behalten|Guardar capturas|Conserver les captures|保留截图

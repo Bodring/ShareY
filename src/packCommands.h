@@ -154,6 +154,21 @@ static void browsePack(void){
     if(SUCCEEDED(init))CoUninitialize();
 }
 static void packAction(HWND w,int id){
+    if(id==PK_EDITOR||id==PK_BASE){
+        LPCWSTR choices[PK_BUILTINS+1],fields[]={L"EditorIconStyle",L"CustomIconBase"};
+        WCHAR number[16];int values[PK_BUILTINS+1],count=0,active=0;
+        if(id==PK_EDITOR){values[count]=-1;choices[count++]=iconWord(IW_SAME);}
+        for(int i=0;i<PK_BUILTINS;i++){
+            values[count]=builtinPacks[i].mode;choices[count++]=P(builtinPacks[i].title);
+        }
+        int now=id==PK_EDITOR?ip.editor:ip.fallback;
+        for(int k=0;k<count;k++)if(values[k]==now)active=k;
+        int pick=settingMenu(id,choices,count,active);
+        if(pick<0||pick==active)return;
+        StringCchPrintfW(number,16,L"%d",values[pick]);
+        if(!savePackValue(L"UI",fields[id-PK_EDITOR],number)){report(w,T(206));return;}
+        refreshIcons();return;
+    }
     if(id==PK_LABELS){action(w,SIDEBAR_FOLD);return;}
     if(id==PK_COLORS){changePage(9);return;}
     if(id==PK_MORE){changePage(8);return;}

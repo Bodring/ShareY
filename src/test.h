@@ -6,7 +6,12 @@ static void measure(FILE *f,const char *state){
    fflush(f);
 }
 static void previewPixels(int n,const DWORD *pixels,int stride,RECT crop){
-    #ifdef GALLERY_CHECK
+    #if defined(GALLERY_CHECK) || defined(PARITY_CHECK)
+    WCHAR images[1024],id[24];
+    if(GetEnvironmentVariableW(L"SHAREY_TEST_IMAGES",images,1024)>0){
+        StringCchPrintfW(id,24,L",%d,",n);
+        if(!wcsstr(images,id))return;
+    }
     if(GetEnvironmentVariableW(L"SHAREY_SKIP_BMP",NULL,0))return;
     #endif
     if(!testing||!pixels||IsRectEmpty(&crop))return;
@@ -34,7 +39,8 @@ static void preview(int n){
        RECT rr;GetWindowRect(a.w,&rr);MapWindowPoints(NULL,mainWnd,(POINT*)&rr,2);
        int saved=SaveDC(dc);SetViewportOrgEx(dc,rr.left,rr.top,NULL);
        IntersectClipRect(dc,0,0,rr.right-rr.left,rr.bottom-rr.top);
-       SendMessageW(a.w,WM_PRINT,(WPARAM)dc,PRF_CLIENT|PRF_NONCLIENT|PRF_CHILDREN|PRF_ERASEBKGND);
+       WCHAR kind[24];GetClassNameW(a.w,kind,24);
+       SendMessageW(a.w,!lstrcmpiW(kind,L"Edit")?WM_PRINTCLIENT:WM_PRINT,(WPARAM)dc,PRF_CLIENT|PRF_NONCLIENT|PRF_CHILDREN|PRF_ERASEBKGND);
        RestoreDC(dc,saved);
     }
     GdiFlush();
@@ -144,6 +150,10 @@ static int testVisibleProfile(HWND w){
             MSG msg;while(PeekMessageW(&msg,NULL,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
         }while(shot.busy&&testMicros()-testStart<9000000);
         RECT after;GetWindowRect(same,&after);
+        fprintf(log,"busy=%d visible=%d unchanged=%d tab=%d errors=%d [%ld,%ld - %ld,%ld] -> [%ld,%ld - %ld,%ld]\n",
+            !!shot.busy,!!IsWindowVisible(same),mainWnd==same,ui.tab,errors,
+            before.left,before.top,before.right,before.bottom,after.left,after.top,after.right,after.bottom);
+        fflush(log);
         if(shot.busy||!IsWindowVisible(same)||!EqualRect(&before,&after)||mainWnd!=same||ui.tab!=7||errors)return 77;
         fprintf(log,"step %d: visible and stable, tab=7, pid=%lu\n",testStep,shot.pid);fflush(log);
     }
@@ -237,7 +247,7 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
         if(!videoPlace(VIDEO_ID+k,&vx,&vy,&vw,&vh)||!GetDlgItem(mainWnd,VIDEO_ID+k))return 241;
     if(videoPlace(VIDEO_ID+VID_MP4_FPS,&vx,&vy,&vw,&vh))return 242;
     videoAction(mainWnd,VIDEO_MP4_TAB);
-    if(videoPlace(VIDEO_ID+VID_MIC,&vx,&vy,&vw,&vh))return 243;
+    if(!videoPlace(VIDEO_ID+VID_MIC,&vx,&vy,&vw,&vh)||videoPlace(VIDEO_ID+VID_HEVC,&vx,&vy,&vw,&vh))return 243;
     fprintf(f,"MP4 codec, rate, audio and recovery controls OK\n");
     if(images){
         changePage(9);
@@ -275,6 +285,7 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
     if(ui.tab!=7||!GetDlgItem(mainWnd,OPT+HDR))return 14;
     if(!applyPrefs(mainWnd))return 15;
     changePage(1);
+    if(!regionAdvanced)action(mainWnd,REGION_ADVANCED);
     int initialWait=ui.edit.v[WARM_SECONDS],warm=ui.edit.v[KEEP_WARM];
     ui.edit.v[KEEP_WARM]=1;ui.edit.v[WARM_SECONDS]=5;requestSave();readPrefs();
     if(cfg.v[WARM_SECONDS]!=5)return 66;
@@ -345,7 +356,7 @@ static int runTest(HWND w,BOOL withTray,BOOL images){
         LOGFONTW fLabel={0},fSection={0};
         if(!GetObjectW(ui.label,sizeof(fLabel),&fLabel)||!GetObjectW(ui.heading,sizeof(fSection),&fSection))return 170;
         if((cfg.v[HEAD_FACE]==0||(cfg.v[HEAD_FACE]<0&&cfg.v[FACE_OPT]==0)||displayOnly(cfg.v[HEAD_FACE]))&&
-           (fLabel.lfHeight!=-u(13)||fSection.lfHeight!=-u(15)))return 171;
+           (fLabel.lfHeight!=-u(14)||fSection.lfHeight!=-u(15)))return 171;
         int savedStep=cfg.v[PIXEL_STEP],savedTint=cfg.v[ACCENT_TITLES];
         HWND scaleStep=GetDlgItem(mainWnd,PSLIDER);
         action(mainWnd,OPT+ACCENT_TITLES);

@@ -47,7 +47,8 @@ typedef struct {
     int hot,down,dpi,queued;
     POINT start;
     RECT box[CARD_CLOSE+1];
-    ULONGLONG deadline,remaining;
+    ULONGLONG deadline,remaining,duration;
+    BOOL moving;
 } ShotCard;
 static ShotCard cards[6],*preparing,*published;
 static int cardPx(const ShotCard *c,int v){return MulDiv(v,c->dpi,96);}
@@ -55,10 +56,10 @@ static void cardSchedule(ShotCard *c){
     ULONGLONG now=GetTickCount64();
     if(c->deadline)c->remaining=c->deadline>now?c->deadline-now:1;
     KillTimer(c->w,CARD_DISMISS);c->deadline=0;
-    if(c->pinned||c->over||c->busy||c->down||!c->data->size)return;
-    if(!c->remaining)c->remaining=max(2,cfg.after.seconds)*1000;
+    if(c->pinned||c->over||c->busy||c->down||c->moving||!c->data->size)return;
+    if(!c->remaining)c->duration=c->remaining=max(2,cfg.after.seconds)*1000;
     c->deadline=now+c->remaining;
-    if(!SetTimer(c->w,CARD_DISMISS,(UINT)c->remaining,NULL))PostMessageW(c->w,WM_CLOSE,0,0);
+    if(!SetTimer(c->w,CARD_DISMISS,min(80,(UINT)c->remaining),NULL))PostMessageW(c->w,WM_CLOSE,0,0);
 }
 static LPCWSTR cardLabel(ShotCard *c,int i){
     const int names[]={0,AW_DRAG,AW_MOVE,AW_COPY,AW_SAVE,AW_EDIT,AW_TEXT,c->pinned?AW_UNPIN:AW_PIN,AW_TRASH,AW_CLOSE};
@@ -90,8 +91,20 @@ static void cardFill(HDC dc,RECT r,COLORREF color){
 }
 static void cardPaint(ShotCard *c,HDC dc){
     RECT r;GetClientRect(c->w,&r);
-    COLORREF bg=tone(0),ink=tone(1),accent=tone(2);
+    SurfaceStyle style=surfaceStyle(&cfg);
+    COLORREF bg=style.fill,ink=style.ink,accent=style.accent;
     cardFill(dc,r,c->pinned?accent:mix(bg,ink,24));InflateRect(&r,-1,-1);cardFill(dc,r,bg);
+    // Timer invalidations cover only the progress strip. Paint the strip
+    // first so a tick never resamples a high-resolution screenshot.
+    RECT track={r.left,r.bottom-max(2,cardPx(c,3)),r.right,r.bottom};
+    if(c->duration&&!c->pinned){
+        ULONGLONG now=GetTickCount64(),left=c->deadline?(c->deadline>now?c->deadline-now:0):c->remaining;
+        RECT fill=track;cardFill(dc,track,mix(bg,accent,15));
+        fill.right=fill.left+MulDiv(fill.right-fill.left,(int)min(left,c->duration),(int)c->duration);
+        if(fill.right>fill.left)cardFill(dc,fill,accent);
+        RECT content=r;content.bottom=track.top;
+        if(!RectVisible(dc,&content))return;
+    }
     RECT area=c->box[CARD_IMAGE];
     cardFill(dc,area,mix(bg,ink,8));
     BOOL compact=cfg.after.compact&&!c->over&&!c->pinned&&!c->down&&!c->busy;
@@ -115,7 +128,7 @@ static void cardPaint(ShotCard *c,HDC dc){
         BOOL active=(i==CARD_PIN&&c->pinned),hot=i==c->hot;
         if(active||hot)cardFill(dc,b,mix(bg,accent,i==c->down?36:22));
         SetTextColor(dc,active?accent:ink);
-        if(!keys[i]||!packBlitRaw(dc,roleIndex(keys[i]),-1,(b.left+b.right-side)/2,(b.top+b.bottom-side)/2,side,active?accent:ink,255))
+        if(!keys[i]||!utilityIcon(dc,keys[i],(b.left+b.right-side)/2,(b.top+b.bottom-side)/2,side,active?accent:ink))
             DrawTextW(dc,glyphs[i],-1,&b,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
     }
     SelectObject(dc,old);DeleteObject(symbols);
@@ -138,7 +151,7 @@ static void saveCard(HWND owner,ShotData *p){
         }
         if(!ok)DeleteFileW(temp);
     }
-    if(!ok)report(owner,afterWord(AW_SAVE_FAILED));else playActionSound();
+    if(!ok)report(owner,afterWord(AW_SAVE_FAILED));else{playActionSound();feedback(noticeWord(NT_SAVE),NULL,0,FALSE);}
 }
 static void cardAction(ShotCard *c,int action){
     HWND w=c->w;
@@ -160,7 +173,7 @@ static void cardAction(ShotCard *c,int action){
         UINT64 copied=putShot(trayWnd,p->png,p->size,decodeShot(p,TRUE));
         if(!copied)report(w,afterWord(AW_BUSY));
         else if(!armShotClear((DWORD)copied))report(w,afterWord(AW_TIMER_FAILED));
-        else playActionSound();
+        else{playActionSound();feedback(noticeWord(NT_COPY),NULL,-1,FALSE);}
     }else if(action==CARD_TRASH&&c->file.path[0]&&!testing){
         AlRecord original=c->file;
         WCHAR question[MAX_PATH+120];
@@ -200,8 +213,16 @@ static LRESULT CALLBACK cardProc(HWND w,UINT msg,WPARAM a,LPARAM b){
     }
     case WM_TIMER:
         if(a==CARD_CLICK){KillTimer(w,CARD_CLICK);if(!c->busy)cardAction(c,CARD_EDIT);return 0;}
-        if(a==CARD_DISMISS&&c->deadline&&GetTickCount64()>=c->deadline)DestroyWindow(w);
+        if(a==CARD_DISMISS&&c->deadline){
+            if(GetTickCount64()>=c->deadline)DestroyWindow(w);
+            else{
+                RECT r;GetClientRect(w,&r);r.top=r.bottom-1-max(2,cardPx(c,3));
+                InvalidateRect(w,&r,FALSE);
+            }
+        }
         return 0;
+    case WM_ENTERSIZEMOVE:case WM_EXITSIZEMOVE:
+        c->moving=msg==WM_ENTERSIZEMOVE;cardSchedule(c);return 0;
     case WM_LBUTTONDBLCLK:
         if(!c->busy&&cardHit(c,pt)==CARD_IMAGE){
             static const int commands[]={CARD_EDIT,CARD_COPY,CARD_SAVE,CARD_TEXT,CARD_PIN};

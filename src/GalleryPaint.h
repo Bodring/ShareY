@@ -10,8 +10,8 @@ static void alButton(HDC d,int id,int k,int x,int y,int w,LPCWSTR text,BOOL symb
     buttonBox(d,x,y,w,31,radiusFor(31),fill,on?ui.activePage:hot?ui.edge:fill,on);
     LPCWSTR role=id==AH_ROOT?L"common/open-folder":id==AH_REFRESH?L"common/refresh":id==AH_PREV?L"common/back":
         id==AH_NEXT?L"common/forward":id==AH_CANCEL?L"common/close":id==AH_ACTIONS||id==AH_SET?L"common/menu":NULL;
-    if(symbol&&role&&packDraw(d,role,
-        u(x+(w-15)/2),u(y+8),u(15),hot?ui.activePage:ui.fg))return;
+    if(symbol&&role&&utilityIcon(d,role,
+        u(x+(w-15)/2),u(y+8),u(15),hot?ui.activePage:ui.ink))return;
     textAt(d,x+4,y,w-8,31,text,symbol?ui.symbol:ui.body,on?ui.activePage:ui.fg,DT_CENTER);
 }
 static int alLabelWidth(HDC d,HFONT font,LPCWSTR text){
@@ -20,6 +20,7 @@ static int alLabelWidth(HDC d,HFONT font,LPCWSTR text){
     SelectObject(d,old);
     return width;
 }
+#include "GalleryFooter.h"
 static int alBadgeWidth(HDC d,LPCWSTR ext){
     return alLabelWidth(d,ui.small,ext)+16;
 }
@@ -48,7 +49,7 @@ static void alDrawTile(HDC d,int i,int x,int y,int w,int h){
     AlFile *f=al->cells[i].file;
     BOOL hot=alHit(AH_TILE,i,x,max(y,alTop()),w,min(y+h,al->bottom)-max(y,alTop()));
     BOOL star=al->hot==AH_FAV&&al->under==i;BOOL check=al->hot==AH_CHECK&&al->under==i;
-    hot|=star||check;
+    hot|=star||check||(alTileAction(al->hot)&&al->under==i);
     BOOL showCheck=(hot||al->selected)&&y+6>=alTop()&&y+31<=al->bottom;
     if(showCheck)alHit(AH_CHECK,i,x+3,y+3,32,30);
     BOOL showStar=(hot||(f->tags&1))&&y+6>=alTop()&&y+31<=al->bottom;
@@ -81,8 +82,8 @@ static void alDrawTile(HDC d,int i,int x,int y,int w,int h){
     }
     if(showStar){
         box(d,x+w-33,y+6,27,25,min(8,r),ui.side,ui.edge);
-        if(!packDraw(d,f->tags&1?L"common/star-filled":L"common/star",u(x+w-28),u(y+10),u(17),star||f->tags&1?ui.activePage:ui.fg))
-            textAt(d,x+w-33,y+6,27,25,f->tags&1?L"\xE735":L"\xE734",ui.symbol,star||f->tags&1?ui.activePage:ui.fg,DT_CENTER);
+        if(!utilityIcon(d,f->tags&1?L"common/star-filled":L"common/star",u(x+w-28),u(y+10),u(17),star||f->tags&1?ui.activePage:ui.ink))
+            textAt(d,x+w-33,y+6,27,25,f->tags&1?L"\xE735":L"\xE734",ui.symbol,star||f->tags&1?ui.activePage:ui.ink,DT_CENTER);
     }
     if(showCheck){
         COLORREF fill=f->selected?ui.activePage:check?mix(ui.side,ui.activePage,22):ui.side;
@@ -94,10 +95,23 @@ static void alDrawTile(HDC d,int i,int x,int y,int w,int h){
         box(d,x+6,y+6,badge,22,min(7,r),ui.side,ui.edge);
         textAt(d,x+6,y+6,badge,22,ext,ui.small,ui.fg,DT_CENTER);
     }
-    if(hot&&y+h-30>=alTop()){
-        WCHAR note[MAX_PATH+14];StringCchPrintfW(note,ARRAYSIZE(note),L"%02d:%02d   %s",f->hh,f->mm,PathFindFileNameW(f->path));
-        box(d,x+5,y+h-30,w-10,25,min(6,r),ui.side,ui.side);
-        textAt(d,x+13,y+h-30,w-26,25,note,ui.small,ui.fg,0);
+    if(hot&&y+h-33>=alTop()&&y+h<=al->bottom){
+        int right=x+w-6;
+        int actions[]={AH_TILE_EDIT,AH_TILE_OCR,AH_TILE_PIN,AH_TILE_COPY,AH_QUICK};
+        int n=f->kind==1?min(5,(w-12)/31):0;
+        for(int j=n-1;j>=0;j--){
+            BOOL active=alHit(actions[j],i,right-29,y+h-35,29,30);
+            box(d,right-28,y+h-34,27,28,min(6,r),active?ui.hi:ui.side,active?ui.activePage:ui.edge);
+            utilityIcon(d,alActionRole(actions[j]),u(right-22),u(y+h-28),u(16),active?ui.activePage:ui.ink);
+            right-=31;
+        }
+        if(right-x>=65){
+            WCHAR note[MAX_PATH+14];
+            if(alTileAction(al->hot)&&al->under==i)StringCchCopyW(note,ARRAYSIZE(note),alActionTitle(al->hot));
+            else StringCchPrintfW(note,ARRAYSIZE(note),L"%02d:%02d   %s",f->hh,f->mm,PathFindFileNameW(f->path));
+            box(d,x+5,y+h-34,right-x-6,28,min(6,r),ui.side,ui.side);
+            textAt(d,x+11,y+h-34,right-x-15,28,note,ui.small,ui.fg,0);
+        }
     }
 }
 static int alTrackSpan(void){return max(1,al->bottom-alTop()-25);}
@@ -227,7 +241,7 @@ static RECT alCellBounds(int i){
 }
 // A wheel event can move a new tile under a stationary pointer.
 static void alAim(POINT p,int first){
-    if(al->hot==AH_TILE||al->hot==AH_FAV||al->hot==AH_CHECK){al->hot=0;al->under=-1;}
+    if(alTileAction(al->hot)||al->hot==AH_TILE||al->hot==AH_FAV||al->hot==AH_CHECK){al->hot=0;al->under=-1;}
     if(p.y<alTop()||p.y>=al->bottom||p.x<alLeft()||p.x>=alEnd())return;
     for(int i=first;i<al->n;i++){
         RECT r=alCellBounds(i);
@@ -244,8 +258,9 @@ static void alPaint(HDC d){
     int l=alLeft(),r=alRight(),e=alEnd();
     if(!titleInBar())textAt(d,l,63,min(215,r-l-330),37,pages[0],ui.title,activeTitle(FALSE),0);
     if(!al){
-        textAt(d,l,145,r-l,30,cfg.v[HISTORY_ON]?gw(GW_ERR):T(252),ui.heading,ui.fg,0);
-        if(!cfg.v[HISTORY_ON])textAt(d,l,176,r-l,27,T(253),ui.body,ui.dim,0);
+        textAt(d,l,145,r-l,30,cfg.v[HISTORY_ON]?shortcutWord(KH_FAILED):T(252),ui.heading,ui.fg,0);
+        textAt(d,l,176,r-l,27,cfg.v[HISTORY_ON]?gw(GW_ERR):T(253),ui.body,ui.dim,0);
+        textAt(d,l,285,r-l,26,commandWord(CW_TIP),ui.small,ui.dim,0);
         return;
     }
     HFONT prior=SelectObject(d,ui.title);
@@ -266,7 +281,7 @@ static void alPaint(HDC d){
     al->visibleMonth=current;
     box(d,r-324,66,246,32,radiusFor(32),ui.fill,GetFocus()==GetDlgItem(mainWnd,AL_FIND)?ui.activePage:ui.edge);
     alButton(d,AH_OPTIONS,0,r-322,66,27,al->searchText?L"\xE8D2":L"\xE721",TRUE,al->searchText||al->period);
-    if(*al->query){
+    if(GetWindowTextLengthW(GetDlgItem(mainWnd,AL_FIND))){
         BOOL hot=alHit(AH_X,0,r-106,66,27,32);
         textAt(d,r-106,66,27,32,L"\xE711",ui.symbol,hot?ui.activePage:ui.dim,DT_CENTER);
     }
@@ -306,9 +321,9 @@ static void alPaint(HDC d){
         al->lookup.done<al->lookup.count||al->lookup.errors?&al->lookup:&al->copies;
     if(al->hot==AH_OPTIONS){
         textAt(d,x,108,r-x,32,gj(GJ_OPTIONS),ui.small,ui.dim,DT_RIGHT);
-    }else if(al->hot==AH_ACTIONS||al->hot==AH_OCR||al->hot==AH_COPY||al->hot==AH_SEND){
-        LPCWSTR detail=al->hot==AH_OCR?gw(GW_LOCAL):al->hot==AH_ACTIONS?discovery(GUIDE_MORE):al->hot==AH_SEND?gw(GW_CLOUD):
-            al->selected>1?discovery(GUIDE_FILES):galleryLabel(301);
+    }else if(*alActionTitle(al->hot)&&!alTileAction(al->hot)){
+        LPCWSTR detail=al->hot==AH_OCR?gw(GW_LOCAL):al->hot==AH_ACTIONS?discovery(GUIDE_MORE):
+            al->hot==AH_SEND?gw(GW_CLOUD):alActionTitle(al->hot);
         textAt(d,x,108,r-x,32,detail,ui.small,ui.dim,DT_RIGHT);
     }else if(al->hot==AH_ROOT||al->hot==AH_REFRESH||al->hot==AH_ZOOM){
         if(al->hot==AH_ZOOM)StringCchPrintfW(label,96,L"%d / %d    ·    Ctrl +  ±",al->zoom+1,alZoomMax()+1);
@@ -331,17 +346,22 @@ static void alPaint(HDC d){
     int saved=SaveDC(d);IntersectClipRect(d,u(l),u(alTop()),u(e),u(al->bottom));
     if(!al->n){
         BOOL pending=al->lookup.count>al->lookup.done||!al->indexed||(al->waiting>=0&&alHasMarks())||(!alFiltered()&&al->next>=0);
-        LPCWSTR empty=al->tab==2&&al->album<0?gw(GW_EMPTY):pending?gw(GW_WAIT):
-            *al->query||al->filter||al->period?gw(GW_NONE):al->tab==1?gw(GW_HINT):al->tab==2?gw(GW_EMPTY):T(142);
-        textAt(d,l,alTop()+88,e-l,28,empty,ui.heading,ui.dim,DT_CENTER);
-        if(!pending&&!alFiltered()){
-            int mid=(l+e)/2,bw=min(226,(e-l-12)/2);
-            alButton(d,AH_CAPTURE,0,mid-bw-6,alTop()+134,bw,discovery(GUIDE_SHOT),FALSE,TRUE);
-            alButton(d,AH_ROOT,0,mid+6,alTop()+134,bw,gw(GW_FOLDER),FALSE,FALSE);
-            if(boundKeys[0]){
-                keyDescription(boundKeys[0],label,96);
-                textAt(d,mid-bw-6,alTop()+171,bw,22,label,ui.number,ui.dim,DT_CENTER);
-            }
+        BOOL error=al->stale||al->w->prefs.damaged;
+        LPCWSTR empty=error?shortcutWord(KH_FAILED):pending?gw(GW_WAIT):
+            *al->query||al->filter||al->period?gw(GW_NONE):al->tab==1?gw(GW_HINT):
+            al->tab==2?gw(GW_EMPTY):commandWord(CW_START);
+        int mid=(l+e)/2,top=alTop()+min(83,max(8,(al->bottom-alTop()-152)/3));
+        textAt(d,l,top,e-l,32,empty,ui.heading,error?ui.activePage:ui.fg,DT_CENTER);
+        if(error)textAt(d,l,top+35,e-l,28,gw(GW_ERR),ui.small,ui.dim,DT_CENTER);
+        else if(!pending&&!alFiltered()){
+            int bw=min(226,(e-l-12)/2);
+            textAt(d,l,top+32,e-l,25,deliveryLabel(&cfg),ui.body,ui.dim,DT_CENTER);
+            alButton(d,AH_CAPTURE,0,mid-bw-6,top+72,bw,commandWord(CW_CAPTURE),FALSE,TRUE);
+            alButton(d,AH_ROOT,0,mid+6,top+72,bw,gw(GW_FOLDER),FALSE,FALSE);
+            if(boundKeys[0])keyDescription(boundKeys[0],label,96);
+            else StringCchCopyW(label,96,!cfg.v[KEYS]?T(29):keyValue(&cfg,0)?shortcutWord(KH_TAKEN):T(28));
+            textAt(d,mid-bw-6,top+109,bw,22,label,boundKeys[0]?ui.number:ui.small,ui.dim,DT_CENTER);
+            textAt(d,l,top+144,e-l,22,commandWord(CW_TIP),ui.small,ui.dim,DT_CENTER);
         }
     }
     if(al->retarget&&!al->calendar){
@@ -356,7 +376,7 @@ static void alPaint(HDC d){
     for(int i=first;i<al->n;i++){
         AlCell c=al->cells[i];int y=alTop()+c.y-al->scroll;if(y-36>=al->bottom)break;
         if(c.group==i){
-            alDateLabel(label,96,c.file->date,FALSE);
+            alDayLabel(label,96,c.file->date);
             int labelWidth=min(e-l-78,alLabelWidth(d,ui.body,label)+2);
             textAt(d,l,y-36,labelWidth,28,label,ui.body,ui.dim,0);
             int end=i+1;while(end<al->n&&al->cells[end].group==i)end++;
@@ -372,26 +392,7 @@ static void alPaint(HDC d){
     }
     RestoreDC(d,saved);
     alTimeline(d,current);
-    if(al->selected||al->naming){
-        int y=ui.ch-68;
-        box(d,l,y,e-l,47,radiusFor(47),ui.fill,ui.edge);
-        if(al->naming)alButton(d,AH_SAVE,0,e-146,y+8,95,gw(GW_SAVE),FALSE,TRUE);
-        else{
-            BOOL ocr=al->selected==1&&al->selectedImages==1;
-            int count=ocr?4:3,bw=min(142,(e-l-210)/count);
-            int x=e-93-count*bw-(count-1)*8;
-            StringCchPrintfW(label,96,L"%s   %d",gw(al->copied?GW_COPIED:GW_ACROSS),al->copied?al->copied:al->selected);
-            if(alLabelWidth(d,ui.body,label)>x-l-23)
-                StringCchPrintfW(label,96,al->copied?L"✓  %d":L"%d",al->copied?al->copied:al->selected);
-            textAt(d,l+14,y,x-l-23,47,label,ui.body,al->copied?ui.activePage:ui.fg,0);
-            alButton(d,AH_COPY,0,x,y+8,bw,gw(GW_CLIP),FALSE,FALSE);
-            if(ocr){x+=bw+8;alButton(d,AH_OCR,0,x,y+8,bw,gw(GW_TEXT),FALSE,FALSE);}
-            alButton(d,AH_SEND,0,x+bw+8,y+8,bw,gw(GW_SEND),FALSE,FALSE);
-            alButton(d,AH_ADD,0,x+2*bw+16,y+8,bw,gw(GW_ADD),FALSE,TRUE);
-            alButton(d,AH_ACTIONS,0,e-85,y+8,34,L"\xE712",TRUE,FALSE);
-        }
-        alButton(d,AH_CANCEL,0,e-42,y+8,34,L"\xE711",TRUE,FALSE);
-    }
+    alFooter(d,l,e);
     if(al->calendar){al->hitCount=0;alCalendar(d);}
     alSchedule();
 }

@@ -5,7 +5,9 @@ enum { ASSIST_MAX_WINDOWS=512, ASSIST_SIDE=13, ASSIST_PROBE=6607 };
 static struct {
     RECT windows[ASSIST_MAX_WINDOWS],cell,hover,tag,monitor,loupe;
     int count,hit,scale,cellSize;
-    int zoom,wheel;
+    int zoom,wheel,cells;
+    COLORREF color;
+    WCHAR hex[12],factor[12];
     BOOL inverted;
     BOOL ready,deferred;
     UINT_PTR timer;
@@ -123,14 +125,18 @@ static RECT assistPlace(POINT p,int width,int height){
     if(width>b.right-b.left||height>b.bottom-b.top)return (RECT){0};
     int gap=assistPx(18),best=INT_MAX;RECT choice={0};
     // Keep the pointer clear and avoid covering the toolbar or dimensions tag.
-    for(int i=0;i<4;i++){
+    for(int i=0;i<8;i++){
         int x=(i&1)?p.x-gap-width:p.x+gap,y=(i&2)?p.y-gap-height:p.y+gap;
+        if(i==4||i==5)y=p.y-height/2;
+        if(i==6||i==7){x=p.x-width/2;y=i==6?p.y+gap:p.y-gap-height;}
         int cx=max(b.left,min(x,b.right-width)),cy=max(b.top,min(y,b.bottom-height));
         RECT r={cx,cy,cx+width,cy+height},unused;
-        int score=abs(x-cx)+abs(y-cy);
-        if(PtInRect(&r,p))score+=10000;
-        if(lb.visible&&IntersectRect(&unused,&r,&lb.box))score+=5000;
+        int score=abs(x-cx)+abs(y-cy)+(i>=4?gap:0);
+        if(PtInRect(&r,p))continue;
+        if(lb.visible&&!lb.hidden&&IntersectRect(&unused,&r,&lb.box))score+=5000;
+        if(IntersectRect(&unused,&r,&lb.tip)||IntersectRect(&unused,&r,&assist.tag))score+=2000;
         if(shot.mark.active&&IntersectRect(&unused,&r,&shot.mark.tag))score+=1000;
+        if(IntersectRect(&unused,&r,&editorObstruction))score+=2000;
         if(score<best){choice=r;best=score;}
         if(!best)break;
     }
@@ -173,18 +179,29 @@ static void assistMove(HWND w,POINT p,BOOL visible,BOOL allowWindow){
             assistDamage(w);
         }
     }
-    if(!assist.zoom)assist.zoom=cfg.lensZoom?cfg.lensZoom:8;
-    if(zoom&&assist.cellSize==assistPx(assist.zoom)&&assist.mouse.x==p.x&&assist.mouse.y==p.y&&scale==assist.scale&&!IsRectEmpty(&assist.loupe))return;
-    barRedraw(w,assist.loupe);SetRectEmpty(&assist.loupe);
+    if(!assist.zoom)assist.zoom=loupeStep(cfg.lensZoom,0,FALSE);
+    RECT old=assist.loupe;
     if(zoom){
-        assist.mouse=p;
-        int cell=assistPx(assist.zoom),pad=assistPx(4);
-        int width=cell*ASSIST_SIDE+2*pad,height=width+assistPx(23);
-        assist.cellSize=cell;
-        assist.loupe=assistPlace(p,width,height);
-        StringCchPrintfW(assist.coords,ARRAYSIZE(assist.coords),L"%ld, %ld",p.x,p.y);
-        barRedraw(w,assist.loupe);
+        int cell=max(1,assistPx(assist.zoom)),pad=assistPx(5);
+        int count=loupeCells(assist.zoom),grid=cell*count;
+        int width=max(assistPx(132),grid+2*pad),height=grid+pad+assistPx(47);
+        RECT next=assistPlace(p,width,height);
+        if(assist.cellSize==cell&&assist.mouse.x==p.x&&assist.mouse.y==p.y&&
+           scale==assist.scale&&!IsRectEmpty(&next)&&EqualRect(&old,&next))return;
+        assist.mouse=p;assist.cells=count;assist.cellSize=cell;
+        assist.loupe=next;
+        // BGRA is the original display-referred (including HDR tone mapping)
+        // frame, before dimming, guides, selection borders or annotations.
+        DWORD bgra=((const DWORD*)shot.bgra)[(size_t)p.y*shot.ctl->width+p.x];
+        assist.color=RGB(bgra>>16,bgra>>8,bgra);
+        StringCchPrintfW(assist.hex,ARRAYSIZE(assist.hex),L"#%06lX",bgra&0xffffffUL);
+        StringCchPrintfW(assist.factor,ARRAYSIZE(assist.factor),L"%d×",assist.zoom);
+        StringCchPrintfW(assist.coords,ARRAYSIZE(assist.coords),L"%ld, %ld",p.x+shot.ctl->left,p.y+shot.ctl->top);
+    }else{
+        SetRectEmpty(&assist.loupe);assist.wheel=0;
     }
+    if(!IsRectEmpty(&old)){InflateRect(&old,2,2);barRedraw(w,old);}
+    if(!IsRectEmpty(&assist.loupe)){RECT fresh=assist.loupe;InflateRect(&fresh,2,2);barRedraw(w,fresh);}
     setPointerPlate(w,p,visible&&IsRectEmpty(&assist.loupe));
 }
 static void assistText(HDC dc,RECT r,LPCWSTR text){
@@ -210,27 +227,28 @@ static void assistPaint(HDC dc){
         }
     }
     if(zoom){
-        int cell=assist.cellSize,side=cell*ASSIST_SIDE,half=ASSIST_SIDE/2;
-        int x=lens.left+assistPx(4),y=lens.top+assistPx(4);
+        int count=assist.cells,cell=assist.cellSize,side=cell*count,half=count/2;
+        int x=lens.left+(lens.right-lens.left-side)/2,y=lens.top+assistPx(5);
         DWORD samples[ASSIST_SIDE*ASSIST_SIDE];
-        // Sample the unmodified capture at exact pixel boundaries, duplicating
-        // the edge pixel rather than reading past the last row or column.
-        for(int j=0;j<ASSIST_SIDE;j++){
-            int sy=max(0,min(shot.ctl->height-1,assist.mouse.y+j-half));
+        // Keep the center at the pointer. Replicate the border of the active
+        // monitor instead of sampling a neighbouring display or a desktop gap.
+        RECT b=assist.monitor;
+        for(int j=0;j<count;j++){
+            int sy=max(b.top,min(b.bottom-1,assist.mouse.y+j-half));
             const DWORD *row=(const DWORD*)shot.bgra+(size_t)sy*shot.ctl->width;
-            for(int i=0;i<ASSIST_SIDE;i++){
-                int sx=max(0,min(shot.ctl->width-1,assist.mouse.x+i-half));
-                samples[j*ASSIST_SIDE+i]=row[sx];
+            for(int i=0;i<count;i++){
+                int sx=max(b.left,min(b.right-1,assist.mouse.x+i-half));
+                samples[j*count+i]=row[sx];
             }
         }
-        BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=ASSIST_SIDE,.biHeight=-ASSIST_SIDE,
+        BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=count,.biHeight=-count,
                                    .biPlanes=1,.biBitCount=32,.biCompression=BI_RGB}};
         barBox(dc,lens,assistPx(6),paper,edge);
         SetStretchBltMode(dc,COLORONCOLOR);
-        StretchDIBits(dc,x,y,side,side,0,0,ASSIST_SIDE,ASSIST_SIDE,samples,&bi,DIB_RGB_COLORS,SRCCOPY);
+        StretchDIBits(dc,x,y,side,side,0,0,count,count,samples,&bi,DIB_RGB_COLORS,SRCCOPY);
         if(cfg.lensGrid){
             SetDCBrushColor(dc,mix(shot.paper,shot.ink,45));
-            for(int i=1;i<ASSIST_SIDE;i++){
+            for(int i=1;i<count;i++){
                 RECT v={x+i*cell,y,x+i*cell+1,y+side},h={x,y+i*cell,x+side,y+i*cell+1};
                 FillRect(dc,&v,brush);FillRect(dc,&h,brush);
             }
@@ -238,8 +256,15 @@ static void assistPaint(HDC dc){
         RECT focus={x+half*cell,y+half*cell,x+(half+1)*cell,y+(half+1)*cell};
         InflateRect(&focus,1,1);SetDCBrushColor(dc,RGB(0,0,0));FrameRect(dc,&focus,brush);
         InflateRect(&focus,-1,-1);SetDCBrushColor(dc,RGB(255,255,255));FrameRect(dc,&focus,brush);
-        RECT label={lens.left+1,y+side,lens.right-1,lens.bottom-1};
+        int mid=(lens.left+lens.right)/2,line=y+side+assistPx(1);
+        RECT label={lens.left+1,line,lens.right-1,line+assistPx(21)};
         assistText(dc,label,assist.coords);
+        line+=assistPx(21);
+        RECT swatch={mid-assistPx(56),line+assistPx(4),mid-assistPx(42),line+assistPx(18)};
+        SetDCBrushColor(dc,assist.color);FillRect(dc,&swatch,brush);
+        SetDCBrushColor(dc,mix(paper,shot.ink,55));FrameRect(dc,&swatch,brush);
+        assistText(dc,(RECT){mid-assistPx(41),line,mid+assistPx(23),line+assistPx(22)},assist.hex);
+        assistText(dc,(RECT){mid+assistPx(24),line,mid+assistPx(60),line+assistPx(22)},assist.factor);
     }
     if(saved)RestoreDC(dc,saved);
 }

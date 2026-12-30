@@ -130,7 +130,7 @@ static void mbDrawColors(HDC dc,MarkStyle *s,COLORREF bg,COLORREF fg,COLORREF ac
     RECT sample=mbp.key[MBP_SAMPLE];
     int n=mbPx(16),x=(sample.left+sample.right-n)/2,y=(sample.top+sample.bottom-n)/2;
     int idx=roleIndex(L"sharey/eyedropper");
-    if(idx<0||(!packBlit(dc,idx,-1,x,y,n,fg,255)&&!packBlit(dc,idx,1,x,y,n,fg,255)))
+    if(idx<0||(!packBlit(dc,idx,ip.editor,x,y,n,fg,255)&&!packBlit(dc,idx,1,x,y,n,fg,255)))
         mbStr(dc,sample,L"⊕",mbp.symbol,fg,DT_CENTER);
     RECT strip={mbp.pop.left+mbPx(14),mbp.pop.top+mbPx(275),mbp.pop.right-mbPx(14),mbp.pop.top+mbPx(282)};
     mbChecker(dc,strip,alpha,rgb);
@@ -207,7 +207,7 @@ static void markBarPaint(HDC dc,RECT clip,const MarkStyle *style){
         !IntersectRect(&hit,&clip,&mbp.pop)&&!IntersectRect(&hit,&clip,&mbp.tip)))return;
     MarkStyle local=*style;
     if(!mbp.body)mbp.body=appFontPx(max(8,mbPx(12)),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
-    if(!mbp.bold)mbp.bold=mbFont(14,appFaces[cfg.v[FACE_OPT]],FW_BOLD);
+    if(!mbp.bold)mbp.bold=headingFontPx(&cfg,max(8,mbPx(14)));
     if(!mbp.symbol)mbp.symbol=mbFont(19,L"Segoe UI Emoji",FW_NORMAL);
     int saved=SaveDC(dc);SetBkMode(dc,TRANSPARENT);
     COLORREF bg=mix(shot.paper,shot.ink,3),fg=shot.ink;

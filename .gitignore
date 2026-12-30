@@ -44,3 +44,9 @@ tray-test-profile/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Python build tools
+__pycache__/
+*.py[cod]
+.venv/
+*.nupkg

@@ -24,8 +24,21 @@ static BOOL nameField(int id){return id>=NAME_FIELD&&id<NAME_FIELD+3;}
 #define RESETLOOK 357
 #define MODEBTN 360
 #define CAPSTYLE 900
+#include "Scenarios.h"
+#include "CommandWords.h"
+static void workspaceEnter(int page);
+static BOOL workspacePlace(int id,int *x,int *y,int *width,int *height);
+static void workspacePaint(HDC dc);
+static void workspaceDraw(HDC dc,int id,int w,int h,BOOL hover,double heat);
+static void workspaceAction(int id);
+static void workspaceUpdate(void);
+static void workspaceRefreshNames(void);
+static void workspaceLeave(void);
+static void workspacePollThumbs(HWND w);
+static void workspaceActivity(HWND w);
 #include "AppearanceWords.h"
 #include "ColorWords.h"
+static BOOL canRevertInk(void),needsInkRepair(void);
 static void paletteControls(void);
 static void paletteLabels(void);
 static SavedColors *myColors(void);
@@ -36,7 +49,7 @@ static SavedColors *myColors(void);
 #define RSLIDER 387
 enum { RAD_VALUE=388,PIX_VALUE };
 #define THEME_SHAPE 909
-#define WIDE 1040
+#define WIDE 1120
 #define TALL 808
 static void runItem(HWND w,UINT cmd);
 static void report(HWND w,LPCWSTR msg);
@@ -54,9 +67,10 @@ static void searchPaint(HDC);static BOOL searchDraw(HDC,int,int,int,BOOL);static
 static void searchChanged(void);static void searchAction(HWND,int);
 DECLARE_PAGE(hdr);DECLARE_PAGE(video);DECLARE_PAGE(file);
 static void pageLeave(int tab){if(tab==2)hdrLeave();if(tab==5||tab==6)fileLeave();if(tab==10)videoLeave();if(tab==11)searchLeave();}
-enum { BAR_PAGE=LOOK_THEMES+1,STORAGE_PAGE };
+enum { BAR_PAGE=LOOK_THEMES+1,STORAGE_PAGE,CAPTURE_PAGE,RECORD_PAGE };
+static BOOL workspacePage(int page){return page==CAPTURE_PAGE||page==RECORD_PAGE;}
 static LPCWSTR storageWord(int i);
-#define pages ((LPCWSTR[]){T(73),T(13),T(74),T(75),T(20),T(76),T(77),T(78),appearanceWord(LOOK_BAR_LABEL),appearanceWord(LOOK_COLOR_LABEL),ST(0),ST(1),ST(26),aboutText(0),appearanceWord(LOOK_FONT_LABEL),appearanceWord(LOOK_SHAPE_LABEL),appearanceWord(LOOK_ICON_LABEL),appearanceWord(LOOK_GALLERY),T(154),storageWord(9)})
+#define pages ((LPCWSTR[]){T(73),T(13),T(74),T(75),T(20),T(76),T(77),T(78),appearanceWord(LOOK_BAR_LABEL),appearanceWord(LOOK_COLOR_LABEL),ST(0),ST(1),ST(26),aboutText(0),appearanceWord(LOOK_FONT_LABEL),appearanceWord(LOOK_SHAPE_LABEL),appearanceWord(LOOK_ICON_LABEL),appearanceWord(LOOK_GALLERY),T(154),storageWord(9),T(58),T(59)})
 typedef struct {HWND w;int tab,x,y,cx,cy,id,img,msg;} Item;
 static struct {
     struct {RECT area[3];int page[3],count,hot,down;} crumb;
@@ -64,9 +78,9 @@ static struct {
     int cornerPref;
     SYWorkspaceLayout workspace;
     // Includes on-demand toolbar and storage controls, independent of visit order.
-    Item items[384];int n,tab,unit,cw,ch,offset,left,right,rail,railScroll,hover,sampleFocus;
+    Item items[512];int n,tab,unit,cw,ch,offset,left,right,rail,railScroll,hover,sampleFocus;
     HFONT body,number,title,heading,brand,small,symbol,crumbParent,crumbCurrent,label,labelSmall;
-    COLORREF activePage,activeRail,activeBar,onAccent;
+    COLORREF activePage,activeRail,activeBar,onAccent,ink,header;
     HBRUSH field;HWND tips;
     HICON brandMark;int brandPx;
     WCHAR version[36],windowTitle[64];
@@ -154,17 +168,30 @@ static void glyph(HDC d,int image,int x,int y){sizedGlyph(d,image,x,y,16);}
 // Main window and recording controls resolve the same user colours and corners.
 // Detached controls also work when the main window has never been opened.
 typedef struct {
-    COLORREF bg,fg,accent,side,fill,edge,hi,dim,line,flat;
+    COLORREF bg,fg,accent,side,fill,edge,hi,dim,line,flat,ink,header;
     BOOL light;int radius;
 } SurfaceStyle;
+static COLORREF automaticSurface(COLORREF bg,COLORREF fg,BOOL light){
+    return mix(bg,fg,light?5:6);
+}
 static SurfaceStyle surfaceForSide(const Settings *s,BOOL light){
     BOOL contrast=highContrast();
     SurfaceStyle p={.bg=paletteColor(s,0,light,contrast),.fg=paletteColor(s,1,light,contrast),
                     .accent=paletteColor(s,2,light,contrast),.light=light,.radius=buttonRadius(s)};
-    p.side=p.bg==0?RGB(14,14,14):mix(p.bg,RGB(0,0,0),p.light?3:10);
-    p.fill=mix(p.bg,p.fg,p.light?5:4);p.edge=mix(p.bg,p.fg,p.light?19:13);
-    p.hi=mix(p.side,p.fg,p.light?10:7);p.dim=mix(p.bg,p.fg,73);
-    p.line=mix(p.bg,p.fg,p.light?13:6);p.flat=mix(p.bg,RGB(0,0,0),p.light?1:9);
+    p.side=contrast?p.bg:p.bg==0?RGB(8,8,8):mix(p.bg,RGB(0,0,0),p.light?2:6);
+    p.fill=automaticSurface(p.bg,p.fg,p.light);p.edge=mix(p.bg,p.fg,p.light?16:14);
+    ThemeRoles r=s->theme.side[light!=0];
+    if(!contrast&&r.surface)p.fill=(COLORREF)(r.surface-1);
+    p.header=s->theme.unified?p.bg:p.side;
+    p.hi=mix(p.side,p.fg,p.light?10:7);p.dim=mix(p.bg,p.fg,72);
+    p.ink=contrast?p.fg:r.mode==TINT_MUTED?p.dim:r.mode==TINT_ACCENT?p.accent:
+        r.mode==TINT_CUSTOM&&r.tint?(COLORREF)(r.tint-1):p.fg;
+    p.line=mix(p.bg,p.fg,p.light?12:11);p.flat=mix(p.bg,RGB(0,0,0),p.light?1:9);
+    if(contrast){
+        p.header=p.fill=p.flat=p.side=p.bg;
+        p.line=p.edge=p.dim=p.ink=p.fg;
+        p.hi=mix(p.bg,p.fg,16);
+    }
     return p;
 }
 static SurfaceStyle surfaceStyle(const Settings *s){
@@ -196,14 +223,15 @@ static void pixelGeometry(int step){
     pixelStep=step;
 }
 static void refreshRecordStyle(void);
+static void refreshCards(void);
 static LPCWSTR visibleThemeName(int id,BOOL light);
 static SurfaceStyle currentSurface;
 static void paintColors(SurfaceStyle p){
-    ui.bg=p.bg;ui.fg=p.fg;ui.accent=p.accent;
+    ui.bg=p.bg;ui.fg=p.fg;ui.accent=p.accent;ui.ink=p.ink;ui.header=p.header;
     ui.side=p.side;ui.fill=p.fill;ui.edge=p.edge;ui.hi=p.hi;ui.dim=p.dim;ui.line=p.line;ui.flat=p.flat;
     ui.activePage=readableAccent(ui.accent,ui.bg);
     ui.onAccent=textLuminance(ui.activePage)>.17913?RGB(0,0,0):RGB(255,255,255);
-    ui.activeBar=readableAccent(ui.accent,ui.side);
+    ui.activeBar=readableAccent(ui.accent,ui.header);
     ui.activeRail=readableAccent(ui.accent,mix(ui.side,ui.accent,13));
 }
 static void styleUI(void){
@@ -360,6 +388,14 @@ static void invalidateChoiceSample(void){
 static LRESULT CALLBACK hoverProc(HWND w,UINT msg,WPARAM a,LPARAM b,UINT_PTR sub,DWORD_PTR ref){
     (void)ref;
     int id=GetDlgCtrlID(w);
+    if((id==101||id==102)&&msg==WM_CONTEXTMENU){extraMenu(id,w);return 0;}
+    // Do not focus the launcher and accidentally validate a half-entered field.
+    if(id==OPEN_PALETTE&&(msg==WM_LBUTTONDOWN||msg==WM_LBUTTONDBLCLK)){SetCapture(w);return 0;}
+    if(id==OPEN_PALETTE&&msg==WM_LBUTTONUP&&GetCapture()==w){
+        RECT r;GetClientRect(w,&r);ReleaseCapture();
+        if(PtInRect(&r,(POINT){GET_X_LPARAM(b),GET_Y_LPARAM(b)}))openCommands(FALSE);
+        return 0;
+    }
     if((id==AL_FIND||id==AL_NAME)&&(msg==WM_PAINT||msg==WM_PRINT)&&GetFocus()!=w&&!GetWindowTextLengthW(w)){
         LRESULT result=DefSubclassProc(w,msg,a,b);
         HDC dc=msg==WM_PRINT?(HDC)a:GetDC(w);
@@ -475,7 +511,7 @@ static void formatHints(void);
 static void hints(void){
     // Tooltips exist only for the lifetime of the main window.
     const struct{int id;LPCWSTR label;} targets[]={
-        {LOOK_BEFORE,appearanceWord(LOOK_HOLD_TIP)},{NAVBACK,T(87)},{NAVFORWARD,T(88)},{ABOUT_AUTHOR,aboutTelegram},
+        {OPEN_PALETTE,commandWord(CW_TIP)},{LOOK_BEFORE,appearanceWord(LOOK_HOLD_TIP)},{NAVBACK,T(87)},{NAVFORWARD,T(88)},{ABOUT_AUTHOR,aboutTelegram},
         {MINBTN,T(92)},{MAXBTN,T(93)},
         {CLOSEBTN,T(94)},{UNZOOM,T(95)},
         {BROWSE,T(99)},
@@ -509,6 +545,7 @@ static BOOL applyPrefs(HWND w);
 static void goHistory(int dir);
 static BOOL mouseNav(UINT m,WPARAM a,LPARAM b);
 #include "custom.h"
+#include "FormSections.h"
 #include "looks.h"
 static BOOL saveChanged(void);
 #include "Compare.h"
@@ -533,10 +570,15 @@ static void controls(void){
     LPCWSTR title[]={T(92),T(107),T(108)};
     for(int i=0;i<3;i++)item(-1,MINBTN+i,title[i],902+i*46,0,46,39,-1);
     railControls();
+    item(-3,OPEN_PALETTE,commandWord(CW_TIP),0,0,74,28,-1);
     item(0,AL_FIND,L"",0,72,186,21,-2);
     item(0,AL_NAME,L"",0,72,186,21,-2);
+    item(0,EMPTY_SHOT,commandWord(CW_CAPTURE),0,233,212,36,-1);
+    item(0,EMPTY_SETTINGS,shortcutWord(KH_GALLERY),0,233,212,36,-1);
     toggle(1,QUICK,T(113),251);toggle(1,DETECT,T(114),331);toggle(1,MAGNIFIER,T(115),371);
     toggle(1,CURSOR,T(116),411);toggle(1,SHADOW,T(117),451);
+    item(1,REGION_ADVANCED,workspaceWord(WS_FINE),0,387,240,38,-1);
+    item(1,SMART_GUIDES,scenarioWord(SC_GUIDES),710,491,56,30,-1);
     item(1,BAR_OPEN,barWord(0),786,210,190,31,-1);
     toggle(1,COMPACT,T(118),529);
     item(1,OPT+FRAME_BUTTONS,P(41),770,568,206,32,-1);
@@ -576,10 +618,10 @@ static void controls(void){
         BOOL light=ui.edit.side==1;
         item(LOOK_THEMES,THEME_TILE+i,visibleThemeName(themeAt(i,light),light),304,376+i/3*56,216,48,-1);
     }
-    for(int i=0;i<3;i++)item(9,OPT+ACCENT+i,T(216+i),304,446,216,54,-1);
+    for(int i=0;i<3;i++)item(9,OPT+ACCENT+i,T(216+i),304,446,216,48,-1);
     paletteControls();
     accentControls();
-    toggle(9,ACCENT_TITLES,ST(29),560);
+    toggle(9,ACCENT_TITLES,ST(29),582);
     item(7,LOOK_BEFORE,appearanceWord(LOOK_HOLD),884,66,92,30,-1);
     extraControls();packControls();defaultsControls();
 }
@@ -595,12 +637,13 @@ static void moveItems(void){
     railLayout();
     int dx=ui.right-976;
     HeadLayout bar=measureHeader();
-    if(ui.tab==9)paletteLabels();
+    if(ui.tab==9||ui.tab==8)paletteLabels();
     HDWP pack=BeginDeferWindowPos(ui.n);
     for(int i=0;i<ui.n;i++){
         Item a=ui.items[i];int x=a.x,y=a.y,width=a.cx;
         BOOL visible=a.tab<0||a.tab==ui.tab;
         if(ui.tab==LOOK_THEMES&&a.id>=MODEBTN&&a.id<=MODEBTN+2){visible=TRUE;y=318;}
+        if(visible&&a.id==ROLE_FIX)visible=!ui.contrast&&(canRevertInk()||needsInkRepair());
         if(a.id==SPACE_TEXT&&!ui.edit.v[QUICK])visible=FALSE;
         if((a.id==LENS_ZOOM||a.id==LENS_GRID)&&!ui.edit.v[MAGNIFIER])visible=FALSE;
         if((a.id==AFTER_DOUBLE||a.id==AFTER_COMPACT)&&!ui.edit.after.show)visible=FALSE;
@@ -625,6 +668,11 @@ static void moveItems(void){
 
             else x+=dx;
         }
+        if(a.tab==3&&visible){visible=afterPlaceControl(a.id,&x,&y,&width,a.cy);ui.items[i].cx=width;}
+        if(a.tab==1&&visible){visible=regionPlace(a.id,&x,&y,&width,&a.cy);ui.items[i].cx=width;ui.items[i].cy=a.cy;}
+        if(workspacePage(a.tab)&&visible){
+            visible=workspacePlace(a.id,&x,&y,&width,&a.cy);ui.items[i].cx=width;ui.items[i].cy=a.cy;
+        }
         if(a.tab==STORAGE_PAGE&&visible){visible=storePlace(a.id,&x,&y,&width);ui.items[i].cx=width;}
         if(a.tab==BAR_PAGE&&visible){
             visible=barPlace(a.id,&x,&y,&width);ui.items[i].cx=width;
@@ -633,9 +681,9 @@ static void moveItems(void){
             visible=railPage(ui.tab)==7;
             x=ui.right-width-((ui.tab==7||ui.tab==8)?194:0);
         }
-        if(visible&&(colorSlot(a.id)||eraseSlot(a.id)||(a.id>=OPT+ACCENT&&a.id<=OPT+INK))){
+        if(visible&&(colorSlot(a.id)||eraseSlot(a.id)||roleButton(a.id)||(a.id>=OPT+ACCENT&&a.id<=OPT+INK))){
             BOOL erase=eraseSlot(a.id),saved=erase||colorSlot(a.id);
-            int k=erase?a.id-COLOR_ERASE:saved?a.id-COLOR_USE:(a.id-OPT-ACCENT+2)%3;
+            int k=roleButton(a.id)?a.id-ROLE_SURFACE:erase?a.id-COLOR_ERASE:saved?a.id-COLOR_USE:(a.id-OPT-ACCENT+2)%3;
             if(saved&&!myColors()[k].name[0])visible=FALSE;
             int step=ui.right-ui.left+12;
             x=ui.left+MulDiv(step,k,3);width=ui.left+MulDiv(step,k+1,3)-12-x;
@@ -660,6 +708,11 @@ static void moveItems(void){
             visible=placeFormat(a.id,&x,&y,&width);
             if(a.id==FMT_COMPARE)ui.items[i].cy=a.cy=sampleHeight();
             ui.items[i].cx=width;
+        }
+        if(a.id==KEY_HELP){x=ui.left;width=min(240,ui.right-ui.left-372);ui.items[i].cx=width;}
+        if(a.id==EMPTY_SHOT||a.id==EMPTY_SETTINGS){
+            visible=visible&&!al;
+            x=ui.left+(a.id==EMPTY_SETTINGS?226:0);
         }
         if(a.id==AL_FIND||a.id==AL_NAME){
             alPlace(a.id,&x,&y,&width,&visible);
@@ -701,13 +754,16 @@ static void profileNames(void){
     ui.busy=busy;
 }
 static void enterPage(int page,BOOL push){
-    if(!mainWnd||ui.switching||page<0||page>STORAGE_PAGE)return;
+    if(page==1)guidePreview=smartGuides();
+    if(!mainWnd||ui.switching||page<0||page>RECORD_PAGE)return;
     stripCancel();
     BOOL redraw=page!=ui.tab&&IsWindowVisible(mainWnd);
     ui.switching=TRUE;
     railReveal(page);
     updateMarker(page,ui.count&&page!=ui.tab);
     if(page==1||page==BAR_PAGE)barEnter(page);
+    if(page!=CAPTURE_PAGE&&ui.tab==CAPTURE_PAGE)workspaceLeave();
+    if(workspacePage(page))workspaceEnter(page);
     if(railPage(page)==7)packLabels();
     if(ui.tips)SendMessageW(ui.tips,TTM_POP,0,0);
     BOOL first=!ui.count,changed=page!=ui.tab;
@@ -788,17 +844,17 @@ static void replaceFonts(void){
     privateFont(ui.edit.v[FACE_OPT],TRUE);
     if(ui.edit.v[HEAD_FACE]>=0)privateFont(ui.edit.v[HEAD_FACE],TRUE);
     LPCWSTR family=appFaces[ui.edit.v[FACE_OPT]];
-    ui.body=uiFont(13,FW_NORMAL,family);
+    ui.body=uiFont(14,FW_NORMAL,family);
     BOOL plex=ui.edit.v[FACE_OPT]==16;
     if(plex)privateFont(PLEX_MONO,TRUE);
     ui.number=uiFont(13,FW_NORMAL,plex?appFaces[PLEX_MONO]:family);
     ui.heading=headingFontPx(&ui.edit,u(15));
-    ui.label=settingFont(13);
-    if(ui.edit.v[HEAD_FACE]>=0)ui.labelSmall=settingFont(12);
-    ui.brand=uiFont(14,FW_NORMAL,family);
-    makeCrumbFonts(16);
-    ui.small=uiFont(12,FW_NORMAL,family);
-    ui.title=uiFont(19,FW_NORMAL,headingFamily());
+    ui.label=settingFont(14);
+    ui.labelSmall=settingFont(12);
+    ui.brand=uiFont(16,FW_SEMIBOLD,family);
+    makeCrumbFonts(18);
+    ui.small=uiFont(13,FW_NORMAL,family);
+    ui.title=headingFontPx(&ui.edit,u(20));
     ui.symbol=uiFont(12,FW_NORMAL,L"Segoe MDL2 Assets");
     for(int i=0;i<ui.n;i++){
         Item a=ui.items[i];
@@ -835,7 +891,7 @@ static void row(HDC d,int y,int h,LPCWSTR title,LPCWSTR sub,int gap){
     int width=ui.right-ui.left-gap;
     labelAt(d,ui.left,y+(sub?(h==52?5:10):0),width,sub?20:h,title,ui.fg,0);
     if(sub)textAt(d,ui.left,y+(h==52?26:33),width,20,sub,ui.body,ui.dim,0);
-    divider(d,y+h);
+    if(ui.tab!=4||(y!=112&&y!=314&&y!=427&&y!=541))divider(d,y+h);
 }
 static void editBorder(HDC d,int x,int y,int width){
     box(d,x,y,width,33,radiusFor(33),ui.fill,ui.edge);
@@ -852,12 +908,14 @@ static void paintMain(HWND w,HDC d){
     // the extra pixel sometimes lost in the logical DPI round trip.
     RECT client;GetClientRect(w,&client);
     SetDCBrushColor(d,ui.bg);FillRect(d,&client,(HBRUSH)GetStockObject(DC_BRUSH));
-    drawRect(d,0,0,W,hh,ui.side);drawRect(d,0,hh,ui.rail,H-hh,ui.side);
+    drawRect(d,0,0,W,hh,ui.header);drawRect(d,0,hh,ui.rail,H-hh,ui.side);
     COLORREF seam=mix(ui.side,RGB(0,0,0),12);
-    drawRect(d,0,hh-1,W,1,seam);drawRect(d,ui.rail-1,hh,1,H-hh,seam);
+    if(!ui.edit.theme.unified)drawRect(d,0,hh-1,W,1,seam);
+    drawRect(d,ui.rail-1,hh,1,H-hh,seam);
     HeadLayout bar=measureHeader();
     drawHeaderText(d,bar);
     railChrome(d);
+    if(workspacePage(ui.tab)){workspacePaint(d);return;}
     if(ui.tab){
         if(!titleInBar())drawCrumbs(d,X,R-2-(railPage(ui.tab)==7?96:0)-((ui.tab==7||ui.tab==8)?200:GetDlgItem(w,830+ui.tab)?168:0));
     }else{
@@ -866,60 +924,13 @@ static void paintMain(HWND w,HDC d){
     switch(ui.tab){
     case STORAGE_PAGE:storePaint(d);break;
     case BAR_PAGE:barPaint(d);break;
-    case 1:
-        captureSample(d);
-        row(d,206,40,P(36),NULL,410);
-        row(d,246,40,T(113),NULL,72);
-        row(d,286,40,T(275),NULL,404);
-        row(d,326,40,T(114),NULL,90);
-        row(d,366,40,T(115),NULL,ui.edit.v[MAGNIFIER]?340:90);
-        row(d,406,40,T(152),NULL,90);
-        row(d,446,40,T(117),NULL,90);
-        textAt(d,X,491,R-X-212,31,T(154),ui.heading,ui.fg,0);
-        row(d,524,40,T(118),NULL,90);
-        row(d,564,40,P(41),NULL,220);
-        row(d,604,40,T(155),NULL,180);
-        if(!ui.edit.v[TOOLBAR_LINKED]){
-            editBorder(d,R-160,607,78);textAt(d,R-78,608,16,28,L"%",ui.body,ui.fg,0);
-        }
-        row(d,654,52,T(121),ui.edit.v[KEEP_WARM]?ST(7):T(146),180);
-        break;
+    case 1:paintRegionSettings(d);break;
     case 2:hdrPaint(d);break;
     case 10:videoPaint(d);break;
     case 11:searchPaint(d);break;
     case 12:generalPaint(d);break;
     case 13:aboutPaint(d);break;
-    case 3:
-        afterSample(d);
-        row(d,184,52,storageWord(4),storageWord(storageFailed?5:!ui.edit.v[SAVE]?8:1+storageMode),268);
-        {
-            static const LPCWSTR sizeWarning[]={L"Быстрый PNG может увеличить размер файла",L"Fast PNG may produce larger files",
-                L"Schnelles PNG kann größere Dateien erzeugen",L"PNG rápido puede generar archivos más grandes",
-                L"Le PNG rapide peut produire de plus gros fichiers",L"快速 PNG 可能增加文件大小"};
-            row(d,236,52,T(124),ui.edit.fastPng&&ui.edit.v[COPY]?sizeWarning[currentLanguage]:T(164),ui.edit.v[COPY]?268:90);
-        }
-        row(d,288,52,afterWord(AW_PREVIEW),ui.edit.after.show?NULL:afterWord(AW_DRAG),ui.edit.after.show?440:90);
-        if(ui.edit.after.show)row(d,337,40,afterWord(AW_DOUBLE),NULL,554);
-        else section(d,348,T(165));
-        row(d,377,37,T(125),NULL,90);
-        row(d,414,37,T(167),NULL,90);
-        section(d,455,T(254));
-        for(int j=0;j<3;j++){
-            Settings example=ui.edit;WCHAR result[144],keys[24];
-            restorePreset(&example,j);outputSummary(&example,result,FALSE);
-            StringCchPrintfW(keys,24,L"Ctrl + %d",j+1);
-            int top=490+62*j;
-            editBorder(d,X,top+15,R-X-446);
-            textAt(d,R-432,top+6,223,24,keys,ui.small,ui.dim,0);
-            textAt(d,R-432,top+29,226,25,result,ui.small,ui.fg,0);
-            divider(d,top+62);
-        }
-        if(profileMessage<0)textAt(d,X,684,R-X,22,ST(16),ui.small,ui.dim,0);
-        else {
-            WCHAR msg[128];StringCchPrintfW(msg,128,L"%s   ·   %d",T(profileMessage),profileSlot+1);
-            textAt(d,X,684,R-X,22,msg,ui.small,ui.accent,0);
-        }
-        break;
+    case 3:paintAfterSettings(d);break;
     case 4:paintKeys(d);break;
     case 5:filePaint(d);break;
     case 6:paintFormat(d);break;
@@ -998,8 +1009,12 @@ static void drawButton(DRAWITEMSTRUCT *d){
     if(d->itemState&ODS_SELECTED)fill=mix(fill,RGB(0,0,0),8);
     WCHAR title[160];GetWindowTextW(c,title,160);
     int saved=SaveDC(dc);int curve=radiusFor(h);
-    drawRect(dc,0,0,w+1,h+1,item.tab<0?ui.side:ui.bg);
-    if(item.tab==STORAGE_PAGE)storeDraw(dc,id,w,h,title,heat);
+    BOOL onCard=insideForm(item.tab,id);
+    if(onCard)fill=slideMix(mix(formFill(),ui.fg,ui.edit.side==1?8:7),ui.hi,heat);
+    drawRect(dc,0,0,w+1,h+1,item.tab==-2?ui.side:item.tab<0?ui.header:onCard?formFill():ui.bg);
+    if(id==REGION_ADVANCED)foldButton(dc,w,h,workspaceWord(WS_FINE),regionAdvanced?formWord(FR_HIDE):formWord(FR_ADVANCED_TIP),regionAdvanced,hover);
+    else if(workspacePage(item.tab))workspaceDraw(dc,id,w,h,hover,heat);
+    else if(item.tab==STORAGE_PAGE)storeDraw(dc,id,w,h,title,heat);
     else if(item.tab==BAR_PAGE)barDraw(dc,id,w,h,hover);
     else if(id==LOOK_BEFORE){
         buttonBox(dc,0,0,w,h,curve,beforeLook.held?mix(ui.bg,ui.accent,14):fill,beforeLook.held?ui.activePage:ui.edge,beforeLook.held);
@@ -1007,9 +1022,13 @@ static void drawButton(DRAWITEMSTRUCT *d){
         textAt(dc,26,0,w-30,h,appearanceWord(LOOK_HOLD),ui.body,ui.fg,DT_CENTER);
     }
     else if((id==OPT+HDR||(id>=600&&id<650))&&hdrDraw(dc,id,w,h,hover)){}
+    else if(id==VIDEO_RINGS)drawSwitch(dc,(int)slot-1,ui.edit.clickRings,heat);
+    else if(id==650+VID_FRAME||id==650+VID_SHADE||id==650+VID_SOUND||id==650+VID_MIC)
+        drawSwitch(dc,(int)slot-1,videoValue(&ui.edit.video,id-650),heat);
     else if(id>=650&&id<700&&videoDraw(dc,id,w,h,hover)){}
     else if(id>=831&&id<=840&&defaultsDraw(dc,id,w,h,hover)){}
-    else if(id>=860&&id<=866&&generalDraw(dc,id,w,h,hover)){}
+    else if(id==SMART_GUIDES)drawSwitch(dc,(int)slot-1,guidePreview,heat);
+    else if(item.tab==12&&generalDraw(dc,id,w,h,hover)){}
     else if(id>=ABOUT_AUTHOR&&id<=ABOUT_LICENSES&&aboutDraw(dc,id,w,h,hover)){}
     else if(id>=800&&id<820&&searchDraw(dc,id,w,h,hover)){}
     else if(id>=700&&id<750&&fileDraw(dc,id,w,h,hover)){}
@@ -1023,7 +1042,11 @@ static void drawButton(DRAWITEMSTRUCT *d){
         for(int i=0;i<4;i++)box(dc,13+i%2*8,9+i/2*8,6,6,1,ui.activePage,ui.activePage);
         textAt(dc,30,0,w-33,h,appearanceWord(LOOK_GALLERY),ui.body,ui.fg,DT_CENTER);
     }
-    else if(item.tab==-3){
+    else if(id==OPEN_PALETTE){
+        buttonBox(dc,0,0,w,h,radiusFor(16),hover?ui.hi:ui.header,hover?ui.activeBar:ui.edge,FALSE);
+        textAt(dc,4,0,18,h,L"\xE721",ui.symbol,hover?ui.activeBar:ui.ink,DT_CENTER);
+        textAt(dc,22,0,w-26,h,L"Ctrl+K",ui.small,ui.fg,DT_CENTER);
+    }else if(item.tab==-3){
         drawNavButton(dc,id,w,h,hover,IsWindowEnabled(c));
     }else if(item.tab==-1){
         paintCaption(dc,id,w,h,hover);
@@ -1077,7 +1100,11 @@ static void drawButton(DRAWITEMSTRUCT *d){
         drawModeButton(dc,id-MODEBTN,w,h,fill);
     }else if((id>=OPT&&id<=OPT+KEYS)||id==OPT+CAPTURE_SOUND||id==OPT+ACTION_SOUND||id==OPT+TOOLBAR_LINKED||id==OPT+KEEP_WARM||isExtraToggle(id)){
         drawSwitch(dc,(int)slot-1,ui.edit.v[id-OPT],heat);
-    }else if(id==OPT+ACCENT||id==OPT+PAPER||id==OPT+INK){
+    }else if(id==ROLE_HEADER){
+        drawSwitch(dc,(int)slot-1,ui.edit.theme.unified,heat);
+    }else if(id==ROLE_FIX||id==ROLE_MODE){
+        drawColorAction(dc,id,w,h,hover);
+    }else if(id==ROLE_SURFACE||id==ROLE_TINT||id==OPT+ACCENT||id==OPT+PAPER||id==OPT+INK){
         drawCustomColor(dc,id,w,h,hover);
     }else if(id==COLOR_SAVE||id==COLOR_RESTORE||colorSlot(id)||eraseSlot(id)){
         drawColorAction(dc,id,w,h,hover);
@@ -1145,6 +1172,7 @@ static void zoomTo(int z){
     SetDlgItemInt(mainWnd,OPT+SCALE,z,FALSE);layout(mainWnd,GetDpiForWindow(mainWnd),NULL);
 }
 static void themeChanged(void){
+    *activeRoles(&ui.edit)=(ThemeRoles){0};
     ui.edit.v[PAPER]=ui.edit.v[INK]=ui.edit.v[ACCENT]=16777216;
     styleUI();repaint();
 }
@@ -1183,6 +1211,23 @@ static void drawOption(DRAWITEMSTRUCT *d){
     RestoreDC(dc,saved);
 }
 #include "sheet.h"
+// Reuse the owner's DPI-aware, keyboard-navigable option sheet.
+static int settingMenu(int id,LPCWSTR const *titles,int count,int current){
+    HWND button=GetDlgItem(mainWnd,id);
+    if(!button||count<1||count>UI_OPTIONS)return -1;
+    HMENU menu=CreatePopupMenu();if(!menu)return -1;
+    RECT r;GetWindowRect(button,&r);
+    optionWidth=max(180,logical(r.right-r.left));
+    for(int i=0;i<count;i++){
+        StringCchCopyW(optionList[i].title,64,titles[i]);
+        optionList[i].face=optionList[i].theme=-1;optionList[i].checked=i==current;
+        MENUITEMINFOW e={.cbSize=sizeof(e),.fMask=MIIM_STRING|MIIM_ID|MIIM_FTYPE|MIIM_DATA,
+            .fType=MFT_OWNERDRAW,.wID=(UINT)i+1,.dwItemData=(ULONG_PTR)i+1,.dwTypeData=optionList[i].title};
+        InsertMenuItemW(menu,(UINT)-1,TRUE,&e);
+    }
+    int pick=(int)trackSheet(menu,SHEET_OPT,button,mainWnd,(POINT){r.right,r.bottom})-1;
+    DestroyMenu(menu);return mainWnd&&pick>=0&&pick<count?pick:-1;
+}
 static int chooseLocalFont(HWND w){
     WCHAR file[MAX_PATH]={0};
     OPENFILENAMEW o={0};o.lStructSize=sizeof(o);o.hwndOwner=w;
@@ -1349,7 +1394,7 @@ static BOOL commitSettings(HWND w,Settings next){
     }
     BOOL languageChanged=next.v[LANG_OPT]!=cfg.v[LANG_OPT],fontChanged=next.v[FACE_OPT]!=cfg.v[FACE_OPT]||next.v[HEAD_FACE]!=cfg.v[HEAD_FACE];
     BOOL newTimeout=next.v[WARM_SECONDS]!=cfg.v[WARM_SECONDS]||next.v[QUICK]!=cfg.v[QUICK];
-    BOOL recStyleChanged=cfg.fillOnly!=next.fillOnly||cfg.raised!=next.raised||resized||fontChanged||languageChanged||cfg.v[THEME]!=next.v[THEME]||
+    BOOL recStyleChanged=memcmp(&cfg.theme,&next.theme,sizeof(next.theme))||cfg.fillOnly!=next.fillOnly||cfg.raised!=next.raised||resized||fontChanged||languageChanged||cfg.v[THEME]!=next.v[THEME]||
         cfg.v[MODE]!=next.v[MODE]||cfg.v[STYLE]!=next.v[STYLE]||cfg.v[RADIUS]!=next.v[RADIUS]||cfg.v[PIXEL_STEP]!=next.v[PIXEL_STEP]||
         cfg.v[PAPER]!=next.v[PAPER]||cfg.v[INK]!=next.v[INK]||cfg.v[ACCENT]!=next.v[ACCENT]||
         cfg.v[COMPACT]!=next.v[COMPACT]||cfg.v[TOOLBAR_LINKED]!=next.v[TOOLBAR_LINKED]||
@@ -1358,7 +1403,12 @@ static BOOL commitSettings(HWND w,Settings next){
     syncAfterActions();
     if(!cfg.v[KEEP_WARM]||newTimeout||languageChanged||fontChanged)quitIdle();
     if(languageChanged){
-        currentLanguage=cfg.v[LANG_OPT];afterLabels();generalEnter();
+        currentLanguage=cfg.v[LANG_OPT];afterLabels();generalEnter();videoEnter();
+        SetDlgItemTextW(w,OPEN_PALETTE,commandWord(CW_TIP));workspaceRefreshNames();
+        SetDlgItemTextW(w,FORMAT_PICK,formWord(FR_PICKER));
+        SetDlgItemTextW(w,REGION_ADVANCED,workspaceWord(WS_FINE));
+        SetDlgItemTextW(w,KEY_HELP,commandWord(CW_KEYS));
+        SetDlgItemTextW(w,EMPTY_SHOT,commandWord(CW_CAPTURE));SetDlgItemTextW(w,EMPTY_SETTINGS,shortcutWord(KH_GALLERY));
         for(int id=BAR_OPEN;id<BAR_END;id++)SetDlgItemTextW(w,id,barCaption(id));
         SetDlgItemTextW(w,LOOK_BEFORE,appearanceWord(LOOK_HOLD));
         SetDlgItemTextW(w,OPEN_THEMES,appearanceWord(LOOK_GALLERY));
@@ -1381,7 +1431,7 @@ static BOOL commitSettings(HWND w,Settings next){
         if(registered&&!testing)Shell_NotifyIconW(NIM_MODIFY,&tray);
     }
     syncKeys();
-    if(recStyleChanged)refreshRecordStyle();
+    if(recStyleChanged){refreshRecordStyle();refreshCards();refreshFeedback();}
     if(resized)layout(w,GetDpiForWindow(w),NULL);
     else if(fontChanged){
         // A new typeface should not resize or reposition the window.
@@ -1389,6 +1439,26 @@ static BOOL commitSettings(HWND w,Settings next){
     }else repaint();
     releaseUnusedFonts(cfg.v[FACE_OPT],cfg.v[HEAD_FACE]);
     return TRUE;
+}
+// Keep the native editor's existing guide preference and roll it back if
+// the atomic settings.ini replacement fails. Personal profile slots stay intact.
+static void scenarioApply(HWND w,int choice){
+    if(choice<0||choice>2||!w||!saveChanged())return;
+    Settings next=ui.edit;
+    if(choice<2&&!next.v[SAVE]&&!testing&&MessageBoxW(w,scenarioWord(SC_WRITES),
+        scenarioWord(SC_CHAT+choice),MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
+    if(w!=mainWnd)return;
+    scenarioSettings(&next,choice);
+    BOOL guideChange=choice==1&&!smartGuides();
+    if(guideChange&&!writeGuides(TRUE)){report(w,T(206));return;}
+    if(!commitSettings(w,next)){
+        if(guideChange&&!writeGuides(FALSE))report(w,scenarioWord(SC_GUIDES));
+        return;
+    }
+    guidePreview=smartGuides();moveItems();
+    BOOL overridden=choice==2&&!videoPointer(&next.video,next.v[CURSOR]);
+    feedback(scenarioWord(SC_CHAT+choice),overridden?scenarioWord(SC_POINTER):noticeWord(NT_APPLIED),
+             choice==2?10:choice==1?1:3,overridden);
 }
 static BOOL saveChanged(void){
     if(!mainWnd||!ui.ready||!ui.modified||ui.committing)return TRUE;
@@ -1420,11 +1490,31 @@ static void action(HWND w,int id);
 #include "RailMenu.h"
 #include "SettingsTransfer.h"
 static void action(HWND w,int id){
+    if(id>=4300&&id<4400){workspaceAction(id);return;}
+    if(id==FORMAT_PICK){
+        LPCWSTR formats[]={L"HEX",L"RGB",L"HSL"};int pick=settingMenu(id,formats,3,ui.edit.hdr.format);
+        if(pick>=0&&pick<=2&&ui.edit.hdr.format!=pick){
+            ui.edit.hdr.format=pick;requestSave();repaint();
+        }
+        return;
+    }
+    if(id==REGION_ADVANCED){
+        if(saveChanged()){regionAdvanced=!regionAdvanced;moveItems();repaint();}return;
+    }
+    if(id==EMPTY_SHOT){runItem(trayWnd,SY_REGION);return;}
+    if(id==EMPTY_SETTINGS){changePage(5);SetFocus(GetDlgItem(w,OPT+HISTORY_ON));return;}
+    if(id==OPEN_PALETTE){openCommands(FALSE);return;}
     if(id==BAR_OPEN){changePage(BAR_PAGE);return;}
     if(id>=BAR_GROUP&&id<BAR_END){barChange(id,0);return;}
     if((id==OPT+HDR||(id>=600&&id<650))&&hdrAction(w,id))return;
     if(id>=650&&id<700&&videoAction(w,id))return;
     if(id>=831&&id<=840){defaultsAction(w,id);return;}
+    if(id==SMART_GUIDES){
+        if(writeGuides(!guidePreview)){guidePreview=!guidePreview;repaint();}else report(w,T(206));return;
+    }
+    if(isScenario(id)){scenarioApply(w,id-SCENARIO);return;}
+    if(id==GENERAL_DETAILS){generalDetails=!generalDetails;moveItems();return;}
+    if(id==GENERAL_TRANSFER){transferDetails=!transferDetails;moveItems();return;}
     if(id==GENERAL_IMPORT||id==GENERAL_EXPORT){transferSettings(w,id==GENERAL_EXPORT);return;}
     if(id==GENERAL_TIPS){ui.edit.hideTips=!ui.edit.hideTips;repaint();requestSave();return;}
     if(id>=860&&id<=863){generalAction(w,id);return;}
@@ -1447,7 +1537,7 @@ static void action(HWND w,int id){
     }
     if(id==MINBTN){ShowWindow(w,SW_MINIMIZE);return;}
     if(id==MAXBTN){ShowWindow(w,IsZoomed(w)?SW_RESTORE:SW_MAXIMIZE);return;}
-    if(id==101||id==102){extraMenu(id,GetDlgItem(w,id));return;}
+    if(id==101||id==102){if(saveChanged())changePage(id==101?CAPTURE_PAGE:RECORD_PAGE);return;}
     if((id>=PAGE&&id<=PAGE+7)||id==PAGE+10||id==PAGE+11||id==PAGE+12||id==PAGE+13){changePage(id-PAGE);return;}
     if(id==120||id==121||id==HOME){changePage(id==120?3:id==121?1:0);return;}
     if(id==SAVE_LOOK){if(saveChanged())saveLook(w,&cfg);return;}
@@ -1466,7 +1556,7 @@ static void action(HWND w,int id){
         styleUI();moveItems();return;
     }
     if(id==LENS_ZOOM||id==LENS_GRID||id==AFTER_COMPACT){
-        if(id==LENS_ZOOM)ui.edit.lensZoom=ui.edit.lensZoom>=12?6:ui.edit.lensZoom+2;
+        if(id==LENS_ZOOM)ui.edit.lensZoom=loupeStep(ui.edit.lensZoom,1,TRUE);
         else if(id==LENS_GRID)ui.edit.lensGrid=!ui.edit.lensGrid;
         else ui.edit.after.compact=!ui.edit.after.compact;
         repaint();requestSave();return;
@@ -1488,7 +1578,20 @@ static void action(HWND w,int id){
     if(id==RESET_TITLE){resetHeader();packLabels();moveItems();requestSave();return;}
     if(id==APPLY){applyPrefs(w);return;}
     if(id>=103&&id<=108){runItem(trayWnd,id);return;}
-    if(id==COLOR_RESTORE||id==COLOR_SAVE||colorSlot(id)||eraseSlot(id)){colorAction(w,id);return;}
+    if(id==ROLE_HEADER){ui.edit.theme.unified=!ui.edit.theme.unified;styleUI();requestSave();return;}
+    if(id==ROLE_MODE){
+        LPCWSTR options[]={roleWord(RW_TEXT),roleWord(RW_MUTED),roleWord(RW_ACCENT),roleWord(RW_OWN)};
+        int pick=settingMenu(id,options,4,activeRoles(&ui.edit)->mode);
+        if(pick>=0){
+            ThemeRoles *r=activeRoles(&ui.edit);
+            if(pick==TINT_CUSTOM&&!r->tint)colorDialog(ROLE_TINT);
+            else r->mode=pick;
+            styleUI();moveItems();requestSave();
+        }
+        return;
+    }
+    if(id==ROLE_SURFACE||id==ROLE_TINT){colorDialog(id);if(mainWnd){moveItems();requestSave();}return;}
+    if(id==ROLE_FIX||id==COLOR_RESTORE||id==COLOR_SAVE||colorSlot(id)||eraseSlot(id)){colorAction(w,id);return;}
     if(finishChoice(id)||id==ROUND_WINDOW||id==FILL_SELECTION){
         if(id==ROUND_WINDOW){ui.edit.roundWindow=!ui.edit.roundWindow;windowCorners(w,IsZoomed(w));}
         else if(id==FILL_SELECTION)ui.edit.fillOnly=!ui.edit.fillOnly;
@@ -1530,16 +1633,33 @@ static void action(HWND w,int id){
         syncRadiusChoice(&ui.edit,choice==SHAPE_CUSTOM);
         ui.edit.v[STYLE]=0;styleUI();repaint();
     }
-    else if(id==RESETLOOK){ui.edit.fillOnly=FALSE;ui.edit.roundWindow=TRUE;ui.edit.raised=FALSE;resetPaletteSide(&ui.edit);ui.edit.v[FACE_OPT]=0;ui.edit.v[HEAD_FACE]=-1;ui.edit.v[ACCENT_TITLES]=0;ui.edit.v[PIXEL_STEP]=0;resetHeader();ui.edit.v[RADIUS]=-1;ui.edit.manualRadius=FALSE;ui.edit.savedRadius=-1;ui.edit.v[MODE]=2;ui.edit.v[THEME]=1;ui.edit.v[STYLE]=0;themeChanged();zoomTo(100);}
+    else if(id==RESETLOOK){ui.edit.fillOnly=FALSE;ui.edit.roundWindow=TRUE;ui.edit.raised=FALSE;resetPaletteSide(&ui.edit);ui.edit.theme=(ThemeExtras){0};ui.edit.v[FACE_OPT]=0;ui.edit.v[HEAD_FACE]=-1;ui.edit.v[ACCENT_TITLES]=0;ui.edit.v[PIXEL_STEP]=0;resetHeader();ui.edit.v[RADIUS]=-1;ui.edit.manualRadius=FALSE;ui.edit.savedRadius=-1;ui.edit.v[MODE]=2;ui.edit.v[THEME]=1;ui.edit.v[STYLE]=0;themeChanged();zoomTo(100);}
     else if(id==BROWSE)browse(w);
     else return;
-    if(mainWnd)requestSave();
+    if(mainWnd){
+        if(ui.tab==9)moveItems();
+        requestSave();
+    }
 }
 static BOOL navMessage(MSG *msg){
     if(msg->hwnd!=mainWnd&&!IsChild(mainWnd,msg->hwnd))return FALSE;
     if(msg->message==WM_MOUSEWHEEL)return railWheel(msg->wParam,msg->lParam)||alWheel(msg->wParam,msg->lParam)||sliderWheel(msg->wParam,msg->lParam);
     if(msg->message!=WM_KEYDOWN&&msg->message!=WM_SYSKEYDOWN)return FALSE;
     UINT k=(UINT)msg->wParam;BOOL alt=GetKeyState(VK_MENU)<0,ctrl=GetKeyState(VK_CONTROL)<0;
+    if(ctrl&&!alt&&GetKeyState(VK_SHIFT)>=0&&(k=='K'||k==VK_OEM_COMMA)){
+        if(!(msg->lParam&(1L<<30))){
+            if(k=='K')openCommands(FALSE);
+            else if(saveChanged())changePage(12);
+        }
+        return TRUE;
+    }
+    if(!alt&&!ctrl&&k==VK_F1){
+        if(!(msg->lParam&(1L<<30))&&saveChanged()){
+            if(ui.tab==4)keyAction(KEY_HELP);else{keyHelp=TRUE;changePage(4);}
+            SetFocus(GetDlgItem(mainWnd,KEY_HELP));
+        }
+        return TRUE;
+    }
     if(barDrag.tool){if(k==VK_ESCAPE)stripCancel();return TRUE;}
     int source=GetDlgCtrlID(msg->hwnd);
     if((source==RAD_VALUE||source==PIX_VALUE)&&(k==VK_RETURN||k==VK_ESCAPE)){
@@ -1629,6 +1749,8 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
     switch(m){
     case AL_READY:alAccept();return 0;
     case WM_ACTIVATE:
+        if(LOWORD(a)!=WA_INACTIVE)rememberActive((HWND)b);
+        if(LOWORD(a)!=WA_INACTIVE&&ui.ready&&workspacePage(ui.tab)&&!commandsOpen()&&!ui.switching)workspaceUpdate();
         if(LOWORD(a)!=WA_INACTIVE&&ui.ready&&ui.tab==3){storageRefresh();repaint();}break;
     case WM_SHOWWINDOW:
         if(a&&ui.ready&&ui.tab==3)storageRefresh();
@@ -1705,7 +1827,11 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
     }
     case WM_ERASEBKGND:return 1;
     case WM_CTLCOLORBTN:SetBkColor((HDC)a,ui.bg);return (LRESULT)ui.field;
-    case WM_TIMER:if(a==AL_LOOKUP||a==AL_CONVERT){alJobTick((UINT)a);return 0;}if(a==STORE_TIMER){storeFinish();return 0;}if(a==AL_COPY_NOTICE){alClearCopy();alRedraw();return 0;}if(a==CONTROL_TIMER){controlFrame();return 0;}if(fileTimer(w,a))return 0;if(a==SLIDE){
+    case WM_TIMECHANGE:alDayTick(TRUE);return 0;
+    case WM_TIMER:
+        if(a==AL_DAY_TIMER){alDayTick(FALSE);return 0;}
+        if(a==7713){workspacePollThumbs(w);return 0;}
+        if(a==7711){workspaceActivity(w);return 0;}if(a==AL_LOOKUP||a==AL_CONVERT){alJobTick((UINT)a);return 0;}if(a==STORE_TIMER){storeFinish();return 0;}if(a==AL_COPY_NOTICE){alClearCopy();alRedraw();return 0;}if(a==CONTROL_TIMER){controlFrame();return 0;}if(fileTimer(w,a))return 0;if(a==SLIDE){
         int ms=(int)min(130ull,GetTickCount64()-ui.started);
         int before=ui.marker;
         ui.marker=ui.to+MulDiv(ui.from-ui.to,(130-ms)*(130-ms),130*130);
@@ -1721,7 +1847,11 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
             GetLocalTime(&al->captured);al->captureQueued=TRUE;alSchedule();
         }
         return 0;
-    case COMMIT_EDIT:saveChanged();return 0;
+    case WM_APP+136:
+        if(ui.ready&&workspacePage(ui.tab))workspaceUpdate();
+        else if(ui.ready&&ui.tab==10)repaint();
+        return 0;
+    case COMMIT_EDIT:if(!commandsOpen())saveChanged();return 0;
     case WM_PRINTCLIENT:if(ui.ready)paintMain(w,(HDC)a);return 0;
     case WM_MEASUREITEM:{
         MEASUREITEMSTRUCT *ms=(MEASUREITEMSTRUCT*)b;
@@ -1733,6 +1863,7 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
     case WM_CTLCOLORSTATIC:if(GetDlgCtrlID((HWND)b)!=STORE_USER)break;
     case WM_CTLCOLOREDIT:SetTextColor((HDC)a,ui.fg);SetBkColor((HDC)a,ui.fill);return (LRESULT)ui.field;
     case WM_COMMAND:
+        if(HIWORD(a)==EN_KILLFOCUS&&commandsOpen())return 0;
         if(LOWORD(a)==AL_FIND||LOWORD(a)==AL_NAME){
             if(al&&LOWORD(a)==AL_FIND&&HIWORD(a)==EN_CHANGE){
                 alReadQuery();alReset();
@@ -1783,9 +1914,10 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
         }
         if(HIWORD(a)==BN_CLICKED&&ui.ready)action(w,LOWORD(a));
         return 0;
-    case WM_DPICHANGED:if(ui.ready)layout(w,HIWORD(a),(RECT*)b);return 0;
+    case WM_DPICHANGED:dismissCommands(FALSE);if(ui.ready)layout(w,HIWORD(a),(RECT*)b);return 0;
     case WM_THEMECHANGED:case WM_SETTINGCHANGE:
         if(ui.ready&&(!ui.edit.v[MODE]||m==WM_THEMECHANGED||a==SPI_SETHIGHCONTRAST)){
+            dismissCommands(FALSE);
             // Refresh the current side without generating a settings write.
             if(!cfg.v[MODE])syncPaletteSide(&cfg);
             styleUI();moveItems();
@@ -1793,15 +1925,17 @@ static LRESULT CALLBACK mainProc(HWND w,UINT m,WPARAM a,LPARAM b){
         break;
     case WM_CLOSE:if(saveChanged())DestroyWindow(w);return 0;
     case WM_NCDESTROY:
-        storeEnd();ZeroMemory(&storage,sizeof(storage));
+        KillTimer(w,7711);dismissCommands(FALSE);storeEnd();ZeroMemory(&storage,sizeof(storage));
         pageLeave(ui.tab);
-        forgetLook();clearMotion();endKeyEdit();shapeDraft=0;resetSettingsSliders();KillTimer(w,SLIDE);alClose();ZeroMemory(&alResume,sizeof(alResume));deleteFonts();DeleteObject(ui.field);
+        workspaceLeave();forgetLook();clearMotion();endKeyEdit();shapeDraft=0;resetSettingsSliders();KillTimer(w,SLIDE);alClose();ZeroMemory(&alResume,sizeof(alResume));deleteFonts();DeleteObject(ui.field);
         if(ui.brandMark)DestroyIcon(ui.brandMark);
         releaseUnusedFonts(cfg.v[FACE_OPT],cfg.v[HEAD_FACE]);dropTiles();ZeroMemory(&ui,sizeof(ui));mainWnd=NULL;break;
     }
     return DefWindowProcW(w,m,a,b);
 }
 static void showNative(int page){
+    if(!testing)rememberActive(GetForegroundWindow());
+    if(!page&&recordActive())page=RECORD_PAGE;
     if(!mainWnd){
         POINT pt;GetCursorPos(&pt);MONITORINFO mon={0};mon.cbSize=sizeof(mon);
         GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mon);RECT r=mon.rcWork;

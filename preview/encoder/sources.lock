@@ -1,0 +1,12 @@
+1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 ffmpeg-9.1.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+8c0bf6017492434e11766c6cc841b30e4a6b31e896eaf813de0acd05757fd50e ffmpeg-9.1.tar.xz.asc https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz.asc
+397b3becedcd5a98769967ff1ff8501ddc89f8368b8f766e4701377d7dbaabe5 ffmpeg-devel.asc https://ffmpeg.org/ffmpeg-devel.asc
+9f081f0289a6b2e30ac47c829e7e7f435c5dcf5d3d0b3f1f54101bbb521d28ec mingw-w64-clang-x86_64-dav1d-1.5.4-1-any.pkg.tar.zst https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-dav1d-1.5.4-1-any.pkg.tar.zst
+af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d make-4.4.1-3-x86_64.pkg.tar.zst https://repo.msys2.org/msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst
+0e6d11baa62316692367a2f72fa8748ff6d9bffd8670c50b1b966b1b9bd6f19b mingw-w64-clang-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst
+b338c604ae255797647cf3996da8de5fc9483f452a457a3a2ac0433c1661961e mingw-w64-clang-x86_64-nasm-3.02-1-any.pkg.tar.zst https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-nasm-3.02-1-any.pkg.tar.zst
+15ec265af47f8b08cf68b73461b478af25923f62cbd8ff200f7d53fd36325f7c mingw-w64-clang-x86_64-pkgconf-1~3.0.11-3-any.pkg.tar.zst https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-pkgconf-1~3.0.11-3-any.pkg.tar.zst
+90f10cc5512f191db16e3c47abf213e07c1e311357c7e2592ffc8d15b95275a6 mingw-w64-clang-x86_64-zlib-1.4-4-any.pkg.tar.zst https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zlib-1.4-4-any.pkg.tar.zst
+bbaed969cef3c427f4f17591feb28db4ae595e3a4bbd45cb35522cee14df6a32 cmake-3.31.6-py3-none-win_amd64.whl https://files.pythonhosted.org/packages/18/58/909d6d99acb4e0886d0f660cf4e0fb26f586590e370b2e4ce7a10d06b145/cmake-3.31.6-py3-none-win_amd64.whl
+4617b3c12ff64b611a7d93fd9e378275512bb36eff8babff7c83f5116b4f8d66 ninja-1.11.1.4-py3-none-win_amd64.whl https://files.pythonhosted.org/packages/5b/10/9b8fe9ac004847490cc7b54896124c01ce2d87d95dc60aabd0b8591addff/ninja-1.11.1.4-py3-none-win_amd64.whl
+2a1891ecaf5e09b1019d8637b9baa763a64a6879a9dea27ed1d56be9931f2e73 x265-217c4f9b88a06513afb7ea44d55b832d6618f80c.tar.gz https://codeload.github.com/Multicorewareinc/x265/tar.gz/217c4f9b88a06513afb7ea44d55b832d6618f80c
