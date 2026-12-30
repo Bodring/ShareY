@@ -92,11 +92,17 @@ namespace ShareYPreview {
         // A Latin face may be replaced by a different Windows font for Han
         // characters. Measure that fallback once per actual GDI font and DPI.
         private double InkCentre(IntPtr font,string text,int line,double latin,bool button=false){
-            bool ideographs=false;
-            foreach(char ch in text)if(ch>=0x3400&&ch<=0x9fff){ideographs=true;break;}
-            if(!button&&!ideographs)return latin;
+            bool ideographs=false,accented=false;
+            foreach(char ch in text){
+                if(ch>=0x3400&&ch<=0x9fff){ideographs=true;break;}
+                if(ch>=0xc0&&ch<=0x17f&&char.IsLetter(ch))accented=true;
+            }
+            // Use the actual ink for short UI labels whose accents or Han
+            // fallback face put their centre above the regular body line.
+            bool exact=button||((accented||ideographs)&&text.Length<=32&&text.IndexOf('.')<0);
+            if(!exact&&!ideographs)return latin;
             if(text.Length>48&&!ideographs)return latin;
-            string sample=ideographs?"显示设置":text;
+            string sample=ideographs&&(!exact||text.Length>48)?"显示设置":text;
             if(inkCentres.TryGetValue((font,sample),out double result))return result;
             if(sample.Length==0)return latin;
             int width=Math.Min(1600,line*(sample.Length+1)),height=line*2;

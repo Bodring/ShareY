@@ -6,6 +6,7 @@ static HFONT mbFont(int height,LPCWSTR face,int weight){
 }
 static void mbStr(HDC dc,RECT r,LPCWSTR text,HFONT f,COLORREF fg,UINT align){
     HGDIOBJ prior=SelectObject(dc,f);SetTextColor(dc,fg);
+    r=captionAxis(dc,r,text);
     // A leading glyph can extend a pixel into the left padding. Keep the
     // measured alignment and the right edge used for ellipsis unchanged.
     int saved=align==DT_LEFT&&r.left>mbp.pop.left?SaveDC(dc):0;

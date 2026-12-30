@@ -1,4 +1,5 @@
 #pragma once
+#include "CaptionAxis.h"
 // A passive, per-monitor badge. Keep countdown ownership, hotkey registration,
 // timing and capture ordering in CaptureMenu.h.
 static SIZE pvTimerText(HDC dc,LPCWSTR text,HFONT font){
@@ -11,6 +12,7 @@ static SIZE pvTimerText(HDC dc,LPCWSTR text,HFONT font){
 static void pvTimerLabel(HDC dc,RECT box,LPCWSTR text,HFONT font,COLORREF color){
     HGDIOBJ old=SelectObject(dc,font);
     SetTextColor(dc,color);
+    box=captionAxis(dc,box,text);
     DrawTextW(dc,text,-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
     SelectObject(dc,old);
 }

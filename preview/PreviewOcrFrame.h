@@ -1,4 +1,5 @@
 #pragma once
+#include "CaptionAxis.h"
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
@@ -82,6 +83,7 @@ struct PreviewOcrFrame {
     static void write(HDC dc,RECT r,LPCWSTR text,HFONT face,COLORREF ink,UINT align=DT_LEFT){
         if(r.right<=r.left)return;
         auto old=SelectObject(dc,face);SetTextColor(dc,ink);SetBkMode(dc,TRANSPARENT);
+        r=captionAxis(dc,r,text);
         DrawTextW(dc,text,-1,&r,align|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
         SelectObject(dc,old);
     }

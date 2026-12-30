@@ -1,4 +1,5 @@
 #pragma once
+#include "CaptionAxis.h"
 // Presentation units only. Capture geometry and export resolution are
 // always calculated from source pixels, independently of this profile.
 enum { CAP_CAPTION, CAP_ACTION, CAP_POPUP };

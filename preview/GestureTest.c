@@ -365,6 +365,30 @@ static void panCanvas(void){
     projectView=(RECT){0};
     puts("S21-07: Space+drag at 3x, edge clamping, Esc undo, F1, 1x frame OCR and project panning preserve crop, history and export size OK");
 }
+static void captionAlignment(void){
+    HDC dc=CreateCompatibleDC(NULL);CHECK(dc);
+    PreviewMetrics saved=pvStyle;int lang=currentLanguage;
+    pvStyle=pvInitialMetrics();
+    for(int scale=75;scale<=200;scale+=25){
+        HFONT font=captureFont(MulDiv(14,scale,100),CAP_ACTION);CHECK(font);
+        HGDIOBJ old=SelectObject(dc,font);TEXTMETRICW tm;CHECK(GetTextMetricsW(dc,&tm));
+        for(currentLanguage=0;currentLanguage<LANG_COUNT;currentLanguage++){
+            LPCWSTR text=boLabel(BO_APPLY);
+            RECT outer={17,11,360,11+tm.tmHeight+24},a=captionAxis(dc,outer,text);
+            int centre=captionSample(dc,font,text,lstrlenW(text),tm.tmHeight);
+            CHECK(centre>0&&a.top>=outer.top&&a.bottom<=outer.bottom);
+            int top=a.top+(a.bottom-a.top-tm.tmHeight)/2;
+            CHECK(abs(top*64+centre-(outer.top+outer.bottom)*32)<=32);
+            RECT b=captionAxis(dc,outer,L"1 × 1"),c=captionAxis(dc,outer,L"3840 × 2160");
+            CHECK(EqualRect(&b,&c));
+            outer.bottom=outer.top+tm.tmHeight;
+            a=captionAxis(dc,outer,text);CHECK(EqualRect(&outer,&a));
+        }
+        SelectObject(dc,old);DeleteObject(font);
+    }
+    DeleteDC(dc);pvStyle=saved;currentLanguage=lang;
+    puts("Caption centring, tight bounds and stable dimensions at 6 scales and 6 languages OK");
+}
 static void captureStyles(void){
     scene();
     PreviewMetrics saved=pvStyle;Settings prefs=cfg;Session session=fixture;
@@ -419,6 +443,7 @@ int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
     releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();selectionPlates();captureStyles();
+    captionAlignment();
     studioEnd();dropScratch(&result);dropScratch(&other);
     return 0;
 }

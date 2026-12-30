@@ -1,4 +1,5 @@
 #pragma once
+#include "CaptionAxis.h"
 #include "PreviewPanelPalette.h"
 
 // Keep the two native tray layers on the same grid as DesktopMenu.cs.
@@ -148,11 +149,16 @@ static void pvTrayDraw(MenuLayer *p,HDC dc){
             SelectObject(dc,old);DeleteObject(pen);line.right-=sheetPx(p,21);
         }else if(r->binding[0]){
             SelectObject(dc,p->small);SetTextColor(dc,r->disabled||contrast?ink:hint);
-            DrawTextW(dc,r->binding,-1,&line,DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);
+            RECT shortcut=captionAxis(dc,line,r->binding);
+            DrawTextW(dc,r->binding,-1,&shortcut,DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX);
             line.right-=galleryTextWidth(dc,r->binding)+sheetPx(p,18);
         }
         SelectObject(dc,p->text);SetTextColor(dc,ink);
-        if(line.right>line.left)DrawTextW(dc,menuTitle(e),-1,&line,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+        if(line.right>line.left){
+            LPCWSTR title=menuTitle(e);
+            line=captionAxis(dc,line,title);
+            DrawTextW(dc,title,-1,&line,DT_SINGLELINE|DT_VCENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+        }
         RestoreDC(dc,clip);
     }
     if(p->total>p->visible){

@@ -71,7 +71,10 @@ static void infoPlate(HDC dc,RECT r,LPCWSTR line){
     if(metric){
         int pad=min((r.right-r.left)/8,MulDiv(6,shot.tagScale,100));
         InflateRect(&r,-pad,0);barFitCaption(dc,r,line,DT_CENTER);
-    }else DrawTextW(dc,line,-1,&r,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
+    }else{
+        r=captionAxis(dc,r,line);
+        DrawTextW(dc,line,-1,&r,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
+    }
     SelectObject(dc,old);
 }
 static void setPointerPlate(HWND w,POINT pt,BOOL visible){
