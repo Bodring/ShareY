@@ -76,7 +76,6 @@ namespace ShareYPreview {
             first=AddAction(tools?"Только основные":"Основные",()=>Choose(false));
             second=AddAction(tools?"Показать все":"Настройки",()=>Choose(true));
             if(!tools){
-                first.Segment=second.Segment=true;
                 first.AccessibleRole=second.AccessibleRole=AccessibleRole.PageTab;
             }
             option=new OrderSwitch(this,L(tools?"Повышенный контраст значков":"Компактная"));
@@ -192,6 +191,7 @@ namespace ShareYPreview {
             int buttonWidth=stack?usable:tools?minButtons:Math.Min(usable-optWidth-space*2,Math.Max(minButtons,S(284)));
             int inset=tools?0:S(SegmentInset),between=tools?space:S(SegmentGap);
             track=R(pad,y,buttonWidth,Math.Max(h,actionFont.Height+S(6)+2*inset));
+            if(!tools){first.SetSegment(track,density);second.SetSegment(track,density);}
             int half=(track.Width-2*inset-between)/2;
             first.Bounds=R(track.X+inset,track.Y+inset,half,track.Height-inset*2);
             second.Bounds=R(first.Right+between,first.Top,track.Right-inset-first.Right-between,first.Height);
@@ -244,7 +244,7 @@ namespace ShareYPreview {
             base.OnPaint(e);
             if(rowFont==null)return;
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-            if(!tools)Plate(g,track,ui.ButtonRadius(track.Width,track.Height,ui.GroupRadius(density)),colors.frame,colors.line);
+            if(!tools)DesktopButton.PaintTrack(g,track,colors,density,zoom);
             string note=warning??Hint;
             var ink=warning==null?colors.sub:colors.accent;
             if(labels.Width(g,note,noteFont)<=noteBox.Width)TextAt(g,note,noteBox,noteFont,ink);

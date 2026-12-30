@@ -366,7 +366,7 @@ namespace ShareYPreview {
                 comparison=R(right-groupWidth,y,groupWidth,bh);
                 int step=groupWidth-2*pad+space;
                 for(int i=0;i<ids.Length;i++){
-                    var b=buttons[ids[i]];b.Segment=true;
+                    var b=buttons[ids[i]];b.SetSegment(comparison,dpi);
                     int start=step*i/3;
                     b.Bounds=R(comparison.Left+pad+start,y+pad,step*(i+1)/3-start-space,bh-2*pad);
                     b.ForeColor=i==mode?colors.ink:colors.sub;b.BackColor=i==mode?colors.active:colors.frame;
@@ -536,11 +536,7 @@ namespace ShareYPreview {
                 using(var p=colors.OutlinePen(colors.line,textScale))
                     if(p!=null)g.DrawRectangle(p,0,0,ClientSize.Width-1,ClientSize.Height-1);
                 if(pair!=null&&!comparison.IsEmpty){
-                    using(var shape=Rounded(comparison,colors.Metrics.ButtonRadius(comparison.Width,comparison.Height,colors.Metrics.GroupRadius(dpi))))
-                    using(var brush=new SolidBrush(colors.frame))
-                    using(var p=colors.OutlinePen(colors.line,textScale)){
-                        g.FillPath(brush,shape);if(p!=null)g.DrawPath(p,shape);
-                    }
+                    DesktopButton.PaintTrack(g,comparison,colors,dpi,textScale);
                 }
                 void Caption(string text,Font font,Rectangle r,Color ink,bool center=false){
                     if(r.Width>0&&r.Height>0&&!string.IsNullOrEmpty(text))viewerText.Print(g,text,font,r,ink,center?1:0);

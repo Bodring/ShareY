@@ -85,7 +85,25 @@ namespace ShareYPreview {
             base.Dispose(disposing);
         }
         private bool over,down;
-        internal bool Segment,DropList;
+        internal bool DropList;
+        private Rectangle segmentTrack;
+        private double segmentScale;
+        internal bool Segment=>!segmentTrack.IsEmpty;
+        internal void SetSegment(Rectangle track,double scale){
+            if(segmentTrack==track&&segmentScale==scale)return;
+            segmentTrack=track;segmentScale=scale;Invalidate();
+        }
+        internal static void PaintTrack(Graphics g,Rectangle track,Palette colors,double scale,double zoom){
+            var metrics=colors.Metrics;
+            int radius=metrics.ButtonRadius(track.Width,track.Height,metrics.GroupRadius(scale));
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            using(var path=Rounded(track,radius))
+            using(var fill=new SolidBrush(colors.frame))
+            using(var edge=colors.OutlinePen(colors.line,zoom)){
+                g.FillPath(fill,path);
+                if(edge!=null)g.DrawPath(edge,path);
+            }
+        }
         internal Color? ColorDot;
         internal bool Selected;
         internal double? DisplayZoom,DisplayScale;
@@ -110,7 +128,14 @@ namespace ShareYPreview {
             var metrics=palette.Metrics;
             renderer.Tracking=metrics["tracking"]*Zoom;
             var surface=Segment?palette.frame:Parent?.BackColor??palette.paper;
-            g.Clear(surface);
+            // Each child owns a rectangular DC. Repaint the same portion of
+            // the parent track so the end buttons cannot erase its curved edge.
+            if(Segment){
+                var track=segmentTrack;
+                track.Offset(-Left,-Top);
+                g.Clear(palette.paper);
+                PaintTrack(g,track,palette,segmentScale,Zoom);
+            }else g.Clear(surface);
             int w=ClientSize.Width,h=ClientSize.Height;
             if(w<4||h<4)return;
             bool focus=Focused&&ShowFocusCues;

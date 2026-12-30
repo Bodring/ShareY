@@ -176,6 +176,21 @@ namespace ShareYPreview {
                         try{captured=PrintWindow(panel.Handle,dc,1);}finally{g.ReleaseHdc(dc);}
                         check(captured,"real tuning controls "+part+" "+tag);
                     }
+                    if(part=="buttons-100"){
+                        var first=panel.Controls.Find("tune-preset-0",true).Single();
+                        var last=panel.Controls.Find("tune-preset-2",true).Single();
+                        var strip=first.Parent;
+                        var origin=panel.PointToClient(strip.PointToScreen(Point.Empty));
+                        // At full rounding the four outside child corners are
+                        // outside the capsule. A rectangular clear erases the rim.
+                        bool intact=true;
+                        foreach(int x in new[]{first.Left,last.Right-1})
+                        foreach(int y in new[]{first.Top,first.Bottom-1}){
+                            var actual=image.GetPixel(origin.X+x,origin.Y+y);
+                            intact&=actual.ToArgb()!=first.BackColor.ToArgb();
+                        }
+                        check(intact,"preset end buttons preserve the rounded track "+tag);
+                    }
                     image.Save(Path.Combine(dir,"tune-"+part+"-"+tag+".png"),System.Drawing.Imaging.ImageFormat.Png);
                 }
             }

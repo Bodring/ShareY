@@ -210,7 +210,7 @@ namespace ShareYPreview {
                         int n=i;
                         var cell=SegmentPixels(outer,SegmentRect(outer,i,names.Length),factor);
                         var b=CommandAt(track,names[i],cell,()=>Change(presets[n]),"tune-preset-"+n);
-                        b.Segment=true;b.Font=action;b.DisplayScale=factor;
+                        b.SetSegment(track.ClientRectangle,factor);b.Font=action;b.DisplayScale=factor;
                         b.Enter+=(s,e)=>list.Reveal(track);
                         presetButtons[i]=b;
                     }
@@ -250,14 +250,7 @@ namespace ShareYPreview {
                 SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
             }
             protected override void OnPaint(PaintEventArgs e){
-                var p=panel.palette;var g=e.Graphics;
-                g.SmoothingMode=SmoothingMode.AntiAlias;
-                using(var track=Rounded(ClientRectangle,p.Metrics.ButtonRadius(Width,Height,p.Metrics.GroupRadius(panel.factor))))
-                using(var fill=new SolidBrush(p.frame))
-                using(var pen=p.OutlinePen(p.line,panel.factor)){
-                    g.FillPath(fill,track);
-                    if(pen!=null)g.DrawPath(pen,track);
-                }
+                DesktopButton.PaintTrack(e.Graphics,ClientRectangle,panel.palette,panel.factor,panel.factor);
             }
         }
         // Clip native keyboard-accessible controls by moving a single child.

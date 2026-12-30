@@ -9,6 +9,8 @@ static struct {
     int unit,wide,fontSize,shift,hover,pressed,wheel,focus;
     BOOL swallow;
     HFONT font,title,small;
+    WCHAR sample[32];
+    int inkCenter;
 } zoomPick;
 
 static LPCWSTR renderHeading(void){
@@ -84,6 +86,27 @@ static void scaleText(HDC dc,RECT r,HFONT f,COLORREF ink,LPCWSTR caption,UINT al
     barFitCaption(dc,r,caption,align);
     SelectObject(dc,prior);
 }
+// DrawText centres the line box, including space below the baseline.
+// Align the visible letters instead. Dimension changes reuse digit metrics.
+static int scaleInkOffset(HDC dc,LPCWSTR caption,int height){
+    LPCWSTR sample=caption[0]>=L'0'&&caption[0]<=L'9'?L"0123456789":caption;
+    TEXTMETRICW tm;
+    if(!GetTextMetricsW(dc,&tm)||tm.tmHeight>height)return 0;
+    if(lstrcmpW(zoomPick.sample,sample)){
+        MAT2 identity={.eM11={0,1},.eM22={0,1}};
+        int top=tm.tmHeight,bottom=0;
+        for(LPCWSTR p=sample;*p;p++){
+            GLYPHMETRICS glyph;
+            if(GetGlyphOutlineW(dc,*p,GGO_METRICS,&glyph,0,NULL,&identity)==GDI_ERROR||!glyph.gmBlackBoxY)continue;
+            int y=tm.tmAscent-glyph.gmptGlyphOrigin.y;
+            top=min(top,y);bottom=max(bottom,y+(int)glyph.gmBlackBoxY);
+        }
+        zoomPick.inkCenter=top<bottom?top+bottom:tm.tmHeight;
+        StringCchCopyW(zoomPick.sample,ARRAYSIZE(zoomPick.sample),sample);
+    }
+    int margin=(height-tm.tmHeight)/2;
+    return max(-margin,min(margin,(height-zoomPick.inkCenter)/2-margin));
+}
 static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     int saved=SaveDC(dc);
     int n=currentPercent();
@@ -99,6 +122,7 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     if(!zoomPick.font||zoomPick.fontSize!=size){
         if(zoomPick.font)DeleteObject(zoomPick.font);
         zoomPick.font=captureFont(size,CAP_ACTION);zoomPick.fontSize=size;
+        zoomPick.sample[0]=0;
     }
     WCHAR factor[16],value[32];scaleName(factor,n);
     StringCchPrintfW(value,ARRAYSIZE(value),L"%s %s",scaleOrigin(),factor);
@@ -119,13 +143,17 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
         StringCchCopyW(value,ARRAYSIZE(value),factor);
         GetTextExtentPoint32W(dc,value,lstrlenW(value),&extent);
     }
+    int dy=scaleInkOffset(dc,value,height);
     SelectObject(dc,old);
     BOOL arrow=extent.cx<=room;
+    // The outline chevron has transparent side bearings of about 1/5 em.
+    int dx=arrow?min((room-extent.cx)/2,(side+5)/10):0;
     RECT label=k;
     if(arrow)label.right-=side+gap;
+    OffsetRect(&label,dx,dy);
     scaleText(dc,label,zoomPick.font,color,value,DT_CENTER);
     if(arrow){
-        int x=k.left+(width-extent.cx-gap-side)/2+extent.cx+gap;
+        int x=k.left+(width-extent.cx-gap-side)/2+extent.cx+gap+dx;
         int y=k.top+(height-side)/2;
         if(!utilityIcon(dc,L"common/dropdown",x,y,side,color)){
             int cx=x+side/2,cy=y+side/2,d=max(2,side/4);

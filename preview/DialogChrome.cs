@@ -89,7 +89,7 @@ namespace ShareYPreview {
             int span=Width-2*border+gap;
             for(int i=0;i<tabs.Length;i++){
                 var button=tabs[i];
-                button.Segment=true;button.AccessibleRole=AccessibleRole.PageTab;
+                button.SetSegment(ClientRectangle,scale);button.AccessibleRole=AccessibleRole.PageTab;
                 int start=span*i/tabs.Length;
                 button.Bounds=R(border+start,border,span*(i+1)/tabs.Length-start-gap,Height-2*border);
                 Controls.Add(button);
@@ -106,12 +106,7 @@ namespace ShareYPreview {
             return base.ProcessCmdKey(ref msg,key);
         }
         protected override void OnPaint(PaintEventArgs e){
-            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var shape=Rounded(ClientRectangle,palette.Metrics.ButtonRadius(Width,Height,palette.Metrics.GroupRadius(scale))))
-            using(var fill=new SolidBrush(palette.frame))
-            using(var edge=palette.OutlinePen(palette.line,palette.Zoom)){
-                g.FillPath(fill,shape);if(edge!=null)g.DrawPath(edge,shape);
-            }
+            DesktopButton.PaintTrack(e.Graphics,ClientRectangle,palette,scale,palette.Zoom);
         }
     }
 #endif
