@@ -33,8 +33,7 @@ static void editorBarFonts(int dpi){
     if(footer.body)DeleteObject(footer.body);
     if(footer.heading)DeleteObject(footer.heading);
     footer.dpi=dpi;
-    LPCWSTR name=appFaces[cfg.v[FACE_OPT]];
-    footer.body=appFontPx(ebDip(13),FW_NORMAL,name);
+    footer.body=captureFont(ebDip(13),CAP_CAPTION);
     footer.heading=headingFontPx(&cfg,ebDip(15));
 }
 static void rulerBegin(HWND w);
@@ -124,11 +123,15 @@ static void editorBounds(EditorBand *band){
     RECT bounds=lb.work;
     int dpi=lb.tipScale;
     if(inProject())bounds=projectView;
-    else if(shot.review&&!IsRectEmpty(&shot.monitor)){bounds=shot.monitor;dpi=shot.tagScale;}
-    else if(!IsRectEmpty(&assist.monitor)){bounds=assist.monitor;dpi=assist.scale;}
+    else if(shot.review&&!IsRectEmpty(&shot.monitor)){
+        bounds=shot.monitor;if(!EqualRect(&bounds,&lb.work))dpi=shot.tagScale;
+    }else if(!IsRectEmpty(&assist.monitor)){
+        bounds=assist.monitor;if(!EqualRect(&bounds,&lb.work))dpi=assist.scale;
+    }
     if(IsRectEmpty(&bounds))bounds=lb.desktop;
     band->bounds=bounds;
-    band->dpi=max(80,min(dpi?dpi:100,240));editorBarFonts(band->dpi);
+    int fit=min((bounds.right-bounds.left)*100/204,(bounds.bottom-bounds.top)*100/232);
+    band->dpi=max(75,min(fit,min(dpi?dpi:100,240)));editorBarFonts(band->dpi);
 }
 static INT64 ebCovered(RECT rect,RECT target){
     RECT part;
@@ -196,8 +199,8 @@ static void editorBandLayout(EditorBand *band){
     int width=min(space,ebDip(630));
     BOOL split=width-ebDip(14)<n*ebDip(29);
     int cols=split?(n+1)/2:n;
-    int step=min(ebDip(38),(width-ebDip(14))/cols),buttons=cols*step;
-    BOOL stacked=split||width-buttons<ebDip(273);
+    int step=min(ebDip(min(42,captureStep(cfg.v[COMPACT]))),(width-ebDip(14))/cols),buttons=cols*step;
+    BOOL stacked=split||width-buttons<ebDip(260);
     int height=ebDip(46+(stacked?24:0)+(split?36:0)+(*band->line?24:0));
     band->area=editorBandPosition(b,width,height);
     int left=band->area.left,right=band->area.right,top=band->area.top,bottom=band->area.bottom;
@@ -232,8 +235,8 @@ static void paintEditorBar(HDC dc){
     EditorBand *b=&footer.band;
     if(IsRectEmpty(&b->area)||!RectVisible(dc,&b->area)||footer.help)return;
     int saved=SaveDC(dc);
-    COLORREF bg=ebSurface(),fg=shot.ink,dim=mix(bg,fg,75),accent=readableAccent(shot.accent,bg);
-    barBox(dc,b->area,ebDip(10),bg,mix(bg,fg,23));
+    COLORREF bg=capturePaper(),fg=shot.ink,dim=mix(bg,fg,75),accent=readableAccent(shot.accent,bg);
+    barBox(dc,b->area,barSurfaceRadius(footer.dpi,ebDip(14)),bg,captureEdge(bg));
     int over=footer.focus?footer.focus:footer.hot;
     if(!b->plain)ebText(dc,b->status,b->summary,fg,footer.body,DT_CENTER);
     LPCWSTR hint=over?editorButtonName(over):b->line;
@@ -242,17 +245,23 @@ static void paintEditorBar(HDC dc){
         barBox(dc,b->status,ebDip(4),bg,bg);
         ebText(dc,b->status,hint,accent,footer.body,DT_CENTER);
     }
+    int first=b->area.right;
     for(int i=1;i<EB_COUNT;i++){
         RECT r=b->keys[i];if(IsRectEmpty(&r))continue;
+        first=min(first,r.left);
         BOOL on=editorButtonEnabled(i),active=over==i&&on;
         COLORREF ink=on?(active||i==EB_DONE?accent:fg):mix(bg,fg,35);
         if(active||i==EB_DONE){
             COLORREF fill=mix(bg,accent,footer.down==i?32:active?18:12);
-            barBox(dc,r,ebDip(6),fill,footer.focus==i?accent:fill);
+            barBox(dc,r,barSurfaceRadius(footer.dpi,ebDip(12)),fill,footer.focus==i?accent:fill);
         }
-        int width=ebDip(16);LPCWSTR code=editorButtonIcon(i);
+        int width=captureIcon(footer.dpi,min(r.right-r.left,r.bottom-r.top)-ebDip(4));LPCWSTR code=editorButtonIcon(i);
         if(!code||!utilityIcon(dc,code,(r.left+r.right-width)/2,(r.top+r.bottom-width)/2,width,ink))
             ebText(dc,r,editorButtonGlyph(i),ink,footer.heading,DT_CENTER);
+    }
+    if(!b->plain&&first>b->status.right&&first<b->area.right){
+        int h=captureIcon(footer.dpi,ebDip(24));
+        captureDivider(dc,(first+b->status.right)/2,(b->status.top+b->status.bottom-h)/2,h,footer.dpi,bg);
     }
     RestoreDC(dc,saved);
 }

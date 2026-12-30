@@ -1,4 +1,5 @@
 #pragma once
+#define SY_M1_METRICS 1
 #include <string.h>
 #include <wchar.h>
 #include "InterfaceRules.h"

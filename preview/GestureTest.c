@@ -313,10 +313,53 @@ static void panCanvas(void){
     projectView=(RECT){0};
     puts("S21-07: Space+drag at 3x, edge clamping, Esc undo, F1, 1x frame OCR and project panning preserve crop, history and export size OK");
 }
+static void captureStyles(void){
+    scene();
+    PreviewMetrics saved=pvStyle;Settings prefs=cfg;Session session=fixture;
+    int language=currentLanguage,total=0;
+    cfg.v[FRAME_BUTTONS]=3;cfg.v[SCALE]=125;cfg.v[TOOLBAR]=90;
+    cfg.v[TOOLBAR_LINKED]=1;CHECK(captureScale(144)==188);
+    cfg.v[TOOLBAR_LINKED]=0;CHECK(captureScale(144)==135);
+    fixture.cmd=SY_REGION;fixture.tool=1;fixture.width=1920;fixture.height=1080;
+    shot.start=(POINT){40,38};shot.last=(POINT){1161,737};shot.down=TRUE;
+    RECT crop=selectionRect();int output=currentPercent();
+    for(int profile=0;profile<3;profile++){
+        pvStyle=pvInitialMetrics();
+        if(profile){
+            BOOL big=profile==2;
+            pvStyle.values[pvUI_density]=big?12000:8000;
+            pvStyle.values[pvUI_step]=big?5000:3100;
+            pvStyle.values[pvUI_icon]=big?2400:1200;
+            pvStyle.values[pvUI_radius]=big?1800:0;
+            pvStyle.values[pvUI_text]=big?12500:8000;
+        }
+        CHECK(captureStep(FALSE)==(profile==0?40:profile==1?32:52));
+        CHECK(captureIcon(100,40)==(profile==0?16:profile==1?12:24));
+        CHECK(captureRadius(100,24)==(profile==0?8:profile==1?0:18));
+        for(int lang=0;lang<LANG_COUNT;lang++)for(int compact=0;compact<2;compact++)
+        for(int scale=75;scale<=200;scale+=25){
+            endLaunchBar();currentLanguage=lang;cfg.v[COMPACT]=compact;
+            shot.monitor=lb.desktop=(RECT){0,0,1920,1080};
+            for(int i=1;i<=LB_TOOLS;i++)lb.order[lb.count++]=i;
+            arrangeLaunchBar(lb.desktop,scale);
+            CHECK(lb.visible&&lb.icon>0&&lb.icon<=lb.step-2*lb.gap);
+            CHECK(captureMonitorScale(lb.desktop,96)==lb.tipScale);
+            CHECK(captureMonitorScale((RECT){1920,0,3840,1080},144)==135);
+            EditorBand a={0},b={0};shot.review=FALSE;editorBounds(&a);
+            shot.review=TRUE;editorBounds(&b);
+            CHECK(a.dpi==b.dpi&&a.dpi==lb.tipScale);
+            RECT after=selectionRect();CHECK(EqualRect(&crop,&after)&&currentPercent()==output);
+            total++;
+        }
+    }
+    pvStyle=saved;cfg=prefs;fixture=session;currentLanguage=language;
+    endLaunchBar();editorBarReset();shot.down=shot.review=FALSE;
+    printf("M1: %d scale, density, icon and radius combinations; crop and export unchanged OK\n",total);
+}
 int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
-    releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();selectionPlates();
+    releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();selectionPlates();captureStyles();
     studioEnd();dropScratch(&result);dropScratch(&other);
     return 0;
 }

@@ -113,11 +113,11 @@ static void assistMonitor(POINT p){
         }
     }
     assist.monitor=bounds;
-    int scale=max(75,min(400,MulDiv(100,x,96)));
+    int scale=captureMonitorScale(bounds,x);
     if(assist.scale!=scale){
         if(assist.font)DeleteObject(assist.font);
         assist.scale=scale;
-        assist.font=appFontPx(assistPx(12),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+        assist.font=captureFont(assistPx(13),CAP_CAPTION);
     }
 }
 static RECT assistPlace(POINT p,int width,int height){
@@ -207,7 +207,7 @@ static void assistMove(HWND w,POINT p,BOOL visible,BOOL allowWindow){
 static void assistText(HDC dc,RECT r,LPCWSTR text){
     HGDIOBJ old=SelectObject(dc,assist.font?(HGDIOBJ)assist.font:GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,shot.ink);
-    DrawTextW(dc,text,-1,&r,DT_SINGLELINE|DT_VCENTER|DT_CENTER|DT_NOPREFIX|DT_END_ELLIPSIS);
+    barFitCaption(dc,r,text,DT_CENTER);
     SelectObject(dc,old);
 }
 static void assistPaint(HDC dc){
@@ -218,11 +218,11 @@ static void assistPaint(HDC dc){
     if(!highlight&&!zoom)return;
     int saved=SaveDC(dc);
     HBRUSH brush=(HBRUSH)GetStockObject(DC_BRUSH);
-    COLORREF paper=mix(shot.paper,shot.ink,3),edge=mix(paper,shot.ink,24);
+    COLORREF paper=capturePaper(),edge=captureEdge(paper);
     if(highlight){
         SetDCBrushColor(dc,shot.accent);FrameRect(dc,&win,brush);
         if(!IsRectEmpty(&assist.tag)&&RectVisible(dc,&assist.tag)){
-            barBox(dc,assist.tag,assistPx(5),paper,edge);
+            barBox(dc,assist.tag,captureRadius(assist.scale,assistPx(10)),paper,edge);
             assistText(dc,assist.tag,assist.title);
         }
     }
@@ -243,7 +243,7 @@ static void assistPaint(HDC dc){
         }
         BITMAPINFO bi={.bmiHeader={.biSize=sizeof(BITMAPINFOHEADER),.biWidth=count,.biHeight=-count,
                                    .biPlanes=1,.biBitCount=32,.biCompression=BI_RGB}};
-        barBox(dc,lens,assistPx(6),paper,edge);
+        barBox(dc,lens,captureRadius(assist.scale,assistPx(14)),paper,edge);
         SetStretchBltMode(dc,COLORONCOLOR);
         StretchDIBits(dc,x,y,side,side,0,0,count,count,samples,&bi,DIB_RGB_COLORS,SRCCOPY);
         if(cfg.lensGrid){

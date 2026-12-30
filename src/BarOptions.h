@@ -87,7 +87,7 @@ static void boOpen(HWND w,POINT p){
     bo.scroll=max(0,min(bo.focus-bo.rows/2,LB_TOOLS-bo.rows));
     for(int j=0;j<3;j++)bo.key[BO_ALL+j]=boRect(12+106*j,37,102,29);
     boRows();mbClose(w);hoverBar(w,0);assistMove(w,p,FALSE,FALSE);
-    bo.body=appFontPx(boPx(13),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+    bo.body=captureFont(boPx(13),CAP_POPUP);
     bo.heading=headingFontPx(&cfg,boPx(14));
     bo.arrows=CreateFontW(-boPx(11),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe MDL2 Assets");
@@ -109,6 +109,7 @@ static void boApply(HWND w){
     lb.font=lb.zoomFont=NULL;
     lb.count=0;lb.visible=FALSE;lb.contrast=bo.p.contrast;
     lb.radius=bo.p.link?buttonRadius(&cfg):bo.p.radius;
+    lb.customRadius=!bo.p.link;
     ZeroMemory(lb.key,sizeof(lb.key));
     int region=0;
     for(int i=0;i<LB_TOOLS;i++){
@@ -320,9 +321,9 @@ static void optionsPaint(HDC dc,RECT clip){
     if(!optionsVisible()||!IntersectRect(&tmp,&clip,&bo.box)||!RectVisible(dc,&bo.box))return;
     int saved=SaveDC(dc);if(!saved)return;
     SetBkMode(dc,TRANSPARENT);
-    COLORREF bg=mix(shot.paper,shot.ink,3),line=mix(bg,shot.ink,16),muted=mix(bg,shot.ink,68);
+    COLORREF bg=capturePaper(),line=mix(bg,shot.ink,16),muted=mix(bg,shot.ink,68);
     int radius=min(boPx(14),lb.radius),end=74+29*bo.rows;
-    barBox(dc,bo.box,boPx(11),bg,mix(bg,shot.ink,29));
+    barBox(dc,bo.box,barSurfaceRadius(bo.scale,boPx(14)),bg,captureEdge(bg));
     int counter=bo.scale<55?267:275;
     boText(dc,boRect(14,5,counter-15,29),bo.warning?boCaption(bo.warning):T(154),
         bo.warning?shot.accent:shot.ink,DT_LEFT,TRUE);

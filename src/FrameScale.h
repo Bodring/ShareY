@@ -76,7 +76,7 @@ static void closeScale(HWND w){
 static int scalePixel(int px){return MulDiv(px,zoomPick.unit,100);}
 static int scaleWide(int px){return MulDiv(px,zoomPick.wide,100);}
 static HFONT scaleFont(int size,BOOL title){
-    return title?headingFontPx(&cfg,max(8,size)):appFontPx(max(8,size),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+    return title?headingFontPx(&cfg,max(8,size)):captureFont(size,CAP_POPUP);
 }
 static void scaleText(HDC dc,RECT r,HFONT f,COLORREF ink,LPCWSTR caption,UINT align){
     HGDIOBJ prior=SelectObject(dc,f?f:GetStockObject(DEFAULT_GUI_FONT));
@@ -96,7 +96,7 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     size=max(8,min(size,min((k.bottom-k.top)*2/3,(k.right-k.left)*13/80)));
     if(!zoomPick.font||zoomPick.fontSize!=size){
         if(zoomPick.font)DeleteObject(zoomPick.font);
-        zoomPick.font=scaleFont(size,FALSE);zoomPick.fontSize=size;
+        zoomPick.font=captureFont(size,CAP_ACTION);zoomPick.fontSize=size;
     }
     WCHAR factor[16],value[32];scaleName(factor,n);
     StringCchPrintfW(value,ARRAYSIZE(value),L"%s %s",scaleOrigin(),factor);
@@ -266,8 +266,8 @@ static void scalePaint(HDC dc,RECT clip){
     RECT b=zoomPick.box,intersect;
     if(!IntersectRect(&intersect,&b,&clip)||!RectVisible(dc,&b))return;
     int saved=SaveDC(dc),left=b.left+scalePixel(12),right=b.right-scalePixel(12);
-    COLORREF paper=mix(shot.paper,shot.ink,4),fg=shot.ink,dim=mix(paper,fg,76);
-    barBox(dc,b,min(lb.radius+lb.gap,scalePixel(14)),paper,mix(paper,fg,19));
+    COLORREF paper=capturePaper(),fg=shot.ink,dim=mix(paper,fg,76);
+    barBox(dc,b,barSurfaceRadius(zoomPick.unit,scalePixel(14)),paper,captureEdge(paper));
     RECT line={left,b.top+scalePixel(6),right,b.top+scalePixel(31)};
     // At the eight-pixel font minimum reserve a full line for each label.
     BOOL tight=zoomPick.unit<50;

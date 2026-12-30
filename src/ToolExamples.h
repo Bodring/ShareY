@@ -51,7 +51,7 @@ static void toolExample(HDC d,int tool,RECT r,COLORREF bg,COLORREF ink){
 static void barTip(HWND w){
     KillTimer(w,BAR_TOOLTIP);
     if(!lb.visible||!barLabel(lb.hover)[0]||lb.press)return;
-    if(!lb.font)lb.font=appFontPx(examplePx(13),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+    if(!lb.font)lb.font=captureFont(examplePx(13),CAP_CAPTION);
     if(!lb.font)return;
     HDC dc=GetDC(w);if(!dc)return;
     HFONT prev=SelectObject(dc,lb.font);
@@ -102,7 +102,7 @@ static void barTip(HWND w){
 static void paintToolTip(HDC d,COLORREF bg,COLORREF edge){
     int saved=SaveDC(d);if(!saved)return;
     int g=examplePx(8);
-    barBox(d,lb.tip,min(lb.radius,g),bg,edge);
+    barBox(d,lb.tip,barSurfaceRadius(lb.tipScale,g),bg,edge);
     SelectObject(d,lb.font);SetBkMode(d,TRANSPARENT);SetTextColor(d,shot.ink);
     int pad=lb.detail?g:(lb.tip.bottom-lb.tip.top-lb.lineHeight)/2;
     RECT title=lb.tip;InflateRect(&title,-g,-pad);title.bottom=title.top+lb.lineHeight;

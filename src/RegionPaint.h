@@ -61,11 +61,12 @@ static void infoPlate(HDC dc,RECT r,LPCWSTR line){
     BOOL metric=line==shot.mark.label||line==shot.pointerLabel;
     COLORREF bg=RGB(39,39,39),edge=RGB(31,31,31),ink=RGB(216,218,219);
     if(metric&&shot.ink!=shot.paper){
-        bg=mix(shot.paper,shot.ink,3);ink=shot.ink;
+        bg=capturePaper();ink=shot.ink;
         if(abs(cdLum(bg)-cdLum(ink))<96)ink=cdInk(bg);
-        edge=mix(bg,ink,26);
+        edge=captureEdge(bg);
     }
-    smoothBoxStep(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,MulDiv(5,shot.tagScale,100),bg,edge,MulDiv(pixelStep,shot.tagScale,100));
+    int radius=metric?captureRadius(shot.tagScale,(r.bottom-r.top)/2):MulDiv(5,shot.tagScale,100);
+    smoothBoxStep(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,radius,bg,edge,MulDiv(pixelStep,shot.tagScale,100));
     SetTextColor(dc,ink);SetBkMode(dc,TRANSPARENT);
     if(metric){
         int pad=min((r.right-r.left)/8,MulDiv(6,shot.tagScale,100));

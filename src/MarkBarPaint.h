@@ -222,15 +222,16 @@ static void markBarPaint(HDC dc,RECT clip,const MarkStyle *style){
     if(!style||IsRectEmpty(&mbp.box)||(!IntersectRect(&hit,&clip,&mbp.box)&&
         !IntersectRect(&hit,&clip,&mbp.pop)&&!IntersectRect(&hit,&clip,&mbp.tip)))return;
     MarkStyle local=*style;
-    if(!mbp.body)mbp.body=appFontPx(max(8,mbPx(12)),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+    if(!mbp.body)mbp.body=captureFont(mbPx(13),CAP_POPUP);
     if(!mbp.bold)mbp.bold=headingFontPx(&cfg,max(8,mbPx(14)));
     if(!mbp.symbol)mbp.symbol=mbFont(19,L"Segoe UI Emoji",FW_NORMAL);
     int saved=SaveDC(dc);SetBkMode(dc,TRANSPARENT);
-    COLORREF bg=mix(shot.paper,shot.ink,3),fg=shot.ink;
+    COLORREF bg=capturePaper(),fg=shot.ink;
     if(abs(cdLum(fg)-cdLum(bg))<80)fg=cdInk(bg);
-    COLORREF edge=mix(bg,fg,17),accent=abs(cdLum(shot.accent)-cdLum(bg))<45?fg:shot.accent;
+    COLORREF edge=captureEdge(bg),accent=abs(cdLum(shot.accent)-cdLum(bg))<45?fg:shot.accent;
+    int radius=barSurfaceRadius(mbp.scale,mbPx(14));
     if(RectVisible(dc,&mbp.box)){
-        barBox(dc,mbp.box,min(lb.radius+mbPx(3),mbPx(14)),bg,edge);
+        barBox(dc,mbp.box,radius,bg,edge);
         for(int c=1;c<MBP_LAST;c++){
             RECT k=mbp.key[c];if(IsRectEmpty(&k))continue;
             BOOL selected=mbp.menu==c||(c==MBP_BOLD&&style->bold),hot=mbp.hover==c;
@@ -263,7 +264,7 @@ static void markBarPaint(HDC dc,RECT clip,const MarkStyle *style){
         }
     }
     if(mbp.menu&&RectVisible(dc,&mbp.pop)){
-        barBox(dc,mbp.pop,min(lb.radius+mbPx(3),mbPx(14)),bg,edge);
+        barBox(dc,mbp.pop,radius,bg,edge);
         if(mbIsColor(mbp.menu))mbDrawColors(dc,&local,bg,fg,accent);
         else if(mbIsNumber(mbp.menu))mbNumeric(dc,&local,bg,fg,accent);
         else mbChoices(dc,&local,bg,fg,accent);
@@ -275,7 +276,7 @@ static void markBarPaint(HDC dc,RECT clip,const MarkStyle *style){
         paintToolTip(dc,bg,edge);
     }
     if(!IsRectEmpty(&mbp.tip)&&RectVisible(dc,&mbp.tip)){
-        barBox(dc,mbp.tip,min(lb.radius+mbPx(3),mbPx(14)),bg,edge);
+        barBox(dc,mbp.tip,radius,bg,edge);
         mbStr(dc,mbp.tip,mbp.help,mbp.body,fg,DT_CENTER);
     }
     RestoreDC(dc,saved);

@@ -47,7 +47,7 @@ static struct {
     HFONT tagFont;int tagScale;
     POINT pointer;RECT pointerBox;WCHAR pointerLabel[64];BOOL pointerKnown;
     int grip;POINT pressed;RECT original;
-    BOOL haveFrame,down,quick,drawn,review,showedHold,forceEdit,scanQr;
+    BOOL haveFrame,down,quick,drawn,review,showedHold,forceEdit,scanQr,contrastFrame;
     int windowRelease;
     COLORREF accent,paper,ink;
 } shot;
@@ -272,6 +272,8 @@ static void finishWindowInput(void){
 }
 // The early selection runs in source pixels. Match OutputScale.Validate's
 // nearest-integer rounding, including odd dimensions at 150%.
+#include "CaptureStyle.h"
+static int captureMonitorScale(RECT bounds,UINT dpi);
 static RECT tagMonitor(RECT r){
     Session *s=shot.ctl;
     RECT bounds={0,0,s->width,s->height};
@@ -290,9 +292,9 @@ static RECT tagMonitor(RECT r){
     }
     shot.monitor=bounds;
     if(testing&&!shot.source){shot.tagScale=100;return bounds;}
-    int scale=MulDiv(100,dpiX,96);
+    int scale=captureMonitorScale(bounds,dpiX);
     if(shot.tagScale!=scale){
-        HFONT font=appFontPx(MulDiv(12,scale,100),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+        HFONT font=captureFont(MulDiv(13,scale,100),CAP_CAPTION);
         if(font){
             if(shot.source)SelectObject(shot.source,font);
             if(shot.tagFont)DeleteObject(shot.tagFont);
@@ -766,7 +768,7 @@ static void displayFrame(void){
     if(!s||s->phase==CANCELLED||s->phase==CROPPED)return;
     if((!shot.early&&!testing)||!shot.bgra){frameFailed();return;}
     if(!shot.down)InterlockedExchange(&s->phase,PRESENTED);
-    shot.haveFrame=TRUE;shot.drawn=FALSE;
+    shot.haveFrame=TRUE;shot.drawn=FALSE;shot.contrastFrame=highContrast();
     if(windowArea()){
         ed.scale=densityPercent(densityCount()-1);
         if(shot.windowRelease){
@@ -778,8 +780,8 @@ static void displayFrame(void){
         }
     }
     if(shot.source)SelectObject(shot.source,GetStockObject(DEFAULT_GUI_FONT));
+    if(nativeFrame())beginLaunchBar();
     shot.mark=selectionMark();
-    if(nativeFrame()){beginLaunchBar();refreshSelectionTag(shot.early);}
     if(nativeDensity())studioNotice(scaleTip());
     else if((s->afterOptions&AF_DENSE_REQUEST)&&!(s->afterOptions&AF_DENSE_READY))
         studioNotice(currentLanguage?L"HiDPI unavailable · original 1:1":L"HiDPI недоступен · исходный кадр 1:1");

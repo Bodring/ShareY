@@ -3,7 +3,7 @@
 static struct {
     RECT box,key[LB_BODY],tip,desktop,work;
     int radius,step,gap,icon,hover,press,prior,tipScale;
-    BOOL visible,drag,contrast,raised,hidden,manual;
+    BOOL visible,drag,contrast,raised,hidden,manual,customRadius;
     int fade,layoutScale;
     BOOL inspect,inspectDrag,escHeld;
     POINT copyStart,copyEnd;
@@ -16,6 +16,10 @@ static struct {
     ULONGLONG clickTime;
     POINT click;
 } lb;
+static int captureMonitorScale(RECT bounds,UINT dpi){
+    if(lb.visible&&lb.layoutScale&&EqualRect(&bounds,&lb.work))return lb.tipScale;
+    return min(240,captureScale(dpi));
+}
 static void endLaunchBar(void){
     if(shot.early&&lb.visible)KillTimer(shot.early,BAR_TOOLTIP);
     if(lb.font)DeleteObject(lb.font);
@@ -24,7 +28,12 @@ static void endLaunchBar(void){
 }
 static void readBarLayout(void){
     BarPrefs p;barRead(&p);lb.raised=cfg.raised&&!highContrast();lb.radius=p.radius;lb.contrast=p.contrast;lb.count=0;
+    lb.customRadius=!p.link;
     for(int i=0;i<LB_TOOLS;i++)if(p.on[p.order[i]])lb.order[lb.count++]=p.order[i];
+}
+static int barSurfaceRadius(int scale,int limit){
+    if(lb.customRadius)return min(limit,MulDiv(lb.radius,scale,max(1,lb.tipScale)));
+    return captureRadius(scale,limit);
 }
 // Selection, drawing, labels, inserts, effects, output/history, confirmation.
 static int barGroup(int id){
@@ -46,9 +55,10 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     // Keep the configured scale unless wrapped rows would crowd out the
     // property menus. Never persist the constrained size as a preference.
     int budget=scaling&&room>=220?min(room/3,room-170):room;
-    for(scale=min(scale,100*min(maxWidth,room)/(compact?28:40));;scale--){
+    int baseStep=captureStep(compact);
+    for(scale=min(scale,100*min(maxWidth,room)/baseStep);;scale--){
         gap=max(2,MulDiv(4,scale,100));
-        step=max(16,MulDiv(compact?28:40,scale,100));
+        step=max(16,MulDiv(baseStep,scale,100));
         gap=min(gap,(maxWidth-64)/2);
         step=min(step,(maxWidth-2*gap)/4);
         gap=min(gap,step/4);
@@ -107,7 +117,7 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     }
     int x=bounds.left+(bounds.right-bounds.left-width)/2,y=bounds.top;
     lb.box=(RECT){x,y,x+width,y+height};lb.step=step;lb.gap=gap;
-    lb.icon=min(128,MulDiv(step,compact?16:20,compact?28:40));
+    lb.icon=captureIcon(scale,step-2*gap);
     lb.radius=min(step/2,MulDiv(lb.radius,scale,100));
     lb.tipScale=tipScale;lb.work=bounds;
     int inset=max(1,gap/3);
@@ -153,8 +163,7 @@ static void beginLaunchBar(void){
             if(FAILED(GetDpiForMonitor(monitor,MDT_EFFECTIVE_DPI,&dx,&dy)))dx=96;
         }
     }
-    int scale=cfg.v[cfg.v[TOOLBAR_LINKED]?SCALE:TOOLBAR];
-    arrangeLaunchBar(bounds,MulDiv(max(75,scale),dx,96));
+    arrangeLaunchBar(bounds,captureScale(dx));
 }
 static void barRedraw(HWND w,RECT rect){
     if(inProject()&&EqualRect(&rect,&lb.desktop))rect=projectView;
@@ -351,10 +360,10 @@ static void scaleButtonPaint(HDC dc,RECT r,COLORREF bg);
 static void scaleOpen(HWND w);
 static void paintSolidBar(HDC dc,RECT clip){
     if(!lb.visible||!shot.haveFrame||!shot.ctl)return;
-    COLORREF bg=mix(shot.paper,shot.ink,3),line=mix(bg,shot.ink,17);
+    COLORREF bg=capturePaper(),line=captureEdge(bg);
     RECT overlap;
     if(IntersectRect(&overlap,&clip,&lb.box)&&RectVisible(dc,&lb.box)){
-        barBox(dc,lb.box,min(lb.radius+lb.gap,lb.step/2),bg,line);
+        barBox(dc,lb.box,barSurfaceRadius(lb.tipScale,lb.step/2),bg,line);
         int active=shot.ctl->tool?shot.ctl->tool:1;
         COLORREF rest=lb.raised?mix(bg,shot.ink,4):bg;
         if(lb.raised)barRestingKeys(dc,rest,mix(bg,shot.ink,11),active);
@@ -362,9 +371,7 @@ static void paintSolidBar(HDC dc,RECT clip){
             RECT k=lb.key[i];
             if(lb.dividerOffset[i]){
                 int x=k.left-lb.dividerOffset[i],y=(k.top+k.bottom-lb.icon)/2;
-                RECT rule={x,y,x+1,y+lb.icon};
-                SetDCBrushColor(dc,mix(bg,shot.ink,24));
-                FillRect(dc,&rule,GetStockObject(DC_BRUSH));
+                captureDivider(dc,x,y,lb.icon,lb.tipScale,bg);
             }
             if(IsRectEmpty(&k)||!RectVisible(dc,&k))continue;
             if(i==LB_SCALE){scaleButtonPaint(dc,k,bg);continue;}

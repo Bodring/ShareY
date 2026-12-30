@@ -40,11 +40,7 @@ static int pvMarkToolbar(int sizes[],const int *ids,int count,int scale,int room
     for(int pass=0;pass<8;pass++){
         if(scale<42){wide=0;break;}
         if(scale!=mbp.scale){mbForgetFonts();mbp.scale=scale;}
-        // pvFontPixels applies the 8 px floor after the user's text scaling.
-        // Applying it twice prevents the menu shrinking on small displays.
-        int body=mbPx(12);
-        if(!pvStyle.values[pvUI_text])body=max(8,body);
-        if(!mbp.body)mbp.body=appFontPx(body,FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+        if(!mbp.body)mbp.body=captureFont(mbPx(13),CAP_POPUP);
         if(!mbp.body){wide=0;break;}
         HGDIOBJ old=SelectObject(dc,mbp.body);
         TEXTMETRICW tm={0};GetTextMetricsW(dc,&tm);
