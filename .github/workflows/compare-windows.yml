@@ -1,0 +1,37 @@
+name: Windows portable comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-comparison-1.0.0]
+    paths:
+      - .github/workflows/compare-windows.yml
+      - docs/1.0.0/bench/WindowsTray.cs
+      - docs/1.0.0/bench/compare.ps1
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        series: [A, B]
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Measure the two original ZIPs on one clean desktop
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          SERIES: ${{ matrix.series }}
+        run: ./docs/1.0.0/bench/compare.ps1 -Series $env:SERIES
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: portable-comparison-${{ matrix.series }}
+          path: ${{ runner.temp }}/ShareY-compare-${{ matrix.series }}/results/
+          if-no-files-found: error
