@@ -15,10 +15,10 @@ jobs:
         include:
           - runner: macos-15
             flavor: arm64
-            language: en
+            appearance: Dark
           - runner: macos-26-intel
             flavor: universal
-            language: ru
+            appearance: Light
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
@@ -36,7 +36,7 @@ jobs:
           done
           bash "$GITHUB_WORKSPACE/macOS/verify-release.sh" "$PWD"
           ditto -x -k "ShareY-1.0.0-macOS-${{ matrix.flavor }}.zip" "$PWD/verified"
-          xcrun swift "$GITHUB_WORKSPACE/macOS/Tests/ReleaseWindow.swift" "$PWD/verified/ShareY.app" "${{ matrix.language }}" "$PWD/ShareY-macOS-${{ matrix.language }}.png"
+          xcrun swift "$GITHUB_WORKSPACE/macOS/Tests/ReleaseWindow.swift" "$PWD/verified/ShareY.app" "${{ matrix.appearance }}" "$PWD/ShareY-macOS-en-${{ matrix.appearance }}.png"
       - uses: actions/upload-artifact@v6
         with:
           name: sharey-mac-window-${{ matrix.flavor }}
@@ -71,10 +71,15 @@ jobs:
           $base = "$env:RUNNER_TEMP/sharey"
           $encoder = (Get-ChildItem "$env:RUNNER_TEMP/previous" -File -Filter ffmpeg.exe -Recurse).FullName
           if ((Get-FileHash $encoder).Hash -ne 'a2a0c574531bc5f58197a3d7e865cdd66a9e65a8711d4a043d6c4a2a41024b46') { throw 'Encoder mismatch' }
-          git archive --format=zip --output="$env:RUNNER_TEMP/sources.zip" HEAD
+          git -c core.autocrlf=false archive --format=zip --output="$env:RUNNER_TEMP/sources.zip" HEAD
           if ($LASTEXITCODE) { throw 'Source archive failed' }
           Expand-Archive -LiteralPath "$env:RUNNER_TEMP/sources.zip" -DestinationPath "$base/source"
           Set-Location "$base/source/preview"
+          foreach ($line in Get-Content ./encoder/ENCODER-NOTICES.sha256) {
+            $hash, $member = $line -split '  ', 2
+            $notice = Join-Path ./encoder/licenses (Split-Path $member -Leaf)
+            if ((Get-FileHash $notice).Hash -ne $hash) { throw "Media notice mismatch in source archive for $member" }
+          }
           python -B ./framework_worker.py --restore "$base/packages"
           if ($LASTEXITCODE) { throw 'Dependency validation failed' }
           ./build.ps1 -Work "$base/build" -Compact -Release -Gnf '' -Packages "$base/packages" -EncoderFile $encoder

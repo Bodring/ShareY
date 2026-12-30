@@ -6,11 +6,11 @@ guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
       ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
       CommandLine.arguments.count == 4 else { fatalError("Run in distribution CI") }
 let app = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
-let lang = CommandLine.arguments[2]
+let appearance = CommandLine.arguments[2]
 let output = URL(fileURLWithPath: CommandLine.arguments[3])
 let process = Process()
 process.executableURL = app.appendingPathComponent("Contents/MacOS/ShareY")
-process.arguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "ru" ? "ru_RU" : "en_US"]
+process.arguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", appearance]
 try process.run()
 let pid = process.processIdentifier
 
