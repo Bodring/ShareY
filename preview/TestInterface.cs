@@ -201,6 +201,18 @@ namespace ShareYPreview {
                 "previous layout and stable bounds "+tag);
             ClickButton("preset-0");Refresh();snap("general-update3-"+tag);
             check(ui.Same(initial)&&spots.Single(s=>s.id=="launch-info").r==originalBox,"exact user default restored "+tag);
+            slider=Get("buttonRound");
+            check(ui.ButtonRadius(80,36,7)==7&&!ui.Export().Contains("buttonRound="),"automatic button corners "+tag);
+            foreach(int amount in new[]{0,50,100}){
+                Drag(0x201,amount);Drag(0x202,amount);
+                Refresh();
+                check(ui["buttonRound"]==amount&&ui.ButtonRadius(80,36,7)==amount*18/100&&
+                    ui.ButtonRadius(24,48,7)==amount*12/100&&InterfaceValues.Parse(ui.Export()).Same(ui)&&
+                    spots.Single(s=>s.id=="launch-info").r==originalBox,"button radius and round trip "+amount+" "+tag);
+                Shot("buttons-"+amount);
+            }
+            ((Button)slider.Controls[0]).PerformClick();
+            check(ui.Same(initial),"reset button corners "+tag);
             panel.Import("ShareY M1 · UI 1\nПараметры: text=81 bodyWeight=600 contrast=25 heading=26.5 tracking=0.25");
             Refresh();check(Realized(Face(14)).weight==600&&ui["text"]==81&&ui["heading"]==26.5,"paste valid field, type and weight set "+tag);
             var prior=ui;

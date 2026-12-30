@@ -115,7 +115,8 @@ namespace ShareYPreview {
                         2*(Measure(copy.Text,action)+S(20))+gap));
                 }
                 int width=Math.Min(area.Width,Math.Max(S(382),Math.Min(S(476),preferred)));
-                int count=Math.Max(2,Math.Min(5,(area.Height-S(16)-viewTop-footer)/row));
+                int mainRows=1+InterfaceValues.Fields.Count(f=>f.Group==InterfaceValues.Groups[0]);
+                int count=Math.Max(2,Math.Min(mainRows,(area.Height-S(16)-viewTop-footer)/row));
                 int height=Math.Min(area.Height,viewTop+row*count+footer);
                 int x=desired?.X??host.Right+S(10),y=desired?.Y??host.Top+(host.Height-height)/2;
                 if(!desired.HasValue){
@@ -200,7 +201,7 @@ namespace ShareYPreview {
                     var names=new[]{"Update 3","Update 2","Компактно"};
                     // On short displays keep the preset strip on the same
                     // row grid, so each wheel step exposes whole sliders.
-                    bool compact=list.Height<5*S(64);
+                    bool compact=list.Height<(1+InterfaceValues.Fields.Count(f=>f.Group==InterfaceValues.Groups[0]))*S(64);
                     var track=new PresetStrip(this){Bounds=R(0,compact?S(6):0,width,S(37))};
                     rows.Controls.Add(track);
                     presetButtons=new DesktopButton[names.Length];
@@ -227,6 +228,12 @@ namespace ShareYPreview {
             RefreshValues();
         }
         private void RefreshValues(){
+            // Keep the editor layout stable while showing the button shape live.
+            if(palette.Metrics["buttonRound"]!=current["buttonRound"]){
+                palette.Metrics=palette.Metrics.Copy();
+                palette.Metrics.Set("buttonRound",current["buttonRound"]);
+                Invalidate(true);
+            }
             previous.Enabled=undo.Count!=0;next.Enabled=redo.Count!=0;
             foreach(var slider in list.Rows.Controls.OfType<InterfaceSlider>())slider.Sync();
             if(presetButtons!=null)for(int n=0;n<presetButtons.Length;n++){
@@ -245,7 +252,7 @@ namespace ShareYPreview {
             protected override void OnPaint(PaintEventArgs e){
                 var p=panel.palette;var g=e.Graphics;
                 g.SmoothingMode=SmoothingMode.AntiAlias;
-                using(var track=Rounded(ClientRectangle,p.Metrics.GroupRadius(panel.factor)))
+                using(var track=Rounded(ClientRectangle,p.Metrics.ButtonRadius(Width,Height,p.Metrics.GroupRadius(panel.factor))))
                 using(var fill=new SolidBrush(p.frame))
                 using(var pen=p.OutlinePen(p.line,panel.factor)){
                     g.FillPath(fill,track);
@@ -407,6 +414,10 @@ namespace ShareYPreview {
             private int S(double x)=>panel.S(x);
             private int TrackLeft=>S(8);
             private int TrackSize=>Math.Max(1,Width-2*TrackLeft);
+            // The negative schema default means automatic. It is never a slider stop.
+            private bool Rounding=>this.field.Key=="buttonRound";
+            private double Minimum=>Rounding?0:this.field.Minimum;
+            private double ValueOf(InterfaceValues data)=>Rounding?data.ButtonPercent:data[field.Key];
             internal InterfaceSlider(InterfacePanel owner,InterfaceValues.Field f){
                 panel=owner;field=f;Name="tune-"+f.Key;TabStop=true;
                 MouseWheel+=owner.ScrollWheel;
@@ -431,7 +442,8 @@ namespace ShareYPreview {
             }
             internal void Sync(){
                 var data=panel.current;
-                number.Text=data.Effective(field).ToString("0.##",panel.host.Locale)+(field.Unit==""?" "+panel.L("пкс"):field.Unit);
+                number.Text=Rounding&&data[field.Key]<0?panel.L("авто"):
+                    data.Effective(field).ToString("0.##",panel.host.Locale)+(field.Unit==""?" "+panel.L("пкс"):field.Unit);
                 number.AccessibleName=panel.L("По умолчанию")+" · "+Text+" · "+number.Text;
                 bool changed=data[field.Key]!=InterfaceValues.Default[field.Key];
                 if(weight!=null){
@@ -455,11 +467,11 @@ namespace ShareYPreview {
                 panel.Change(data);Focus();
             }
             private void MoveTo(double value){
-                double n=field.At(value);
+                double n=field.At(Math.Max(Minimum,value));
                 if(panel.current[field.Key]==n)return;
                 var data=panel.current.Copy();data.Set(field.Key,n);panel.Change(data);
             }
-            private void Drag(int x)=>MoveTo(field.Minimum+(field.Maximum-field.Minimum)*(x-TrackLeft)/TrackSize);
+            private void Drag(int x)=>MoveTo(Minimum+(field.Maximum-Minimum)*(x-TrackLeft)/TrackSize);
             protected override void OnMouseDown(MouseEventArgs e){
                 base.OnMouseDown(e);
                 if(e.Button!=MouseButtons.Left||e.Y<S(28))return;
@@ -484,9 +496,9 @@ namespace ShareYPreview {
                 }
             }
             protected override void OnKeyDown(KeyEventArgs e){
-                double n=panel.current[field.Key],step=field.Step;
+                double n=ValueOf(panel.current),step=field.Step;
                 switch(e.KeyCode){
-                    case Keys.Home:MoveTo(field.Minimum);break;
+                    case Keys.Home:MoveTo(Minimum);break;
                     case Keys.End:MoveTo(field.Maximum);break;
                     case Keys.Left:case Keys.Down:MoveTo(n-step);break;
                     case Keys.Right:case Keys.Up:MoveTo(n+step);break;
@@ -503,8 +515,8 @@ namespace ShareYPreview {
                 int width=number.Left-S(5);
                 var font=panel.painter.Width(g,Text,panel.regular)>width?panel.small:panel.regular;
                 panel.painter.Print(g,Text,font,new Rectangle(0,0,width,S(28)),p.ink,0,true);
-                int Position(double v)=>TrackLeft+(int)Math.Round(TrackSize*(v-field.Minimum)/(field.Maximum-field.Minimum));
-                int home=Position(InterfaceValues.Default[field.Key]),x=Position(panel.current[field.Key]),y=S(44),radius=S(7);
+                int Position(double v)=>TrackLeft+(int)Math.Round(TrackSize*(v-Minimum)/(field.Maximum-Minimum));
+                int home=Position(ValueOf(InterfaceValues.Default)),x=Position(ValueOf(panel.current)),y=S(44),radius=S(7);
                 using(var a=new Pen(p.accent,S(3)))
                 using(var b=new Pen(Blend(p.paper,p.ink,.23),S(3)))
                 using(var tick=new Pen(p.sub,1))

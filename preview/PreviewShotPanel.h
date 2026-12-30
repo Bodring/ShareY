@@ -99,7 +99,7 @@ static void cardPaint(ShotCard *c,HDC dc){
         int x=(b.left+b.right)/2,y=(b.top+b.bottom)/2;
         if(active||hot){
             COLORREF face=mix(bg,active?accent:style.fg,i==c->down?18:active?14:8);
-            aaShape(dc,x-span/2,y-span/2,span,span,min(cut,span/3),face,c->focused&&hot?accent:face,1,FALSE);
+            aaShape(dc,x-span/2,y-span/2,span,span,pvButtonRadius(&pvStyle,span,span,min(cut,span/3)),face,c->focused&&hot?accent:face,1,FALSE);
         }
         if(i==CARD_MOVE){
             int dot=max(2,cardPx(c,3)),step=max(dot+1,side/3);

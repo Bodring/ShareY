@@ -127,14 +127,16 @@ namespace ShareYPreview {
         Register(id,r,name,action,enabled);
         int radius=track.HasValue?ui.ItemRadius(scale):CurvePixels(r,fill==c.card&&Tuned?10:9);
         var spot=spots[spots.Count-1];
-        spot.curvePixels=radius;
         if(track.HasValue)spot.segmentPixels=SegmentPixels(track.Value,r,scale);
+        var box=track.HasValue?spot.segmentPixels:D(r);
+        radius=ui.ButtonRadius(box.Width,box.Height,radius);
+        spot.curvePixels=radius;
         bool over=hoverId==id&&enabled;
         if((fill.HasValue||over)&&Painting(r)){
             Color color=fill??c.frame;
             if(over)color=Blend(color,c.ink,pressed==id?.14:.07);
             if(!enabled)color=Blend(color,c.paper,.55);
-            PaintBox(track.HasValue?spot.segmentPixels:D(r),radius,color,line);
+            PaintBox(box,radius,color,line);
         }
     }
     private void Command(string id,Rectangle r,string icon,string text,Action action,bool enabled=true,bool primary=false,bool dropdown=false,int size=14){

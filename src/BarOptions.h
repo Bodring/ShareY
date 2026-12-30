@@ -21,6 +21,13 @@ static void optionsReset(void){
     ZeroMemory(&bo,sizeof(bo));
 }
 static int boPx(int n){return MulDiv(n,bo.scale,100);}
+static int boLinkedRadius(void){
+#ifdef SY_M1_METRICS
+    if(pvStyle.values[pvUI_text]&&pvStyle.values[pvUI_buttonRound]>=0)
+        return pvStyle.values[pvUI_buttonRound]/500;
+#endif
+    return buttonRadius(&cfg);
+}
 static RECT boRect(int x,int y,int w,int h){
     return (RECT){bo.box.left+boPx(x),bo.box.top+boPx(y),bo.box.left+boPx(x+w),bo.box.top+boPx(y+h)};
 }
@@ -93,6 +100,7 @@ static void boOpen(HWND w,POINT p){
     y=max(lb.work.top+2,min(y,lb.work.bottom-hh-2));
     bo.box=(RECT){x,y,x+ww,y+hh};
     barRead(&bo.p);
+    if(bo.p.link)bo.p.radius=boLinkedRadius();
     for(int i=0;i<LB_TOOLS;i++)if(bo.p.order[i]==studioTool())bo.focus=i;
     bo.scroll=max(0,min(bo.focus-bo.rows/2,LB_TOOLS-bo.rows));
     for(int j=0;j<3;j++){
@@ -376,7 +384,7 @@ static void optionsPaint(HDC dc,RECT clip){
             b.right-=boPx(48);
             boText(dc,b,boCaption(k),shot.ink,DT_LEFT,FALSE);
         }else if(k==BO_RADIUS){
-            int val=bo.p.link?buttonRadius(&cfg):bo.p.radius;
+            int val=bo.p.link?boLinkedRadius():bo.p.radius;
             int cy=(b.top+b.bottom)/2;
             COLORREF active=bo.p.link?muted:shot.accent;
             boText(dc,boRect(20,end+68+3*bo.pad,106,29+bo.pad),boCaption(k),bo.p.link?muted:shot.ink,DT_LEFT,FALSE);
@@ -384,7 +392,7 @@ static void optionsPaint(HDC dc,RECT clip){
             captureSlider(dc,b.left,b.right-1,cy,bo.scale,val,20,card,shot.ink,active,hot&&!bo.p.link,SL_BAR);
         }else if(k==BO_NUMBER){
             if(bo.editing)StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%s|%%":L"%s| %%",bo.number);
-            else StringCchPrintfW(n,ARRAYSIZE(n),L"%d %%",radiusPercent(bo.p.link?buttonRadius(&cfg):bo.p.radius));
+            else StringCchPrintfW(n,ARRAYSIZE(n),L"%d %%",radiusPercent(bo.p.link?boLinkedRadius():bo.p.radius));
             if(!bo.p.link)barBox(dc,b,radius,mix(bg,shot.ink,6),bo.editing||hot?shot.accent:line);
             boText(dc,b,n,bo.p.link?muted:shot.ink,DT_CENTER,FALSE);
         }else{

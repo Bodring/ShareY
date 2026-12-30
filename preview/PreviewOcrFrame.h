@@ -267,7 +267,7 @@ struct PreviewOcrFrame {
             if(hover||down||focus){
                 fill=mix(request.background,request.foreground,down?14:8);
                 if(h==dismiss&&!contrast){fill=RGB(193,43,56);fg=RGB(255,255,255);}
-                box(dc,r,cr,fill,focus?request.accent:fill,focus);
+                box(dc,r,pvButtonRadius(&workerFaces.metrics,r.right-r.left,r.bottom-r.top,cr),fill,focus?request.accent:fill,focus);
             }
             glyph(dc,h,r,fg);
         }else if(h==flat){
@@ -287,7 +287,7 @@ struct PreviewOcrFrame {
             bool primary=h==copy&&enabled;
             if(primary){fill=request.accent;fg=request.onAccent;}
             if(enabled&&(hover||down))fill=mix(fill,fg,down?13:7);
-            box(dc,r,cr,fill,focus?(primary?request.foreground:request.accent):primary?fill:edge(),focus);
+            box(dc,r,pvButtonRadius(&workerFaces.metrics,r.right-r.left,r.bottom-r.top,cr),fill,focus?(primary?request.foreground:request.accent):primary?fill:edge(),focus);
             if(h==picker){
                 RECT mark={r.right-px(34),r.top,r.right,r.bottom};
                 glyph(dc,h,mark,dim());

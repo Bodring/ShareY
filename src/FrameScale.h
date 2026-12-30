@@ -106,22 +106,36 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
         RECT area=selectionRect();
         StringCchPrintfW(value,ARRAYSIZE(value),L"%d × %d",outputEdge(area.right-area.left,n),outputEdge(area.bottom-area.top,n));
     }
-    int radius=max(2,MulDiv(3,lb.tipScale,100));
-    RECT label=k;label.right-=4*radius;
+    // Centre the label and chevron as one group. Keep a real inset even
+    // when the button is square or the caption changes with the selection.
+    int width=k.right-k.left,height=k.bottom-k.top;
+    int inset=max(3,min(height/3,MulDiv(cfg.v[COMPACT]?6:8,lb.tipScale,100)));
+    int side=min(height,max(8,MulDiv(14,lb.tipScale,100)));
+    int gap=max(2,MulDiv(5,lb.tipScale,100));
+    int room=width-2*inset-side-gap;
     SIZE extent={0};HGDIOBJ old=SelectObject(dc,zoomPick.font?zoomPick.font:GetStockObject(DEFAULT_GUI_FONT));
     GetTextExtentPoint32W(dc,value,lstrlenW(value),&extent);
-    if(extent.cx+2>k.right-k.left){
+    if(extent.cx+2>width||(!inProject()&&!(shot.review&&shot.mark.active)&&extent.cx>room)){
         StringCchCopyW(value,ARRAYSIZE(value),factor);
         GetTextExtentPoint32W(dc,value,lstrlenW(value),&extent);
     }
     SelectObject(dc,old);
-    BOOL arrow=extent.cx+2<=label.right-label.left;
-    scaleText(dc,arrow?label:k,zoomPick.font,color,value,DT_CENTER);
+    BOOL arrow=extent.cx<=room;
+    RECT label=k;
+    if(arrow)label.right-=side+gap;
+    scaleText(dc,label,zoomPick.font,color,value,DT_CENTER);
     if(arrow){
-        int cx=k.right-radius*3,cy=(k.top+k.bottom)/2;
-        HPEN pen=CreatePen(PS_SOLID,max(1,radius/3),color);HGDIOBJ prev=SelectObject(dc,pen);
-        MoveToEx(dc,cx-radius,cy-radius/2,NULL);LineTo(dc,cx,cy+radius/2+1);LineTo(dc,cx+radius+1,cy-radius/2-1);
-        SelectObject(dc,prev);DeleteObject(pen);
+        int x=k.left+(width-extent.cx-gap-side)/2+extent.cx+gap;
+        int y=k.top+(height-side)/2;
+        if(!utilityIcon(dc,L"common/dropdown",x,y,side,color)){
+            int cx=x+side/2,cy=y+side/2,d=max(2,side/4);
+            HPEN pen=CreatePen(PS_SOLID,max(1,side/12),color);
+            if(pen){
+                HGDIOBJ prev=SelectObject(dc,pen);
+                MoveToEx(dc,cx-d,cy-d/2,NULL);LineTo(dc,cx,cy+d/2);LineTo(dc,cx+d+1,cy-d/2-1);
+                SelectObject(dc,prev);DeleteObject(pen);
+            }
+        }
     }
     RestoreDC(dc,saved);
 }

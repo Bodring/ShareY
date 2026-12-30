@@ -71,7 +71,7 @@ namespace ShareYPreview {
             var accent=ColorTranslator.FromHtml(family[k+2]);
             Button("theme-"+id,cell,family[0],()=>ChangeLook("Theme",id),background,pick?c.accent:c.line);
             if(!Painting(cell))continue;
-            if(pick)OutlineInside(D(cell),ui.ControlRadius(scale),1,c.accent);
+            if(pick)OutlineInside(D(cell),ui.ButtonRadius(D(cell).Width,D(cell).Height,ui.ControlRadius(scale)),1,c.accent);
             int middle=(cell.Left+cell.Right)/2,cy=top+height/2-11;
             Dot(middle-10,cy-10,20,accent);
             if(pick)Tick(middle-6,cy,Contrast(accent,Color.White)>Contrast(accent,Color.Black)?Color.White:RGB(0x101122));
@@ -194,6 +194,9 @@ namespace ShareYPreview {
         Command("colors-reset",R(x,y,Math.Min(w,Math.Max(208,Measure(T("Вернуть цвета темы"),14)+48)),FieldHeight),"refresh","Вернуть цвета темы",()=>{
             look.activeFile=null;look.work.ResetColors();if(look.linked)look.work.Pair(true);ShowLook();
         });
+        y+=FieldHeight+RowSpace();
+        Command("look-metrics",R(x,y,Math.Min(w,Math.Max(208,Measure(T("Размеры и линии"),14)+48)),FieldHeight),
+            null,"Размеры и линии",OpenInterfacePanel);
         return y+FieldHeight+edge;
     }
 

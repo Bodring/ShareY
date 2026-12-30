@@ -244,7 +244,7 @@ namespace ShareYPreview {
             base.OnPaint(e);
             if(rowFont==null)return;
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-            if(!tools)Plate(g,track,ui.GroupRadius(density),colors.frame,colors.line);
+            if(!tools)Plate(g,track,ui.ButtonRadius(track.Width,track.Height,ui.GroupRadius(density)),colors.frame,colors.line);
             string note=warning??Hint;
             var ink=warning==null?colors.sub:colors.accent;
             if(labels.Width(g,note,noteFont)<=noteBox.Width)TextAt(g,note,noteBox,noteFont,ink);

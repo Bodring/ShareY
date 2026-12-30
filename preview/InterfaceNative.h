@@ -7,6 +7,12 @@
 // Read a saved M1 profile once per native window, never in the paint loop.
 // No locale-dependent number conversion, no additional settings file.
 typedef struct {int values[pvUI_count];} PreviewMetrics;
+static inline int pvButtonRadius(const PreviewMetrics *ui,int width,int height,int fallback){
+    int amount=ui->values[pvUI_buttonRound];
+    if(!ui->values[pvUI_text]||amount<0)return fallback;
+    int side=width<height?width:height;
+    return side>0?MulDiv(side,amount,20000):0;
+}
 static PreviewMetrics pvInitialMetrics(void){
     PreviewMetrics result;
     for(int i=0;i<pvUI_count;i++)result.values[i]=pvRules[i].initial;

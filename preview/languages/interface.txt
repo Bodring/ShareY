@@ -2,6 +2,7 @@
 Размер всего текста|All text sizes|Alle Schriftgrößen|Tamaño de todo el texto|Taille de tout le texte|所有文字大小
 Высота и отступы|Heights and spacing|Höhen und Abstände|Alturas y márgenes|Hauteurs et espacements|高度和间距
 Толщина обводок|Border width|Randstärke|Grosor de bordes|Épaisseur des contours|边框粗细
+Скругление кнопок|Button rounding|Tastenrundung|Redondeo de botones|Arrondi des boutons|按钮圆角
 Текст по элементам|Text by element|Text je Element|Texto por elemento|Texte par élément|各元素文字
 Названия настроек|Setting names|Optionsnamen|Nombres de ajustes|Noms des options|设置名称
 Пояснения и подписи|Hints and captions|Hinweise und Legenden|Ayudas y leyendas|Aides et légendes|说明与标签

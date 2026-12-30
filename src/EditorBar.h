@@ -253,7 +253,8 @@ static void paintEditorBar(HDC dc){
         COLORREF ink=on?(active||i==EB_DONE?accent:fg):mix(bg,fg,35);
         if(active||i==EB_DONE){
             COLORREF fill=mix(bg,accent,footer.down==i?32:active?18:12);
-            barBox(dc,r,barSurfaceRadius(footer.dpi,ebDip(12)),fill,footer.focus==i?accent:fill);
+            int radius=barButtonRadius(r.right-r.left,r.bottom-r.top,barSurfaceRadius(footer.dpi,ebDip(12)));
+            barBox(dc,r,radius,fill,footer.focus==i?accent:fill);
         }
         int width=captureIcon(footer.dpi,min(r.right-r.left,r.bottom-r.top)-ebDip(4));LPCWSTR code=editorButtonIcon(i);
         if(!code||!utilityIcon(dc,code,(r.left+r.right-width)/2,(r.top+r.bottom-width)/2,width,ink))

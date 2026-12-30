@@ -536,7 +536,7 @@ namespace ShareYPreview {
                 using(var p=colors.OutlinePen(colors.line,textScale))
                     if(p!=null)g.DrawRectangle(p,0,0,ClientSize.Width-1,ClientSize.Height-1);
                 if(pair!=null&&!comparison.IsEmpty){
-                    using(var shape=Rounded(comparison,colors.Metrics.GroupRadius(dpi)))
+                    using(var shape=Rounded(comparison,colors.Metrics.ButtonRadius(comparison.Width,comparison.Height,colors.Metrics.GroupRadius(dpi))))
                     using(var brush=new SolidBrush(colors.frame))
                     using(var p=colors.OutlinePen(colors.line,textScale)){
                         g.FillPath(brush,shape);if(p!=null)g.DrawPath(p,shape);

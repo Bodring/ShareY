@@ -127,6 +127,13 @@ namespace ShareYPreview {
     internal const int GroupInset=4;
     internal double Segments=>Math.Min(15,this["radius"]*Factor("corner"));
     internal int ControlRadius(double scale)=>(int)Math.Round(Corner(9)*scale);
+    // A missing override preserves each existing button's own default.
+    internal int ButtonRadius(int width,int height,int fallback){
+        int amount=Int("buttonRound");
+        return amount<0?fallback:(Math.Max(0,Math.Min(width,height))*amount+100)/200;
+    }
+    internal int ButtonPercent=>Int("buttonRound")<0?
+        Math.Min(100,(int)Math.Round(40*Corner(9)/ControlHeight)*5):Int("buttonRound");
     internal int GroupRadius(double scale)=>(int)Math.Round(Segments*scale);
     internal static int InsetRadius(int outer,int inset)=>Math.Max(0,outer-inset);
     internal int ItemRadius(double scale)=>InsetRadius(GroupRadius(scale),(int)Math.Round(GroupInset*scale));

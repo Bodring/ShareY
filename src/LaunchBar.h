@@ -344,7 +344,14 @@ static void barBox(HDC dc,RECT b,int radius,COLORREF bg,COLORREF edge){
     smoothBoxStep(dc,b.left,b.top,b.right-b.left,b.bottom-b.top,radius,bg,noOutline()?bg:edge,MulDiv(pixelStep,lb.tipScale,100));
 }
 static int barPixelStep(void){return pixelStep?max(1,MulDiv(pixelStep,lb.tipScale,100)):0;}
+static int barButtonRadius(int width,int height,int fallback){
+#ifdef SY_M1_METRICS
+    if(!lb.customRadius)return pvButtonRadius(&pvStyle,width,height,fallback);
+#endif
+    return fallback;
+}
 static void barButton(HDC dc,RECT r,int radius,COLORREF face,COLORREF edge,BOOL down){
+    radius=barButtonRadius(r.right-r.left,r.bottom-r.top,radius);
     if(!lb.raised||!relief(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,radius,barPixelStep(),face,edge,down))
         barBox(dc,r,radius,face,edge);
 }
@@ -356,8 +363,9 @@ static void barRestingKeys(HDC dc,COLORREF face,COLORREF edge,int active){
         RECT r=lb.key[i];if(IsRectEmpty(&r)||!RectVisible(dc,&r))continue;
         side=r.right-r.left;pos[count++]=(POINT){r.left,r.top};
     }
-    if(count&&!reliefRun(dc,pos,count,side,side,lb.radius,barPixelStep(),face,edge,FALSE))
-        for(int i=0;i<count;i++)smoothBoxStep(dc,pos[i].x,pos[i].y,side,side,lb.radius,face,noOutline()?face:edge,barPixelStep());
+    int radius=barButtonRadius(side,side,lb.radius);
+    if(count&&!reliefRun(dc,pos,count,side,side,radius,barPixelStep(),face,edge,FALSE))
+        for(int i=0;i<count;i++)smoothBoxStep(dc,pos[i].x,pos[i].y,side,side,radius,face,noOutline()?face:edge,barPixelStep());
 }
 static void barContrast(HDC dc,int i,RECT k,COLORREF ink,COLORREF bg){
     if(!lb.contrast||i>LB_TOOLS)return;

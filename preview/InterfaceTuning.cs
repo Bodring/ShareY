@@ -41,7 +41,8 @@ namespace ShareYPreview {
     }
     private const int SegmentInset=InterfaceValues.GroupInset,SegmentGap=2;
     private void SegmentGroup(Rectangle outer,Color fill){
-        if(Painting(outer))PaintBox(D(outer),ui.GroupRadius(scale),fill,c.line);
+        var bounds=D(outer);
+        if(Painting(outer))PaintBox(bounds,ui.ButtonRadius(bounds.Width,bounds.Height,ui.GroupRadius(scale)),fill,c.line);
     }
     // The layout and hit areas stay logical. Anchor the four outside
     // edges to the painted track so fractional DPI cannot bias one side.

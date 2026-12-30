@@ -231,8 +231,8 @@ int wmain(void){
     shot.review=TRUE;redrawBarConfirm(NULL);
     assert(!IsRectEmpty(&lb.key[LB_CANCEL])&&!IsRectEmpty(&lb.key[LB_OK]));
     lb.hover=LB_SCALE;
-    for(int id=0;id<4;id++){
-        const int sequence[]={LB_UNDO,LB_REDO,LB_OK,LB_CANCEL};
+    const int sequence[]={LB_SETTINGS,LB_UNDO,LB_REDO,LB_OK,LB_CANCEL};
+    for(unsigned id=0;id<ARRAYSIZE(sequence);id++){
         assert(barKey(NULL,VK_TAB)&&lb.hover==sequence[id]);
     }
     shot.decision=NULL;

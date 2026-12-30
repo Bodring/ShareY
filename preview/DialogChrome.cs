@@ -107,7 +107,7 @@ namespace ShareYPreview {
         }
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var shape=Rounded(ClientRectangle,palette.Metrics.GroupRadius(scale)))
+            using(var shape=Rounded(ClientRectangle,palette.Metrics.ButtonRadius(Width,Height,palette.Metrics.GroupRadius(scale))))
             using(var fill=new SolidBrush(palette.frame))
             using(var edge=palette.OutlinePen(palette.line,palette.Zoom)){
                 g.FillPath(fill,shape);if(edge!=null)g.DrawPath(edge,shape);

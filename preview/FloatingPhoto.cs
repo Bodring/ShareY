@@ -53,7 +53,7 @@ namespace ShareYPreview {
             if(outline!=null)g.DrawRectangle(outline,0,0,Width-1,Height-1);
         if(!over||dragging)return;
         g.SmoothingMode=SmoothingMode.AntiAlias;var r=Dismiss;
-        using(var shape=Rounded(r,host.ui.ControlRadius(Factor)))
+        using(var shape=Rounded(r,host.ui.ButtonRadius(r.Width,r.Height,host.ui.ControlRadius(Factor))))
         using(var brush=new SolidBrush(Color.FromArgb(228,palette.paper)))g.FillPath(brush,shape);
         using(var pen=new Pen(palette.ink,Math.Max(1,(float)(host.ui["arrow"]*Factor*1.2)))){
             pen.StartCap=pen.EndCap=LineCap.Round;

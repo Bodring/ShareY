@@ -120,7 +120,7 @@ namespace ShareYPreview {
             if(back!=surface||focus||Selected){
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 double scale=ScaleForControls;
-                int radius=Segment?metrics.ItemRadius(scale):metrics.ControlRadius(scale);
+                int radius=metrics.ButtonRadius(w,h,Segment?metrics.ItemRadius(scale):metrics.ControlRadius(scale));
                 using(var outline=Rounded(ClientRectangle,radius)){
                     using(var fill=new SolidBrush(back))g.FillPath(fill,outline);
                     if(focus||Selected||BackColor==palette.button||Segment&&BackColor==palette.active){

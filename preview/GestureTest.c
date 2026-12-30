@@ -404,6 +404,13 @@ static void captureStyles(void){
             total++;
         }
     }
+    pvStyle=pvInitialMetrics();
+    CHECK(pvButtonRadius(&pvStyle,80,36,7)==7);
+    for(int pct=0;pct<=100;pct+=5){
+        pvStyle.values[pvUI_buttonRound]=pct*100;
+        CHECK(pvButtonRadius(&pvStyle,80,36,7)==(36*pct+100)/200);
+        CHECK(pvButtonRadius(&pvStyle,24,48,7)==(24*pct+100)/200);
+    }
     pvStyle=saved;cfg=prefs;fixture=session;currentLanguage=language;
     endLaunchBar();editorBarReset();shot.down=shot.review=FALSE;
     printf("M1: %d scale, density, icon and radius combinations; crop and export unchanged OK\n",total);
