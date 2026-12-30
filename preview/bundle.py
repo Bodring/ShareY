@@ -1,5 +1,5 @@
 from pathlib import Path
-from zipfile import ZipFile,ZIP_DEFLATED
+from zipfile import ZipFile,ZIP_DEFLATED,ZIP_STORED
 import re,sys,locales
 here=Path(__file__).resolve().parent
 root=here.parent
@@ -33,7 +33,9 @@ with ZipFile(dest/'desktop.zip','w',ZIP_DEFLATED) as z:
     if not 4<classic.stat().st_size<=2*1024*1024 or classic.read_bytes()[:4]!=b'SYI1':
         raise ValueError('Invalid Classic.syi')
     z.write(classic,'classic-backup')
-    z.writestr('themes','\n'.join('\t'.join(row) for row in colors))
+    # The palette is read on every window mount. Store its 1.4 KiB directly
+    # so .NET Framework can stream it without allocating an inflater.
+    z.writestr('themes','\n'.join('\t'.join(row) for row in colors),compress_type=ZIP_STORED)
     strings=locales.rows()
     # Only compiled desktop sources can contribute strings. Split by locale
     # so the default Russian shell opens no dictionaries. The player process

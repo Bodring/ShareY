@@ -149,11 +149,13 @@ namespace ShareYPreview {
             string dir=catalog.Root;bool changed=false;
             string[] recent=NeedsHistory?null:GalleryProfile.Recent();
             if(recent!=null&&lastSaved!=null)recent=recent.Concat(new[]{lastSaved}).ToArray();
+            // Published lists are replaced, never edited in place.
+            var visible=reopening&&GalleryScope&&!briefList?files:null;
             var list=await Task.Run(()=>catalog.Scan(dir,generation,out changed,first=>{
                 if(!closing&&IsHandleCreated)BeginInvoke(new Action(()=>{
                     if(ready&&!closing&&historyEnabled&&generation==catalog.Revision&&dir==catalog.Root)PublishFiles(first,true);
                 }));
-            },recent));
+            },recent,visible));
             if(!ready||closing||!historyEnabled||generation!=catalog.Revision||dir!=catalog.Root||list==null)return;
             lastScan=Stopwatch.GetTimestamp();
             if(watcherFault||watchers.Count!=catalog.Archives.Length+1&&GalleryProfile.LocalDirectory(dir))RefreshWatch();
@@ -172,7 +174,7 @@ namespace ShareYPreview {
             // Preserve layout and tile captions on an exact identity match.
             // Empty views still need to replace the "reading" placeholder.
             if(reopening&&!changed&&!briefList&&lastSaved==null&&GalleryScope&&gallery.Results.Count!=0&&
-               !catalog.RecentOnly&&list.SequenceEqual(files)){
+               !catalog.RecentOnly&&(list==files||list.SequenceEqual(files))){
                 CheckClipboard();ReadRecent(false);
             }else if(changed||force||briefList||lastSaved!=null)PublishFiles(list,catalog.RecentOnly);
             if(catalog.RecentOnly&&NeedsHistory)refreshNext=true;

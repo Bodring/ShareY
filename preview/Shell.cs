@@ -5,7 +5,6 @@ using System.Linq;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 namespace ShareYPreview {
  internal sealed partial class Shell : Form {
     private readonly Catalog catalog=new Catalog();
@@ -181,6 +180,7 @@ namespace ShareYPreview {
     }
     private void Open(){
         if(closing)return;
+        CancelIdleViews();
         allowShow=true;
         if(!ready){
             LoadOptions();
@@ -203,7 +203,7 @@ namespace ShareYPreview {
         if(page=="browser")Navigate("browser",false);
         if(!Program.Quiet){Activate();SetForegroundWindow(Handle);}
         if(draft.Length>0)StartSearch();
-        SendTargets();Program.Send(Op.Settings);
+        SendTargets(!GalleryScope);Program.Send(Op.Settings);
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         if(!closing&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;ToTray();return;}
@@ -211,16 +211,23 @@ namespace ShareYPreview {
         if(!closing)Program.Send(Op.Exit);
         base.OnFormClosing(e);
     }
-    private int pauseNumber;
+    private Timer idleViews;
+    private bool largeEviction;
+    private void CancelIdleViews(){
+        var timer=idleViews;idleViews=null;
+        timer?.Dispose();
+    }
     [StructLayout(LayoutKind.Sequential)]
     private struct HeapOptions { internal uint version,flags; }
     [DllImport("kernel32.dll",ExactSpelling=true)]
     private static extern bool HeapSetInformation(IntPtr heap,int kind,ref HeapOptions options,UIntPtr size);
     // Allow an immediate reopen to cancel maintenance. The native capture STA
     // and any active transfers stay independent. Do not trim the Windows WS.
-    private async void ReleaseIdleViews(int ticket,bool large){
-        await Task.Delay(1250);
-        if(ticket!=pauseNumber||ready||closing||recording||runningBatch||recycling||lookPending||lookSaving||
+    private void ReleaseIdleViews(object sender,EventArgs e){
+        if(sender!=idleViews)return;
+        bool large=largeEviction;
+        CancelIdleViews();
+        if(ready||closing||recording||runningBatch||recycling||lookPending||lookSaving||
            refreshActive||references.Count!=0||players.Count!=0||restoreAfterAction)return;
         // Keep the full managed collection exclusive to large evictions.
         if(large&&GC.GetTotalMemory(false)>=4L*1024*1024)
@@ -230,6 +237,22 @@ namespace ShareYPreview {
         const int HeapOptimizeResources=3;
         var options=new HeapOptions{version=1};
         HeapSetInformation(IntPtr.Zero,HeapOptimizeResources,ref options,(UIntPtr)8);
+    }
+    // Bound short-lived UI allocation bursts across repeated gallery visits.
+    // Only after hiding the window and releasing its resources. Start a
+    // new allocation interval if the runtime already collected generation 0.
+    // A 1.5 MiB UI allocation budget spans multiple ordinary visits.
+    private long galleryAllocated;
+    private int galleryCollections;
+    private void RetireGalleryObjects(){
+        long now=GC.GetAllocatedBytesForCurrentThread();
+        int collections=GC.CollectionCount(0);
+        if(galleryAllocated!=0&&collections==galleryCollections){
+            if(now-galleryAllocated<1536*1024)return;
+            GC.Collect(0,GCCollectionMode.Forced,false);
+        }
+        galleryAllocated=now;
+        galleryCollections=GC.CollectionCount(0);
     }
     private void ToTray(){
         SetBefore(false);
@@ -243,12 +266,23 @@ namespace ShareYPreview {
         bool hadImages=pictureBytes>0;
         if(large){files=new List<MediaFile>();ClearRecent();}
         library=null;StopCloud();Unmount();
-        pauseNumber++;
-        if(large||hadImages)ReleaseIdleViews(pauseNumber,large);
+        CancelIdleViews();
+        if(!large&&hadImages&&GalleryScope&&!recording&&!runningBatch&&!recycling&&!lookPending&&
+           !lookSaving&&!refreshActive&&references.Count==0&&players.Count==0&&!closing)
+            RetireGalleryObjects();
+        if(large||hadImages){
+            // The UI already has a message pump. Cancel the one-shot timer
+            // on reopen instead of posting a stale continuation to the STA.
+            largeEviction=large;
+            idleViews=new Timer{Interval=1250};
+            idleViews.Tick+=ReleaseIdleViews;
+            idleViews.Start();
+        }
     }
     internal void Finish(){
         if(closing)return;
         closing=true;ready=false;batchStop?.Cancel();restoreStop?.Cancel();memoryStop?.Cancel();
+        CancelIdleViews();
         ForgetClipboard();refreshTimer.Dispose();activationTimer.Dispose();StopWatching();SystemEventsUnsubscribe();
         foreach(var player in players.Values)player.Dispose();players.Clear();
         foreach(var photo in references.Values.ToArray())photo.Close();references.Clear();

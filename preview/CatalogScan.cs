@@ -59,7 +59,51 @@ namespace ShareYPreview {
             rows.AddRange(special);
         }
         private readonly int limit;
-        internal Candidates(int maximum,int estimate,string[] recent=null,Dictionary<string,MediaFile> saved=null){
+        // A retained gallery is already sorted by descending timestamp and
+        // ordinal path. Verify every row exactly once in that order's index.
+        // On any difference, replay accepted rows into the usual candidate
+        // heap and continue the same walk. No directory is opened twice.
+        private List<MediaFile> retained;
+        private readonly bool[] seen;
+        private int matched;
+        internal bool Match(char[] path,int length,string root,Entry entry,long written){
+            if(retained==null)return false;
+            // Directory enumeration is often already in catalogue order,
+            // especially for a batch with one timestamp. Try that row first.
+            int lo=0,hi=retained.Count-1,i=Math.Min(matched,hi);
+            while(lo<=hi){
+                var f=retained[i];
+                int order=f.Version.CompareTo(written);
+                if(order==0){
+                    int n=Math.Min(length,f.Path.Length),p=0;
+                    while(p<n&&path[p]==f.Path[p])p++;
+                    order=p<n?path[p]-f.Path[p]:length-f.Path.Length;
+                }
+                if(order<0)hi=i-1;
+                else if(order>0)lo=i+1;
+                else{
+                    if(seen[i]||f.Root!=root||f.Length!=entry.size||f.Created!=entry.created)break;
+                    seen[i]=true;matched++;return true;
+                }
+                i=(lo+hi)/2;
+            }
+            Replay();
+            return false;
+        }
+        internal bool Complete=>retained!=null&&matched==retained.Count;
+        internal void Replay(){
+            if(retained==null)return;
+            for(int i=0;i<retained.Count;i++)if(seen[i]){
+                var f=retained[i];
+                Add(new Candidate{path=f.Path,root=f.Root,size=f.Length,written=f.Version,created=f.Created});
+            }
+            retained=null;
+        }
+        internal Candidates(int maximum,int estimate,string[] recent=null,Dictionary<string,MediaFile> saved=null,List<MediaFile> visible=null){
+            limit=maximum;
+            if(visible!=null){
+                retained=visible;seen=new bool[visible.Count];rows=new List<Candidate>();return;
+            }
             // The disk index already owns all the full paths. Keep a small
             // lookup of references so a refresh need not build them again.
             // Collisions only cost a new string. No path is trusted on a hit.
@@ -80,7 +124,6 @@ namespace ShareYPreview {
                 foreach(string path in requested)requestedNames.Add(path.Substring(path.LastIndexOf('\\')+1));
                 special=new List<Candidate>(requested.Count+1);
             }
-            limit=maximum;
             rows=new List<Candidate>(Math.Min(limit,Math.Max(128,estimate)));
         }
         private int Slot(long written,int length,string path,char[] buffer){
@@ -177,7 +220,7 @@ namespace ShareYPreview {
                     }
                     if(entry.written<0||entry.written>2650467743999999999L||entry.size<=0)continue;
                     long written=DateTime.FromFileTimeUtc(entry.written).Ticks;
-                    if(output.SkipOlder(path,prefix,n,entry.kind,written))continue;
+                    if(output.Match(path,n,root,entry,written)||output.SkipOlder(path,prefix,n,entry.kind,written))continue;
                     var candidate=new Candidate{path=output.PathFor(path,n,written),root=root,
                         written=written,created=entry.created,size=entry.size};
                     if(after.path!=null&&candidate.CompareTo(after)<=0)continue;
@@ -262,7 +305,7 @@ namespace ShareYPreview {
         }
         return true;
     }
-    internal List<MediaFile> Scan(string root,int generation,out bool changed,Action<List<MediaFile>> partial,string[] recent=null){
+    internal List<MediaFile> Scan(string root,int generation,out bool changed,Action<List<MediaFile>> partial,string[] recent=null,List<MediaFile> visible=null){
         changed=false;
         bool initial,limited=false,force;
         string[] dirs;
@@ -314,6 +357,22 @@ namespace ShareYPreview {
         }
         var moved=new Dictionary<long,string>();
         int limit=Math.Max(1,ScanLimit);
+        if(!initial&&!force&&touched==null&&!Limited&&Offline.Length==0&&blocked.Count==0&&
+           visible!=null&&visible.Count>=ProbeLimit&&visible.Count<=limit&&
+           visible.Count==current.Count&&visible.Count==previous.Count&&
+           visible.All(f=>previous.TryGetValue(f.Id,out var saved)&&saved==f)){
+            var verify=new Candidates(limit,0,visible:visible);
+            foreach(string d in safe)Collect(d,generation,otherRoots,blocked,verify,default);
+            if(disposed||Revision!=generation)return null;
+            if(verify.Complete&&blocked.Count==0){
+                lock(gate){
+                    if(disposed||Revision!=generation)return null;
+                    Renamed=moved;
+                }
+                return visible;
+            }
+            verify.Replay();probe=verify;
+        }
         Dictionary<long,MediaFile> map=null;
         Dictionary<string,MediaFile> next=null;
         List<MediaFile> result=null;

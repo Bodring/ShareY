@@ -459,7 +459,10 @@ namespace ShareYPreview {
             body=false;canvas.Restore(save);EndPictures();PaintStage("page");
             int limit=Math.Max(0,end+scroll-sheet.Bottom);
             if(limit!=maxScroll){
-                bool repaint=(limit==0)!=(maxScroll==0)||scroll>limit;
+                // Gallery reserves its gutter even without a timeline. A full
+                // paint draws the new thumb below, using the updated limit.
+                bool fullGallery=GalleryScope&&e.ClipRectangle.Contains(ClientRectangle);
+                bool repaint=scroll>limit||(!fullGallery&&(limit==0)!=(maxScroll==0));
                 maxScroll=limit;scroll=Math.Min(scroll,limit);
                 if(repaint)Invalidate();
             }

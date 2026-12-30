@@ -77,6 +77,29 @@ namespace ShareYPreview {
         if(batches!=1||before[0]==next[0]||c.Find(next[0].Id)!=next[0])
             throw new Exception("Dirty probe row reused");
     }
+    static void CheckReopen(Catalog c,string root,int n){
+        if(n>4096)return;
+        var retained=c.Scan(root,c.Revision,out _,null);
+        c.Suspend();
+        var same=c.Scan(root,c.Revision,out bool changed,null,visible:retained);
+        if(changed||same!=retained||same.Count!=n)throw new Exception("Retained gallery not reused");
+        var path=same[n/2].Path;
+        c.Touch(path);
+        var dirty=c.Scan(root,c.Revision,out changed,null,visible:same);
+        if(!changed||dirty==same||dirty[n/2]==same[n/2])throw new Exception("Touched entry reused");
+        File.SetLastWriteTimeUtc(path,new DateTime(2022,1,1,0,0,0,DateTimeKind.Utc));
+        var moved=c.Scan(root,c.Revision,out changed,null,visible:dirty);
+        if(!changed||moved[0].Path!=path||moved.Count!=n)throw new Exception("Changed ordering lost");
+        var attrs=File.GetAttributes(path);
+        try{
+            File.SetAttributes(path,attrs|FileAttributes.Hidden);
+            var smaller=c.Scan(root,c.Revision,out changed,null,visible:moved);
+            if(!changed||smaller.Count!=n-1||c.Find(path)!=null)throw new Exception("Removed row retained");
+            File.SetAttributes(path,attrs);
+            var again=c.Scan(root,c.Revision,out changed,null,visible:smaller);
+            if(!changed||again.Count!=n||again[0].Path!=path)throw new Exception("New row lost");
+        }finally{File.SetAttributes(path,attrs);}
+    }
     static void Main(string[] args){
         var n=int.Parse(args[0]);
         var folder=Path.Combine(Profile,"Media-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -103,6 +126,7 @@ namespace ShareYPreview {
                 Run("warm",c,folder,n,3,()=>{});
                 CheckJournal(c,folder,owned,n);
                 CheckExpansion(c,folder);
+                CheckReopen(c,folder,n);
             }
         }finally{
             foreach(var file in owned)File.Delete(file);
