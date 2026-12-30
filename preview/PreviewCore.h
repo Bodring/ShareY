@@ -77,12 +77,21 @@ static int pvBusy(void){return shot.busy||queuedShot||delayedAction||colorPick.h
 static void pvTick(void){
     if(!pvNotify)return;
     if(recordActive()){
-        WCHAR details[100];
-        StringCchPrintfW(details,ARRAYSIZE(details),L"%d,%ld,%ld,%d",rec.gif,
-            rec.area.right-rec.area.left,rec.area.bottom-rec.area.top,rec.countdown);
-        pvEmit(PV_RECORD,rec.state|(rec.paused?8:0)|(rec.pausing?16:0),
-             rec.state>=REC_LIVE?(int)(recTime()/1000):0,details);
-        pvRecLive=TRUE;
+        // The 180 ms poll also tracks pending captures. Notify the desktop
+        // only when its visible recording state changes, including seconds.
+        static int lastState,lastTime,lastGif,lastCountdown;
+        static LONG lastWidth,lastHeight;
+        int state=rec.state|(rec.paused?8:0)|(rec.pausing?16:0);
+        int seconds=rec.state>=REC_LIVE?(int)(recTime()/1000):0;
+        LONG width=rec.area.right-rec.area.left,height=rec.area.bottom-rec.area.top;
+        if(!pvRecLive||state!=lastState||seconds!=lastTime||rec.gif!=lastGif||
+           width!=lastWidth||height!=lastHeight||rec.countdown!=lastCountdown){
+            WCHAR details[100];
+            StringCchPrintfW(details,ARRAYSIZE(details),L"%d,%ld,%ld,%d",rec.gif,width,height,rec.countdown);
+            lastState=state;lastTime=seconds;lastGif=rec.gif;lastCountdown=rec.countdown;
+            lastWidth=width;lastHeight=height;pvRecLive=TRUE;
+            pvEmit(PV_RECORD,state,seconds,details);
+        }
     }else if(pvRecLive){
         pvRecLive=FALSE;pvEmit(PV_RECORD,-1,0,L"");
     }
@@ -343,7 +352,7 @@ static void pvProcess(PVRequest *cmd){
         if(recordActive()){pvError(L"Сначала завершите запись.");pvReopen();break;}
         runItem(trayWnd,108);return;
     }
-    pvRefresh();pvTick();
+    if(pvPending||recordActive()||pvRecLive){pvRefresh();pvTick();}
 }
 static void pvDispatch(void){
     AcquireSRWLockExclusive(&pvLock);

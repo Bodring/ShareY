@@ -163,22 +163,33 @@ namespace ShareYPreview {
     // Paint, and revalidate via the native codec on every actual import.
     private sealed class SavedPalette {
         internal readonly string path,title;
-        internal readonly ThemeDocument doc;
+        // A preview needs four colors per side. The complete document is
+        // re-read and validated by the native codec on explicit import.
+        private static readonly string[] keys={"Theme","Accent","Background","Foreground"};
+        private readonly int?[] colors;
         internal SavedPalette(string file){
             path=file;title=Path.GetFileNameWithoutExtension(file);
-            try{doc=ThemeDocument.Parse(ThemeDocument.ReadFile(file));}
-            catch(Exception ex)when(ex is IOException||ex is InvalidDataException||ex is UnauthorizedAccessException||
-                ex is ArgumentException||ex is System.Security.SecurityException){doc=null;}
+            try{
+                var doc=ThemeDocument.Parse(ThemeDocument.ReadFile(file));
+                colors=new int?[keys.Length*2];
+                for(int side=1;side<=2;side++){
+                    bool other=doc.Get("PaletteSide",side)!=side&&doc.Get("HasOtherPalette")!=0;
+                    for(int k=0;k<keys.Length;k++){
+                        if(doc.Number(other?"Other"+keys[k]:keys[k],out int value))
+                            colors[(side-1)*keys.Length+k]=value;
+                    }
+                }
+            }catch(Exception ex)when(ex is IOException||ex is InvalidDataException||ex is UnauthorizedAccessException||
+                ex is ArgumentException||ex is System.Security.SecurityException){colors=null;}
         }
         internal int Value(string key,bool day,int fallback){
-            if(doc==null)return fallback;
-            bool other=doc.Get("PaletteSide",day?1:2)!=(day?1:2)&&doc.Get("HasOtherPalette")!=0;
-            return doc.Get((other?"Other":"")+key,fallback);
+            int k=Array.IndexOf(keys,key);
+            return colors==null||k<0?fallback:colors[(day?0:keys.Length)+k]??fallback;
         }
         internal bool Matches(ThemeDocument active){
-            if(doc==null)return false;
+            if(colors==null)return false;
             bool day=active.Get("PaletteSide")==1;
-            foreach(string key in new[]{"Theme","Accent","Background","Foreground"}){
+            foreach(string key in keys){
                 int primary=active.Get(key,-1),other=active.Get("Other"+key,primary);
                 if(primary<0||Value(key,day,-1)!=primary||Value(key,!day,-1)!=other)return false;
             }

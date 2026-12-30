@@ -1,4 +1,14 @@
 """Reuse the native menu, input loop and command IDs in Preview's M1 tray."""
+# Validate the embedded icon sheet on startup, allocate individual backup
+# bitmaps only when a menu or control actually falls back to one.
+trim('tray.c','static BOOL loadIcons(void){','static void setup(POINT pt){')
+patch('tray.c',
+      ('static HBITMAP icons[16];','static HBITMAP icons[16];\n#include "PreviewGlyphs.h"'),
+      ('SelectObject(src,icons[e->image])','SelectObject(src,pvLegacyIcon(e->image))'),
+      ('i<16;i++)DeleteObject(icons[i]);','i<16;i++)if(icons[i])DeleteObject(icons[i]);'))
+patch('sheet.h',('SelectObject(src,icons[e->image])','SelectObject(src,pvLegacyIcon(e->image))'))
+patch('ui.h',('SelectObject(src,icons[image])','SelectObject(src,pvLegacyIcon(image))'))
+patch('SearchUI.h',('&&icons[legacy])','&&pvLegacyIcon(legacy))'))
 # setup() is also used by legacy gallery sheets. Only the tray and its
 # flyouts request the popup role. releaseStyle still owns the title font.
 patch('tray.c',

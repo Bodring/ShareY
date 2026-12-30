@@ -133,7 +133,7 @@ static void pvTrayDraw(MenuLayer *p,HDC dc){
         COLORREF ink=r->disabled?mix(p->paper,p->ink,47):active&&contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):p->ink;
         int x=pad+sheetPx(p,12),y=mid-icon/2;
         if(!packBlit(dc,roleIndex(menuRole(e)),-1,x,y,icon,ink,r->disabled?112:255)&&
-           (unsigned)e->image<ARRAYSIZE(icons)&&icons[e->image]){
+           pvLegacyIcon(e->image)){
             HDC src=CreateCompatibleDC(dc);SelectObject(src,icons[e->image]);
             BLENDFUNCTION blend={AC_SRC_OVER,0,(BYTE)(r->disabled?112:255),AC_SRC_ALPHA};
             AlphaBlend(dc,x,y,icon,icon,src,0,0,32,32,blend);DeleteDC(src);

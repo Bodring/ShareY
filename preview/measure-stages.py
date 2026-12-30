@@ -37,16 +37,19 @@ def frame(hwnd,pid,file):
         g.DeleteDC(mem)
         u.ReleaseDC(h,dc)
 def cpu(pid):
-    total=0
+    total=cycles=0
     for i in api['tree'](pid):
         h=P(k.OpenProcess(0x1000,False,i))
         ts=[c.c_ulonglong() for _ in range(4)]
         try:
             if not k.GetProcessTimes(h,*map(c.byref,ts)):raise c.WinError()
             total+=ts[2].value+ts[3].value
+            count=c.c_ulonglong()
+            if not k.QueryProcessCycleTime(h,c.byref(count)):raise c.WinError()
+            cycles+=count.value
         finally:k.CloseHandle(h)
-    return total/10000
-def run(base,exe,out,index,files,width,lang,settle,release,lab):
+    return total/10000,cycles
+def run(base,exe,out,index,files,width,lang,settle,release,lab,idle,cycles):
     home=lab/'app'
     home.mkdir()
     name='ShareY_Preview_4_Tray'+('' if release else 'QA')
@@ -88,13 +91,16 @@ def run(base,exe,out,index,files,width,lang,settle,release,lab):
             time.sleep(.005)
         raise TimeoutError()
     rows=[]
-    def measure(state,start,response=None):
+    def measure(state,start,response=None,delay=settle):
         elapsed=((response or time.perf_counter())-start)*1000
         indexed=round((time.perf_counter()-start)*1000,2) if state=='gallery' and files else ''
-        time.sleep(settle)
+        time.sleep(delay)
         tree=api['memory'](proc.pid)
-        row=[index,state,round(elapsed,2),sum(t[1] for t in tree),sum(t[2] for t in tree),len(tree),*api['window_resources'](proc.pid),round(cpu(proc.pid),2),exe.stat().st_size,weight]
-        row.append(indexed)
+        action_ms='' if state.startswith('idle-') or state=='final' else round(elapsed,2)
+        cpu_ms,cycle_count=cpu(proc.pid)
+        row=[index,state,action_ms,sum(t[1] for t in tree),sum(t[2] for t in tree),len(tree),*api['window_resources'](proc.pid),round(cpu_ms,2),exe.stat().st_size,weight]
+        row.extend((indexed,round(row[9]-(rows[-1][9] if rows else 0),2),
+                    round((time.perf_counter()-start)*1000,2),cycle_count))
         rows.append(row)
         print(row,flush=True)
     alone()
@@ -108,13 +114,15 @@ def run(base,exe,out,index,files,width,lang,settle,release,lab):
         tray=wait(find_tray)
         measure('tray',start)
         if api['window'](proc.pid):raise RuntimeError('unexpected startup window')
-        for state,cmd in [('capture',107),('settings',106),('gallery',108),('reopen',108)]:
+        actions=[('capture',107),('settings',106),('gallery',108),('reopen',108)]
+        actions.extend((f'reopen-{i}',108) for i in range(2,cycles+1))
+        for state,cmd in actions:
             start=time.perf_counter()
             api['post'](tray,proc.pid,0x8021,cmd)
             hwnd=wait(lambda:api['window'](proc.pid))
             if not u.SendMessageTimeoutW(P(hwnd),0,0,0,2,5000,None):raise TimeoutError('UI busy')
             response=time.perf_counter()
-            if state in ('gallery','reopen') and files:
+            if cmd==108 and files:
                 # Verify format 4, the entire .NET length-prefixed root and count.
                 raw=str(folder).encode('utf8')
                 n=len(raw)
@@ -125,11 +133,20 @@ def run(base,exe,out,index,files,width,lang,settle,release,lab):
                 if not path.read_bytes().startswith(expected):
                     raise RuntimeError('wrong gallery folder or incomplete index')
             measure(state,start,response)
-            if index==1:frame(hwnd,proc.pid,out/(state+'.png'))
+            # PrintWindow forces extra paints, which would skew CPU deltas.
+            if index==1 and not idle:frame(hwnd,proc.pid,out/(state+'.png'))
             start=time.perf_counter()
             api['post'](hwnd,proc.pid,0x112,0xf060)
             wait(lambda:not api['window'](proc.pid))
-            if state=='gallery':measure('return',start)
+            if idle:
+                measure('close-'+state,start,delay=.25)
+                if state=='gallery':
+                    for seconds in (2,10,60):
+                        measure(f'idle-{seconds}',start,delay=max(0,start+seconds-time.perf_counter()))
+                        if seconds>=idle:break
+                elif state==actions[-1][0]:
+                    measure('final',start,delay=max(0,start+2-time.perf_counter()))
+            elif state=='gallery':measure('return',start)
             else:time.sleep(.35)
         if (data/'Preview.log').exists():raise RuntimeError('Preview.log present')
     finally:
@@ -149,6 +166,9 @@ if __name__=='__main__':
     p.add_argument('--release',action='store_true',help='use the output directory of package.py')
 
     p.add_argument('--settle',type=float,default=1.5)
+    p.add_argument('--idle',type=int,choices=(0,2,10,60),default=0,
+                   help='measure tray idle seconds without PrintWindow')
+    p.add_argument('--cycles',type=int,choices=range(1,101),metavar='1..100',default=1)
     for key,value in [('width',1110),('lang',0),('files',48),('rounds',3)]:p.add_argument('--'+key,type=int,default=value)
     a=p.parse_args()
     if not (590<=a.width<=4000 and 0<=a.lang<6 and 0<=a.files<=1250 and 1<=a.rounds<=100 and .1<=a.settle<=60):
@@ -165,8 +185,8 @@ if __name__=='__main__':
     out.mkdir(parents=True)
     with (out/'samples.csv').open('x',newline='') as f:
         writer=csv.writer(f)
-        writer.writerow('round state ms privateWS commit processes handles gdi user cpu_ms exe_bytes runtime_bytes indexed_ms'.split())
+        writer.writerow('round state ms privateWS commit processes handles gdi user cpu_ms exe_bytes runtime_bytes indexed_ms delta_cpu_ms sample_ms cpu_cycles'.split())
         for i in range(a.rounds):
             with tempfile.TemporaryDirectory(dir=out) as home:
-                writer.writerows(run(base,exe,out,i+1,a.files,a.width,a.lang,a.settle,a.release,Path(home)))
+                writer.writerows(run(base,exe,out,i+1,a.files,a.width,a.lang,a.settle,a.release,Path(home),a.idle,a.cycles))
             f.flush()

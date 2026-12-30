@@ -68,7 +68,7 @@ namespace ShareYPreview {
         }
         return true;
     }
-    private void SendTargets(){
+    private void SendTargets(bool repaint=true){
         if(!ready||closing)return;
         var choices=new List<Window>();windows.Clear();
 #if PREVIEW_TEST
@@ -101,7 +101,7 @@ namespace ShareYPreview {
             selectedDisplay="pointer";
         }
         if(!windows.ContainsKey(selectedWindow))selectedWindow="";
-        Invalidate();
+        if(repaint)Invalidate();
     }
     private static Rectangle RecordingBounds(Size screen,RectangleF area){
         if(!(area.X>=0&&area.Y>=0&&area.Width>=0&&area.Height>=0&&area.Right<=1.00001f&&area.Bottom<=1.00001f))

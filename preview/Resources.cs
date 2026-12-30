@@ -137,7 +137,7 @@ namespace ShareYPreview {
         if(!ready||closing||!historyEnabled)return;
         refreshTimer.Stop();refreshTimer.Start();
     }
-    private async void RefreshFiles(bool force=false){
+    private async void RefreshFiles(bool force=false,bool reopening=false){
         if(!ready||closing)return;
         refreshTimer.Stop();
         if(!historyEnabled){PublishFiles(new List<MediaFile>());return;}
@@ -168,7 +168,13 @@ namespace ShareYPreview {
                 }
                 if(!p.Damaged){p.Save();library=p;}
             }
-            if(changed||force||briefList||lastSaved!=null)PublishFiles(list,catalog.RecentOnly);
+            // Open already painted the retained gallery while the scan ran.
+            // Preserve layout and tile captions on an exact identity match.
+            // Empty views still need to replace the "reading" placeholder.
+            if(reopening&&!changed&&!briefList&&lastSaved==null&&GalleryScope&&gallery.Results.Count!=0&&
+               !catalog.RecentOnly&&list.SequenceEqual(files)){
+                CheckClipboard();ReadRecent(false);
+            }else if(changed||force||briefList||lastSaved!=null)PublishFiles(list,catalog.RecentOnly);
             if(catalog.RecentOnly&&NeedsHistory)refreshNext=true;
         }catch(Exception e){Program.Log(e);Warn(T("Не удалось прочитать папку снимков."));}
         finally{

@@ -52,7 +52,13 @@ namespace ShareYPreview {
         refreshTimer.Tick+=(s,e)=>{refreshTimer.Stop();RefreshFiles();};
         activationTimer.Tick+=(s,e)=>{
             activationTimer.Stop();
-            if(ready&&Visible&&!closing) { CheckClipboard();SendTargets();Program.Send(Op.Settings);RefreshDelivery(); }
+            if(ready&&Visible&&!closing) {
+                CheckClipboard();
+                // Keep capture targets current for shortcuts, but the gallery
+                // does not draw them. A config or clipboard change invalidates itself.
+                SendTargets(!GalleryScope);
+                Program.Send(Op.Settings);RefreshDelivery();
+            }
         };
         Activated+=(s,e)=>{
             if(!ready||skipActivation)return;
@@ -183,7 +189,7 @@ namespace ShareYPreview {
             Configure();
             BeginLook();
             RefreshWatch();
-            RefreshFiles(true);
+            RefreshFiles(true,reopening:true);
             if(page=="settings")QuerySystem();
             if(page=="region")RequestTools();
             if(page=="colors")QueryColorPage();
@@ -206,16 +212,24 @@ namespace ShareYPreview {
         base.OnFormClosing(e);
     }
     private int pauseNumber;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HeapOptions { internal uint version,flags; }
+    [DllImport("kernel32.dll",ExactSpelling=true)]
+    private static extern bool HeapSetInformation(IntPtr heap,int kind,ref HeapOptions options,UIntPtr size);
     // Allow an immediate reopen to cancel maintenance. The native capture STA
     // and any active transfers stay independent. Do not trim the Windows WS.
-    private async void ReleaseIdleViews(int ticket){
+    private async void ReleaseIdleViews(int ticket,bool large){
         await Task.Delay(1250);
         if(ticket!=pauseNumber||ready||closing||recording||runningBatch||recycling||lookPending||lookSaving||
            refreshActive||references.Count!=0||players.Count!=0||restoreAfterAction)return;
-        // Called only after dropping a large catalogue. Even 12,500
-        // entries fit below 8 MiB now that the scan allocates less.
-        if(GC.GetTotalMemory(false)>=4L*1024*1024)
+        // Keep the full managed collection exclusive to large evictions.
+        if(large&&GC.GetTotalMemory(false)>=4L*1024*1024)
             GC.Collect(GC.MaxGeneration,GCCollectionMode.Forced,true,true);
+        // Return unused native heap pages after disposing the thumbnails.
+        // This hint is optional and never evicts active working-set pages.
+        const int HeapOptimizeResources=3;
+        var options=new HeapOptions{version=1};
+        HeapSetInformation(IntPtr.Zero,HeapOptimizeResources,ref options,(UIntPtr)8);
     }
     private void ToTray(){
         SetBefore(false);
@@ -226,10 +240,11 @@ namespace ShareYPreview {
         refreshNext=false;
         StoreGalleryPosition();
         bool large=catalog.Suspend();
+        bool hadImages=pictureBytes>0;
         if(large){files=new List<MediaFile>();ClearRecent();}
         library=null;StopCloud();Unmount();
         pauseNumber++;
-        if(large)ReleaseIdleViews(pauseNumber);
+        if(large||hadImages)ReleaseIdleViews(pauseNumber,large);
     }
     internal void Finish(){
         if(closing)return;

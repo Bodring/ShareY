@@ -105,12 +105,13 @@ namespace ShareYPreview {
         if(id<1||id>5)return find;
         using(var zip=new ZipArchive(typeof(Shell).Assembly.GetManifestResourceStream("ShareY.Desktop")))
         using(var reader=new StreamReader(zip.GetEntry((player?"player":"labels")+id)?.Open()??throw new InvalidDataException(),Encoding.UTF8)){
-            string line;
-            while((line=reader.ReadLine())!=null){
-                int at=line.IndexOf('\t');
-                if(at<=0||at+1>=line.Length)continue;
-                if(find==null)words[line.Substring(0,at)]=line.Substring(at+1);
-                else if(at==find.Length&&line.StartsWith(find,StringComparison.Ordinal))return line.Substring(at+1);
+            // bundle.py emits alternating key and translation lines. Reading
+            // them directly avoids allocating a third string for every pair.
+            string key;
+            while((key=reader.ReadLine())!=null){
+                string value=reader.ReadLine()??throw new InvalidDataException();
+                if(find==null)words[key]=value;
+                else if(key==find)return value;
             }
         }
         return find;
@@ -145,6 +146,7 @@ namespace ShareYPreview {
             return ok?image:null;
         }finally{if(!ok)image.Dispose();}
     }
+    private byte[] glyphPixels;
     private Bitmap Glyph(string key,int size){
         if(key=="copy-data"){
             key="copy";
@@ -160,15 +162,22 @@ namespace ShareYPreview {
         }
         var input=slot.input;
         input.BaseStream.Position=slot.offset;
-        var b=input.ReadBytes(48*48*slot.planes);
-        if(b.Length!=48*48*slot.planes)return null;
+        // The UI thread owns both the seekable pack reader and this scratch
+        // buffer. The bitmap gets its own copy before any other icon can draw.
+        var b=glyphPixels??(glyphPixels=new byte[48*48*4]);
+        int bytes=48*48*slot.planes;
+        for(int pos=0;pos<bytes;){
+            int n=input.Read(b,pos,bytes-pos);
+            if(n==0)return null;
+            pos+=n;
+        }
         if(slot.planes==1){
-            var pixels=new byte[48*48*4];
-            for(int i=0;i<b.Length;i++){
-                int a=b[i];pixels[4*i+3]=(byte)a;
-                pixels[4*i]=(byte)(c.ink.B*a/255);pixels[4*i+1]=(byte)(c.ink.G*a/255);pixels[4*i+2]=(byte)(c.ink.R*a/255);
+            // Expand backwards so the output cannot overwrite unread alpha.
+            var ink=c.ink;
+            for(int i=48*48-1;i>=0;i--){
+                int a=b[i];b[4*i+3]=(byte)a;
+                b[4*i]=(byte)(ink.B*a/255);b[4*i+1]=(byte)(ink.G*a/255);b[4*i+2]=(byte)(ink.R*a/255);
             }
-            b=pixels;
         }
         using(var image=new Bitmap(48,48,PixelFormat.Format32bppPArgb)){
             var locked=image.LockBits(new Rectangle(0,0,48,48),ImageLockMode.WriteOnly,image.PixelFormat);
@@ -244,7 +253,7 @@ namespace ShareYPreview {
         LayoutSearch();Invalidate();
     }
     private void ClearIcons(bool all=false){
-        glyphs.Clear();
+        glyphs.Clear();glyphPixels=null;
         foreach(var stream in packStreams)stream.Dispose();
         packStreams.Clear();
         foreach(var key in icons.Keys.Where(s=>all||s.size!=0).ToArray()){icons[key].Dispose();icons.Remove(key);}
@@ -267,6 +276,10 @@ namespace ShareYPreview {
         if(search!=null){search.Dispose();search=null;}
         ForgetResults();hdrScreens=null;DropSpecimen();activeRange=null;gallery=new GalleryLayout();timelineY=-1;zoomDragging=drag=false;
         layout=null;visibleMain=visibleSettings=cyclePages=null;features=null;ClearIcons(true);themes=null;words.Clear();DropPictures();ResetDrawing();ResetType();spots.Clear();accessibleRoot?.Reset();loadedCustom=null;
+        // Clear() retains both arrays after a large Ctrl+A selection, even
+        // if it was subsequently reduced to a single item. Preserve all IDs.
+        if(selectedFiles.Count<1024)selectedFiles.TrimExcess();
+        if(spots.Capacity>512)spots.TrimExcess();
         if(look!=null){look.fontLease?.Dispose();look.fontLease=null;}
         focusId=hoverId=pressed=null;
     }

@@ -59,6 +59,24 @@ namespace ShareYPreview {
                 throw new Exception("Tied paths lost or reordered");
         }
     }
+    static void CheckExpansion(Catalog c,string root){
+        foreach(bool cold in new[]{true,false}){
+            c.ChangeFolder(root,null,cold);
+            var recent=c.Scan(root,c.Revision,out _,null,Array.Empty<string>());
+            int partial=0;
+            var full=c.Scan(root,c.Revision,out _,_=>partial++);
+            if(c.RecentOnly||partial!=0||!full.Take(Catalog.RecentLimit).SequenceEqual(recent)||
+               recent.Any(f=>c.Find(f.Id)!=f||c.Find(f.Path)!=f))
+                throw new Exception("Repeated unchanged gallery page");
+        }
+        c.ChangeFolder(root,null,true);
+        var before=c.Scan(root,c.Revision,out _,null,Array.Empty<string>());
+        c.Touch(before[0].Path);
+        int batches=0;
+        var next=c.Scan(root,c.Revision,out _,_=>batches++);
+        if(batches!=1||before[0]==next[0]||c.Find(next[0].Id)!=next[0])
+            throw new Exception("Dirty probe row reused");
+    }
     static void Main(string[] args){
         var n=int.Parse(args[0]);
         var folder=Path.Combine(Profile,"Media-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -84,6 +102,7 @@ namespace ShareYPreview {
                 Run("disk",c,folder,n,3,()=>c.ChangeFolder(folder));
                 Run("warm",c,folder,n,3,()=>{});
                 CheckJournal(c,folder,owned,n);
+                CheckExpansion(c,folder);
             }
         }finally{
             foreach(var file in owned)File.Delete(file);

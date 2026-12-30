@@ -236,6 +236,16 @@ namespace ShareYPreview {
         }
         return result;
     }
+    // A first gallery may already be drawing the 32-file capture probe.
+    // Preserve its references only after the normal scan has validated the
+    // same identity and all display metadata. Never reuse a watcher edit.
+    private static MediaFile FromProbe(MediaFile f,Dictionary<long,MediaFile> probe){
+        if(probe.TryGetValue(f.Id,out var old)&&old.Path==f.Path&&old.Root==f.Root&&
+           old.Created==f.Created&&old.Version==f.Version&&old.Length==f.Length&&old.Modified==f.Modified&&
+           old.Width==f.Width&&old.Height==f.Height&&old.Orientation==f.Orientation&&old.Duration==f.Duration)
+            return old;
+        return f;
+    }
     // Rows are sorted by version and ordinal path. Two rows that match
     // the same saved entry must be adjacent. Never mutate a published map.
     private static bool ReuseIndex(List<Candidate> rows,Dictionary<string,MediaFile> index,List<MediaFile> result,bool initial){
@@ -258,13 +268,14 @@ namespace ShareYPreview {
         string[] dirs;
         HashSet<string> touched;
         Dictionary<string,MediaFile> current;
-        Dictionary<long,MediaFile> previous;
+        Dictionary<long,MediaFile> previous,brief=null;
         lock(gate){
             if(disposed||generation!=Revision||Root!=root)return null;
 #if PREVIEW_TEST
             Interlocked.Increment(ref ScanCount);
 #endif
             current=paths;previous=items;initial=!indexed;
+            if(initial&&RecentOnly&&!refreshAll&&recent==null)brief=items;
             dirs=new[]{root}.Concat(Archives).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if(!initial||refreshAll||ScanLimit<=ProbeLimit)recent=null;
         }
@@ -291,7 +302,7 @@ namespace ShareYPreview {
             ticket=watcherTicket;
             touched=dirty.Count==0?null:new HashSet<string>(dirty,StringComparer.OrdinalIgnoreCase);
             force=refreshAll;
-            if(force||touched!=null)probe=null;
+            if(force||touched!=null){probe=null;brief=null;}
         }
 #if PREVIEW_TEST
         if(Program.Quiet)AfterSnapshot?.Invoke();
@@ -324,6 +335,14 @@ namespace ShareYPreview {
                 if(!force&&!page.more&&touched==null&&blocked.Count==0&&current.Count>=ProbeLimit&&
                    page.rows.Count==current.Count&&previous.Count==current.Count&&ReuseIndex(page.rows,current,result,initial)){
                     map=previous;next=current;
+                    // Only fresh, unpublished maps loaded from disk reach this
+                    // branch with a probe. The warm path stays untouched.
+                    if(brief!=null){
+                        for(int i=0;i<result.Count;i++){
+                            var file=FromProbe(result[i],brief);
+                            if(file!=result[i])result[i]=map[file.Id]=next[file.Path]=file;
+                        }
+                    }
 #if PREVIEW_TEST
                     Interlocked.Increment(ref ReuseCount);
 #endif
@@ -344,10 +363,14 @@ namespace ShareYPreview {
                         if(f==null)continue;
                         changed=true;
                     }else if(initial)f.Root=entry.root;
+                    if(brief!=null)f=FromProbe(f,brief);
                     if(map.ContainsKey(f.Id))continue;
                     map.Add(f.Id,f);next.Add(f.Path,f);result.Add(f);
                     if(previous.TryGetValue(f.Id,out var old)&&old.Path!=path)moved[f.Id]=old.Path;
-                    if(!sent&&partial!=null&&initial&&result.Count==32&&current.Count<32){
+                    if(!sent&&partial!=null&&initial&&result.Count==RecentLimit&&current.Count<RecentLimit){
+                        // Do not replace an already visible equivalent first
+                        // page (and its journal rows) just to show it again.
+                        if(brief!=null&&result.All(item=>brief.TryGetValue(item.Id,out var oldItem)&&oldItem==item))continue;
                         sent=true;
                         lock(gate){
                             if(disposed||Revision!=generation)return null;
