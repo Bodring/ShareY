@@ -1,15 +1,24 @@
 ShareY 1.0.0 для Windows x64 и macOS 15+
 
-Скачать программу и проверить контрольные суммы
+Скачать ShareY
 https://github.com/Bodring/ShareY/releases/tag/v1.0.0
-https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-SHA256.txt
 
-Windows
-Закройте прежнюю версию через значок в трее. Распакуйте весь архив
-ShareY-1.0.0-win-x64.zip в новую папку с правом записи. Откройте
-ShareY 1.0.0 и запустите ShareY.exe. Требуется .NET Framework 4.8.
-Программа без цифровой подписи. Установка не требуется.
-Настройки находятся в папке Data рядом с программой.
+Windows x64
+Выйдите из предыдущей копии через меню трея. Выберите один вариант.
+Для обоих нужен .NET Framework 4.8. Цифровой подписи нет.
+
+Установщик EXE
+https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-Setup-x64.exe
+Установка для текущего пользователя с ярлыком в меню «Пуск».
+Ярлык на рабочем столе можно включить в мастере. Удаление через
+параметры Windows сохраняет настройки и снимки.
+
+Portable ZIP
+https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-win-x64.zip
+Распакуйте архив целиком в новую папку с правом записи.
+Откройте ShareY 1.0.0 и запустите ShareY.exe.
+
+У каждой копии своя папка настроек Data рядом с программой.
 Глобальные сочетания включаются в разделе «Горячие клавиши».
 
 В Windows-архиве подробная инструкция называется «ПЕРЕД ЗАПУСКОМ.txt».
@@ -24,9 +33,14 @@ macOS
 В выпуск входят готовые архивы Mac 1.0.0, ранее размещённые в разделе
 предварительных выпусков. Исходники macOS в этом теге относятся к 0.8.1.
 
+Контрольная сумма установщика
+https://github.com/Bodring/ShareY/blob/main/docs/1.0.0/windows-setup.md
+Контрольные суммы ZIP
+https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-SHA256.txt
+
 Документация
-https://github.com/Bodring/ShareY/blob/v1.0.0/README.ru.md
-https://github.com/Bodring/ShareY/blob/v1.0.0/README.md
+https://github.com/Bodring/ShareY/blob/main/README.ru.md
+https://github.com/Bodring/ShareY/blob/main/README.md
 
 Лицензия и сведения о компонентах
 LICENSE, licenses, Fonts, IconPacks

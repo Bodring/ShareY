@@ -7,13 +7,14 @@
 
 ## Скачать ShareY 1.0.0
 
-| Платформа | Скачать ZIP | Требования |
+| Платформа | Скачать | Требования |
 | --- | --- | --- |
-| **Windows** | [**Windows x64** · 18,87 МиБ](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-win-x64.zip) | .NET Framework 4.8, без установки |
+| **Windows x64** | [**Установщик EXE** · 17,20 МиБ](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-Setup-x64.exe) | .NET Framework 4.8, для текущего пользователя |
+| **Windows x64** | [**Portable ZIP** · 18,87 МиБ](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-win-x64.zip) | .NET Framework 4.8, без установки |
 | **macOS** | [**Universal** · 4,45 МиБ](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-macOS-universal.zip) | macOS 15 или новее, Intel и Apple Silicon |
 | **macOS** | [**Apple Silicon** · 2,48 МиБ](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-macOS-arm64.zip) | macOS 15 или новее, только чипы Apple |
 
-[Что нового](https://github.com/Bodring/ShareY/releases/tag/v1.0.0) · [Контрольные суммы SHA-256](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-SHA256.txt) · [Первый запуск](#первый-запуск) · [Другие версии](https://github.com/Bodring/ShareY/releases)
+[Что нового](https://github.com/Bodring/ShareY/releases/tag/v1.0.0) · [SHA-256 установщика](docs/1.0.0/windows-setup.md) · [SHA-256 архивов ZIP](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-1.0.0-SHA256.txt) · [Первый запуск](#первый-запуск) · [Другие версии](https://github.com/Bodring/ShareY/releases)
 
 | Захват в Windows | Захват в macOS |
 | :---: | :---: |
@@ -44,9 +45,11 @@
 
 ## Первый запуск
 
-**Windows x64** — выйдите из предыдущей копии через меню трея. Распакуйте весь ZIP в новую папку с правом записи и запустите `ShareY.exe` в каталоге `ShareY 1.0.0`. Соседние папки и файлы оставьте на месте. У приложения нет цифровой подписи, поэтому Windows может показать предупреждение.
+**Windows x64** — закройте предыдущую копию через меню в трее. Для обоих вариантов нужен .NET Framework 4.8. Установщик и приложение без цифровой подписи, поэтому Windows может показать предупреждение.
 
-- Настройки хранятся в папке `Data` рядом с программой. Перед переносом сделайте резервную копию. [Как перенести настройки, подборки и избранное](preview/PREVIEW-RU.txt)
+- **Установщик EXE** добавит ShareY в меню «Пуск» для вашей учётной записи. Ярлык на рабочем столе можно включить в мастере. При удалении через параметры Windows снимки и настройки сохраняются.
+- **Portable ZIP** работает без установки. Распакуйте архив целиком в новую папку с правом записи и запустите `ShareY.exe` из каталога `ShareY 1.0.0`.
+- У каждой копии своя папка настроек `Data` рядом с программой. Перед переносом сделайте резервную копию. [Как перенести настройки, подборки и избранное](preview/PREVIEW-RU.txt)
 - Глобальные сочетания клавиш изначально выключены. Их можно включить в разделе «Горячие клавиши». Крестик сворачивает окно в трей, **Ctrl + Q** полностью закрывает программу.
 
 **macOS 15 и новее** — если не знаете, какой у вас процессор, выберите Universal. Распакуйте архив и перенесите `ShareY.app` в «Программы». Подпись локальная (ad hoc), без нотариального заверения Apple. macOS может заблокировать первый запуск. Доступ к записи экрана включается в системных настройках конфиденциальности. [Руководство для Mac](macOS/README.md)
@@ -77,7 +80,7 @@
 
 [Замеры редактора Windows в 4К и 8К](docs/1.0.0/performance.md) показывают время открытия и сохранения, нагрузку при перемещении объектов и подготовку снимка для копирования. Приведены также исходные данные и случаи, где расход ресурсов вырос.
 
-- **Windows 1.0.0** — [Сборка](preview/framework/README.md) · [Набор разработчика](developer-kit/README.md) · [Исходники и сценарии сборки FFmpeg 9.1](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-FFmpeg-9.1-source.zip)
+- **Windows 1.0.0** — [Сборка приложения](preview/framework/README.md) · [Сборка установщика](preview/setup/) · [Набор разработчика](developer-kit/README.md) · [Исходники и сценарии сборки FFmpeg 9.1](https://github.com/Bodring/ShareY/releases/download/v1.0.0/ShareY-FFmpeg-9.1-source.zip)
 - **macOS 1.0.0** — в выпуск включены без изменений [обе сборки 1.0.0 для Mac](https://github.com/Bodring/ShareY/releases/tag/v1.0.0-macos-preview). [Проверка архивов](macOS/verify-release.sh). Исходники Swift в этом теге соответствуют 0.8.1. Самостоятельная сборка из них даст прежнюю версию.
 - [Руководство для Windows](preview/PREVIEW-RU.txt) · [Архивное руководство для 0.9.0](https://github.com/Bodring/ShareY/blob/7d306c79ef7601f7f9ac4fbe067e135f1e9857c1/README.ru.md) · [Сообщить об ошибке](https://github.com/Bodring/ShareY/issues/new)
 
