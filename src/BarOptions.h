@@ -4,7 +4,7 @@
 static struct {
     RECT box,key[BO_KEYS],track,thumb;
     HFONT body,heading,arrows;
-    int scale,scroll,rows,focus,hover,down,warning,wheel,grab;
+    int scale,scroll,rows,focus,hover,down,warning,wheel,grab,shift;
     BarPrefs p;
     WPARAM consume;
     BOOL editing,resetPosition;
@@ -43,16 +43,43 @@ static void boRows(void){
     bo.key[BO_CANCEL]=boRect(105,end+105,105,31);
     bo.key[BO_APPLY]=boRect(216,end+105,109,31);
 }
+// Use the same rounded pixel coordinates as boRows. Prefer fewer visible
+// rows to shrinking the text, and overlap the toolbar only as a last resort.
+static BOOL boFit(int width,int room,int minimum,BOOL separate){
+    for(bo.scale=lb.tipScale;bo.scale>=minimum;--bo.scale){
+        if(boPx(338)>width)continue;
+        int available=room-(separate?boPx(4):0);
+        for(bo.rows=9;bo.rows>=(minimum<55?2:3);--bo.rows)
+            if(boPx(221+29*bo.rows)<=available)return TRUE;
+    }
+    return FALSE;
+}
+static void boRestoreBar(HWND w){
+    if(bo.shift&&bo.shift==lb.propertyShift)barRoomForProperties(w,FALSE);
+    bo.shift=0;
+}
 static void boOpen(HWND w,POINT p){
+    boRestoreBar(w);
     optionsReset();
-    int width=lb.work.right-lb.work.left,height=lb.work.bottom-lb.work.top;
-    bo.scale=min(lb.tipScale,min(MulDiv(width-6,100,338),MulDiv(height-8,100,310)));
-    if(bo.scale<45){optionsReset();return;}
-    bo.rows=max(3,min(9,((height-8)*100/bo.scale-221)/29));
+    int width=lb.work.right-lb.work.left-4,height=lb.work.bottom-lb.work.top-4;
+    RECT stack=barStack();
+    int above=stack.top-lb.work.top-2,below=lb.work.bottom-stack.bottom-2;
+    if(!boFit(width,max(above,below),55,TRUE)){
+        if(!lb.propertyShift&&IsRectEmpty(&mbp.box)){
+            barRoomForProperties(w,TRUE);
+            bo.shift=lb.propertyShift;
+            stack=barStack();above=stack.top-lb.work.top-2;below=lb.work.bottom-stack.bottom-2;
+        }
+        if(!boFit(width,max(above,below),45,TRUE)){
+            boRestoreBar(w);
+            if(!boFit(width,height,45,FALSE)){optionsReset();return;}
+            stack=barStack();above=stack.top-lb.work.top-2;below=lb.work.bottom-stack.bottom-2;
+        }
+    }
     int ww=boPx(338),hh=boPx(221+29*bo.rows);
     int x=max(lb.work.left+2,min(p.x-boPx(32),lb.work.right-ww-2));
-    int y=lb.box.bottom+boPx(4);
-    if(y+hh>lb.work.bottom&&lb.box.top-hh-boPx(4)>=lb.work.top)y=lb.box.top-hh-boPx(4);
+    int y=stack.bottom+boPx(4);
+    if(hh+boPx(4)>below&&above>below)y=stack.top-hh-boPx(4);
     y=max(lb.work.top+2,min(y,lb.work.bottom-hh-2));
     bo.box=(RECT){x,y,x+ww,y+hh};
     barRead(&bo.p);
@@ -67,14 +94,19 @@ static void boOpen(HWND w,POINT p){
     barRedraw(w,bo.box);
 }
 static void boClose(HWND w){
-    barRedraw(w,bo.box);optionsReset();
+    barRedraw(w,bo.box);boRestoreBar(w);optionsReset();
 }
 static void boApply(HWND w){
     if(!barRegion(&bo.p)){bo.warning=BO_MIN_REGION;return;}
     // Compute layout before touching disk. An unusually small monitor must
     // never leave the editor with a hidden or unreachable first toolbar.
     unsigned char saved[sizeof(lb)];memcpy(saved,&lb,sizeof(lb));
-    RECT previous=lb.box;int scale=MulDiv(lb.step,100,cfg.v[COMPACT]?28:40);
+    RECT previous=lb.box,anchor=lb.box;int scale=lb.layoutScale;
+    OffsetRect(&anchor,0,-lb.propertyShift);
+    // Layout can discard fonts after a scale change. Keep the originals
+    // valid until the preference write has succeeded or been rolled back.
+    HFONT font=lb.font,zoom=lb.zoomFont;
+    lb.font=lb.zoomFont=NULL;
     lb.count=0;lb.visible=FALSE;lb.contrast=bo.p.contrast;
     lb.radius=bo.p.link?buttonRadius(&cfg):bo.p.radius;
     ZeroMemory(lb.key,sizeof(lb.key));
@@ -89,10 +121,13 @@ static void boApply(HWND w){
     if(!lb.visible||(!testing&&!barWrite(dataDir,&bo.p))){
         memcpy(&lb,saved,sizeof(lb));bo.warning=BO_FAILURE;barRedraw(w,bo.box);return;
     }
+    if(font)DeleteObject(font);
+    if(zoom)DeleteObject(zoom);
+    bo.shift=0;
     if(!testing&&mainWnd)PostMessageW(mainWnd,REFRESH_PANEL,0,0);
     int width=lb.box.right-lb.box.left,height=lb.box.bottom-lb.box.top;
-    int x=max(lb.work.left,min((previous.left+previous.right-width)/2,lb.work.right-width));
-    int y=max(lb.work.top,min(previous.top,lb.work.bottom-height));
+    int x=max(lb.work.left,min((anchor.left+anchor.right-width)/2,lb.work.right-width));
+    int y=max(lb.work.top,min(anchor.top,lb.work.bottom-height));
     if(bo.resetPosition){x=lb.box.left;y=lb.box.top;lb.manual=FALSE;}
     int dx=x-lb.box.left,dy=y-lb.box.top;
     OffsetRect(&lb.box,dx,dy);
@@ -242,7 +277,7 @@ static void boText(HDC dc,RECT r,LPCWSTR text,COLORREF ink,UINT align,BOOL bold)
     HFONT f=bold?bo.heading:bo.body;
     SelectObject(dc,f?(HGDIOBJ)f:GetStockObject(DEFAULT_GUI_FONT));
     SetTextColor(dc,ink);
-    DrawTextW(dc,text,-1,&r,DT_SINGLELINE|DT_NOPREFIX|DT_VCENTER|DT_END_ELLIPSIS|align);
+    barFitCaption(dc,r,text,align);
 }
 static COLORREF boInk(void){
     COLORREF c=shot.accent;
@@ -253,8 +288,32 @@ static void boCheck(HDC dc,RECT r,BOOL on){
     COLORREF fill=on?shot.accent:shot.paper,ink=on?boInk():shot.ink;
     smoothBoxStep(dc,x,y,d,d,min(boPx(5),lb.radius),fill,on?fill:mix(fill,ink,34),boPx(pixelStep));
     if(on&&!packDraw(dc,L"common/check",x+boPx(1),y+boPx(1),d-2*boPx(1),boInk())){
-        RECT mark={x,y,x+d,y+d};boText(dc,mark,L"✓",ink,DT_CENTER,TRUE);
+        // The fallback glyph's line height can exceed the checkbox even
+        // at the minimum font size. Draw inside the square without a font.
+        HPEN pen=CreatePen(PS_SOLID,max(1,d/8),ink);
+        if(pen){
+            HGDIOBJ prior=SelectObject(dc,pen);
+            POINT path[]={{x+d/5,y+d/2},{x+2*d/5,y+3*d/4},{x+4*d/5,y+d/4}};
+            Polyline(dc,path,ARRAYSIZE(path));SelectObject(dc,prior);DeleteObject(pen);
+        }
     }
+}
+// The M1 type scale has an 8 px floor. On the smallest surfaces
+// compact labels preserve that floor and keep the entire action visible.
+static LPCWSTR boCaption(int key){
+    if(bo.scale<55){
+        static const LPCWSTR reset[]={L"Сброс",L"Reset",L"Standard",L"Restaurar",L"Réinitialiser",L"重置"};
+        static const LPCWSTR contrast[]={L"Контрастные значки",L"High contrast icons",L"Hoher Symbolkontrast",L"Iconos de alto contraste",L"Icônes à fort contraste",L"增强图标对比度"};
+        static const LPCWSTR selection[]={L"Нужен способ выделения",L"Keep a selection tool",L"Auswahlwerkzeug behalten",L"Conserva una selección",L"Gardez un outil de sélection",L"至少保留一种选区工具"};
+        static const LPCWSTR failure[]={L"Ошибка сохранения",L"Could not save",L"Speichern fehlgeschlagen",L"No se pudo guardar",L"Échec de l’enregistrement",L"保存失败"};
+        if(key==BO_RESET)return reset[currentLanguage];
+        if(key==BO_CONTRAST)return contrast[currentLanguage];
+        if(key==BO_MIN_REGION)return selection[currentLanguage];
+        if(key==BO_FAILURE)return failure[currentLanguage];
+        if(key==BO_RADIUS&&currentLanguage==1)return L"Radius";
+        if(key==BO_APPLY&&currentLanguage==2)return L"OK";
+    }
+    return boLabel(key);
 }
 static void optionsPaint(HDC dc,RECT clip){
     RECT tmp;
@@ -264,26 +323,27 @@ static void optionsPaint(HDC dc,RECT clip){
     COLORREF bg=mix(shot.paper,shot.ink,3),line=mix(bg,shot.ink,16),muted=mix(bg,shot.ink,68);
     int radius=min(boPx(14),lb.radius),end=74+29*bo.rows;
     barBox(dc,bo.box,boPx(11),bg,mix(bg,shot.ink,29));
-    boText(dc,boRect(14,5,260,29),bo.warning?boLabel(bo.warning):T(154),
+    int counter=bo.scale<55?267:275;
+    boText(dc,boRect(14,5,counter-15,29),bo.warning?boCaption(bo.warning):T(154),
         bo.warning?shot.accent:shot.ink,DT_LEFT,TRUE);
     WCHAR n[24];int count=0;
     for(int i=1;i<=LB_TOOLS;i++)if(bo.p.on[i])count++;
-    StringCchPrintfW(n,ARRAYSIZE(n),L"%d / %d",count,LB_TOOLS);
-    boText(dc,boRect(275,5,49,29),n,muted,DT_RIGHT,FALSE);
+    StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%d/%d":L"%d / %d",count,LB_TOOLS);
+    boText(dc,boRect(counter,5,324-counter,29),n,muted,DT_RIGHT,FALSE);
     for(int k=BO_ALL;k<=BO_APPLY;k++){
         RECT b=bo.key[k];BOOL hot=bo.hover==k||bo.down==k;
         if(k==BO_CONTRAST||k==BO_LINK){
             if(hot)barBox(dc,b,radius,line,line);
             boCheck(dc,b,k==BO_LINK?bo.p.link:bo.p.contrast);b.left+=boPx(30);
-            boText(dc,b,boLabel(k),shot.ink,DT_LEFT,FALSE);
+            boText(dc,b,boCaption(k),shot.ink,DT_LEFT,FALSE);
         }else if(k==BO_RADIUS){
             int val=bo.p.link?buttonRadius(&cfg):bo.p.radius;
             int cy=(b.top+b.bottom)/2;
             COLORREF active=bo.p.link?muted:shot.accent;
-            boText(dc,boRect(16,end+68,108,28),boLabel(k),bo.p.link?muted:shot.ink,DT_LEFT,FALSE);
+            boText(dc,boRect(16,end+68,108,28),boCaption(k),bo.p.link?muted:shot.ink,DT_LEFT,FALSE);
             sliderTrack(dc,b.left,b.right-1,cy,bo.scale,boPx(val),val,20,bg,shot.ink,active,hot&&!bo.p.link,shot.early,SL_BAR);
         }else if(k==BO_NUMBER){
-            if(bo.editing)StringCchPrintfW(n,ARRAYSIZE(n),L"%s| %%",bo.number);
+            if(bo.editing)StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%s|%%":L"%s| %%",bo.number);
             else StringCchPrintfW(n,ARRAYSIZE(n),L"%d %%",radiusPercent(bo.p.link?buttonRadius(&cfg):bo.p.radius));
             if(!bo.p.link)barBox(dc,b,radius,mix(bg,shot.ink,6),bo.editing||hot?shot.accent:line);
             boText(dc,b,n,bo.p.link?muted:shot.ink,DT_CENTER,FALSE);
@@ -291,7 +351,7 @@ static void optionsPaint(HDC dc,RECT clip){
             BOOL apply=k==BO_APPLY;
             COLORREF fill=apply?(hot?mix(shot.accent,boInk(),9):shot.accent):mix(bg,shot.ink,hot?14:6);
             barButton(dc,b,radius,fill,apply?fill:line,bo.down==k);
-            boText(dc,b,boLabel(k),apply?boInk():shot.ink,DT_CENTER,FALSE);
+            boText(dc,b,boCaption(k),apply?boInk():shot.ink,DT_CENTER,FALSE);
         }
     }
     barBox(dc,bo.thumb,boPx(3),bo.hover==BO_SCROLL?muted:mix(bg,shot.ink,32),mix(bg,shot.ink,32));
@@ -308,7 +368,7 @@ static void optionsPaint(HDC dc,RECT clip){
         if(!packBlit(dc,35+id,-1,x,y,ic,shot.ink,bo.p.on[id]?255:148))
             packBlit(dc,35+id,1,x,y,ic,shot.ink,bo.p.on[id]?255:148);
         r.left+=boPx(55);r.right-=boPx(3);
-        boText(dc,r,barLabel(id),bo.p.on[id]?shot.ink:muted,DT_LEFT,FALSE);
+        boText(dc,r,bo.scale<55&&id==3&&!currentLanguage?L"Область от руки":barLabel(id),bo.p.on[id]?shot.ink:muted,DT_LEFT,FALSE);
         for(int j=1;j<=2;j++){
             BOOL enabled=j==1?i>0:i<LB_TOOLS-1;
             RECT a=bo.key[key+j];

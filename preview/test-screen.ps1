@@ -8,6 +8,7 @@ if(!(Select-String -LiteralPath $test -SimpleMatch 'No desktop capture')){throw 
 $bin="$lab\screen.exe"
 clang++ -std=c++17 -O2 -static -Wall -Wextra $test -luser32 -lgdi32 -o $bin
 if($LASTEXITCODE){throw 'Synthetic camera build failed'}
+New-Item -ItemType Directory -Path "$Work/qa" -Force | Out-Null
 & $bin | Tee-Object -FilePath "$Work\qa\screen.log"
 if($LASTEXITCODE){throw 'Synthetic camera test failed'}
 foreach($file in @('CaptureSound.wav','ActionCompletedSound.wav')){

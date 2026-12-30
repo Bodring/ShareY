@@ -89,15 +89,23 @@ static void checkPanelGaps(void){
 static void propertyMenus(void){
     scene();fixture.cmd=SY_REGION;fixture.tool=1;cfg.v[FRAME_BUTTONS]=3;
     int language=currentLanguage,total=0;
-    const int cases[][3]={{1366,768,200},{768,480,125},{1920,1080,100},{2560,1440,175}};
-    for(int lang=0;lang<LANG_COUNT;lang++)for(unsigned test=0;test<ARRAYSIZE(cases);test++){
+    const int cases[][3]={{320,240,400},{480,320,125},{640,480,175},{768,480,200},
+        {1024,768,300},{1366,768,200},{768,480,125},{1920,1080,100},{2560,1440,175},{3840,2160,75}};
+    int compact=cfg.v[COMPACT];
+    for(int lang=0;lang<LANG_COUNT;lang++)for(unsigned test=0;test<ARRAYSIZE(cases);test++)
+    for(int pos=0;pos<3;pos++){
+        cfg.v[COMPACT]=pos==2;
         currentLanguage=lang;endLaunchBar();
         for(int id=1;id<=LB_TOOLS;id++)lb.order[lb.count++]=id;
         RECT work={0,0,cases[test][0],cases[test][1]};
         arrangeLaunchBar(work,cases[test][2]);
+        CHECK(lb.visible&&lb.layoutScale==cases[test][2]);
+        if(pos)barMove(NULL,(POINT){0,pos==1?(work.bottom-lb.box.bottom)/2:work.bottom});
+        RECT anchor=lb.box;
         for(int tool=5;tool<=22;tool++){
             if(tool==18)continue;
             markBarLayout(NULL,tool,FALSE);CHECK(!IsRectEmpty(&mbp.box));
+            RECT intersection;CHECK(!IntersectRect(&intersection,&mbp.box,&lb.box));
             for(int key=1;key<MBP_LAST;key++){
                 if(IsRectEmpty(&mbp.key[key])||key==MBP_HEAD||key==MBP_BOLD)continue;
                 MarkStyle style={.alpha=255,.width=5,.size=22,.amount=24};
@@ -120,9 +128,19 @@ static void propertyMenus(void){
                     mbClose(NULL);total++;
                 }
             }
+            if(tool==10||tool==19){
+                RECT occupied=barStack();
+                scaleOpen(NULL);
+                CHECK(scaleVisible()&&!IntersectRect(&intersection,&occupied,&zoomPick.box));
+                closeScale(NULL);
+                boOpen(NULL,(POINT){lb.box.left,lb.box.top});
+                CHECK(optionsVisible()&&!IntersectRect(&intersection,&occupied,&bo.box));
+                boClose(NULL);
+            }
+            markBarLayout(NULL,1,FALSE);CHECK(EqualRect(&lb.box,&anchor));
         }
     }
-    markBarReset();endLaunchBar();currentLanguage=language;
+    markBarReset();endLaunchBar();currentLanguage=language;cfg.v[COMPACT]=compact;
     printf("Property popups: %d positions, bounds, hit targets and alpha release OK\n",total);
 }
 static void panels(void){

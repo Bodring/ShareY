@@ -135,6 +135,13 @@ static void markBarReset(void){
 static void mbRefresh(HWND w){
     barRedraw(w,mbp.box);barRedraw(w,mbp.pop);
 }
+// The scale picker and toolbar settings can open while a tool still has
+// properties. Reserve both rows even when their horizontal spans differ.
+static RECT barStack(void){
+    RECT bounds;
+    UnionRect(&bounds,&lb.box,&mbp.box);
+    return bounds;
+}
 static void mbClose(HWND w){
     sliderReset(SL_MARK);
     mbClearHelp(w);mbRefresh(w);
@@ -143,8 +150,16 @@ static void mbClose(HWND w){
     SetRectEmpty(&mbp.pop);
     ZeroMemory(&mbp.key[MBP_LAST],sizeof(RECT)*(MBP_LIMIT-MBP_LAST));
 }
+static void mbPopupSize(int key,int *width,int *height){
+    *width=222;*height=98;
+    if(mbIsColor(key)){*width=268;*height=292;}
+    else if(key==MBP_FACE){*width=238;*height=247;}
+    else if(key==MBP_DASH){*width=132;*height=100;}
+    else if(key==MBP_SYMBOL){*width=226;*height=mbp.tool==16?86:261;}
+}
 static void markBarLayout(HWND w,int tool,BOOL systemPointer){
     mbClose(w);mbp.pressed=FALSE;
+    barRoomForProperties(w,FALSE);
     SetRectEmpty(&mbp.box);ZeroMemory(mbp.key,sizeof(mbp.key));
     mbp.tool=tool;
     if(!lb.visible||tool<5||tool>22||tool==18)return;
@@ -164,6 +179,7 @@ static void markBarLayout(HWND w,int tool,BOOL systemPointer){
     if(props&SY_OPACITY)ids[count++]=MBP_OPACITY;
     if(props&SY_STRENGTH)ids[count++]=MBP_STRENGTH;
     if(!count)return;
+    barRoomForProperties(w,TRUE);
     for(int j=0;j<count;j++)wide+=sizes[ids[j]]+3;
     int room=lb.work.right-lb.work.left;
     int ceiling=(lb.work.bottom-lb.work.top-2)*100/332;
@@ -192,17 +208,16 @@ static void mbPlace(int key,int x,int y,int width,int height){
 static void mbOpen(HWND w,int key,MarkStyle *s){
     mbClose(w);
     mbp.menu=key;
-    int width=222,height=98;
+    int width,height;
+    mbPopupSize(key,&width,&height);
     if(mbIsColor(key)){
         if(!mbp.tab)mbp.tab=MBP_PALETTE;
-        mbFromRGB(*mbColor(s,key));width=268;height=292;
+        mbFromRGB(*mbColor(s,key));
     }else if(key==MBP_FACE){
         mbGetFaces();mbp.scroll=mbp.focus=0;
         for(int i=0;i<mbp.total;i++)if(!lstrcmpiW(s->font,mbp.faces[i])){mbp.focus=i;break;}
         mbp.scroll=mbClamp(mbp.focus-2,0,max(0,mbp.total-MBP_ROWS));
-        width=238;height=247;
-    }else if(key==MBP_DASH){width=132;height=100;}
-    else if(key==MBP_SYMBOL){width=226;height=mbp.tool==16?86:261;}
+    }
     RECT anchor=mbp.key[key];
     int x=mbClamp((anchor.left+anchor.right-mbPx(width))/2,lb.work.left,lb.work.right-mbPx(width));
     int y=mbp.box.bottom+mbPx(3);

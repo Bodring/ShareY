@@ -2,7 +2,7 @@
 // Original toolbar coordinates are logical units. Measure the realised GDI
 // font once at layout time, then use one table for painting and hit testing.
 static struct {
-    int row,bar,tab,alpha,hex,head,middle,foot,channel,clear,colorWidth,colorHeight,numericWidth;
+    int row,bar,tab,alpha,hex,head,middle,foot,channel,clear,colorWidth,colorHeight,numericWidth,popupHeight;
 } pvMark;
 static int pvMarkWidth(HDC dc,LPCWSTR text){
     SIZE extent={0};GetTextExtentPoint32W(dc,text,lstrlenW(text),&extent);
@@ -25,13 +25,26 @@ static HFONT pvMarkLetter(HDC dc){
     }
     return font;
 }
+static void pvMarkPopup(int key,int *width,int *height){
+    mbPopupSize(key,width,height);
+    if(mbIsColor(key)){*width=pvMark.colorWidth;*height=pvMark.colorHeight;}
+    else if(key==MBP_FACE)*height+=pvMark.head;
+    else if(mbIsNumber(key)){
+        *width=pvMark.numericWidth;*height+=pvMark.head+pvMark.middle+pvMark.foot;
+    }
+}
 static int pvMarkToolbar(int sizes[],const int *ids,int count,int scale,int room){
     HDC dc=CreateCompatibleDC(NULL);if(!dc)return 0;
-    int wide=0;
-    for(int pass=0;pass<4;pass++){
+    int wide=0,available=max(lb.box.top-lb.work.top,lb.work.bottom-lb.box.bottom);
+    int base[MBP_LAST];memcpy(base,sizes,sizeof(base));
+    for(int pass=0;pass<8;pass++){
         if(scale<42){wide=0;break;}
         if(scale!=mbp.scale){mbForgetFonts();mbp.scale=scale;}
-        if(!mbp.body)mbp.body=appFontPx(max(8,mbPx(12)),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
+        // pvFontPixels applies the 8 px floor after the user's text scaling.
+        // Applying it twice prevents the menu shrinking on small displays.
+        int body=mbPx(12);
+        if(!pvStyle.values[pvUI_text])body=max(8,body);
+        if(!mbp.body)mbp.body=appFontPx(body,FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
         if(!mbp.body){wide=0;break;}
         HGDIOBJ old=SelectObject(dc,mbp.body);
         TEXTMETRICW tm={0};GetTextMetricsW(dc,&tm);
@@ -55,6 +68,7 @@ static int pvMarkToolbar(int sizes[],const int *ids,int count,int scale,int room
         wide=10;
         for(int j=0;j<count;j++){
             int id=ids[j];
+            sizes[id]=base[id];
             if(mbIsNumber(id)){
                 int title=pvMarkWidth(dc,id==MBP_STRENGTH?barLabel(mbp.tool):mbLabel(id));
                 pvMark.numericWidth=max(pvMark.numericWidth,title+95);
@@ -64,26 +78,22 @@ static int pvMarkToolbar(int sizes[],const int *ids,int count,int scale,int room
             wide+=sizes[id]+3;
         }
         SelectObject(dc,old);
-        int limit=min(room*100/max(wide,max(pvMark.colorWidth,pvMark.numericWidth)),
-            (lb.work.bottom-lb.work.top-2)*100/(pvMark.bar+pvMark.colorHeight+4));
-        // Account for the actual number of rows in the parent toolbar.
-        // When dragged into a very tight space, keep a usable scale and
-        // let mbOpen place the picker to the side.
-        int above=lb.box.top-lb.work.top,below=lb.work.bottom-lb.box.bottom;
-        int fit=(max(above,below)-2)*100/(pvMark.bar+pvMark.colorHeight+8);
-        if(fit>=60)limit=min(limit,fit);
-        if(limit>=scale)break;
-        scale=limit;
-        if(pass==3)wide=0;
+        // Reserve one contiguous area on the same side of the main strip for
+        // the property row and its largest menu. Round each gap as in mbOpen.
+        int span=wide-3;pvMark.popupHeight=0;
+        for(int j=0;j<count;j++){
+            int id=ids[j],width,height;
+            if(id==MBP_BOLD||id==MBP_HEAD)continue;
+            pvMarkPopup(id,&width,&height);
+            span=max(span,width);pvMark.popupHeight=max(pvMark.popupHeight,height);
+        }
+        int needed=mbPx(pvMark.bar)+mbPx(pvMark.popupHeight)+2*mbPx(4);
+        if(mbPx(span)<=room&&needed<=available)break;
+        int limit=min(room*100/span,available*100/(pvMark.bar+pvMark.popupHeight+8));
+        scale=min(scale-1,limit);
+        wide=0;
     }
     DeleteDC(dc);return wide;
-}
-static void pvMarkPopup(int key,int *width,int *height){
-    if(mbIsColor(key)){*width=pvMark.colorWidth;*height=pvMark.colorHeight;}
-    else if(key==MBP_FACE)*height+=pvMark.head;
-    else if(mbIsNumber(key)){
-        *width=pvMark.numericWidth;*height+=pvMark.head+pvMark.middle+pvMark.foot;
-    }
 }
 static RECT pvMarkRect(int key,int x,int y,int width,int height){
     if(mbIsColor(mbp.menu)){

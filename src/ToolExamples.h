@@ -1,6 +1,10 @@
 #pragma once
 // Use a small synthetic swatch. No capture pixels, image resources or timers.
-static int examplePx(int n){return MulDiv(n,lb.tipScale,100);}
+static int examplePx(int n){
+    // Keep a complete word readable even when the toolbar wraps at high DPI.
+    int scale=min(lb.tipScale,MulDiv(lb.work.right-lb.work.left,100,155));
+    return MulDiv(n,scale,100);
+}
 static void sampleRect(HDC d,int x,int y,int w,int h,COLORREF color){
     RECT r={x,y,x+w,y+h};SetDCBrushColor(d,color);
     FillRect(d,&r,(HBRUSH)GetStockObject(DC_BRUSH));
@@ -52,13 +56,23 @@ static void barTip(HWND w){
     HDC dc=GetDC(w);if(!dc)return;
     HFONT prev=SelectObject(dc,lb.font);
     int i=lb.hover,g=examplePx(8),space=lb.work.right-lb.work.left;
-    int below=lb.work.bottom-lb.box.bottom-lb.gap,above=lb.box.top-lb.work.top-lb.gap;
+    RECT stack=barStack();
+    int below=lb.work.bottom-stack.bottom-lb.gap,above=stack.top-lb.work.top-lb.gap;
     BOOL tool=i>0&&i<=LB_TOOLS&&shot.decision;
     LPCWSTR key=tool?toolKey(i):L"";
     StringCchPrintfW(lb.heading,ARRAYSIZE(lb.heading),L"%s%s%s",barLabel(i),*key?L"    ·    ":L"",key);
     SIZE size={0};GetTextExtentPoint32W(dc,lb.heading,lstrlenW(lb.heading),&size);
+    if(size.cx+2*g>space&&*key){
+        StringCchPrintfW(lb.heading,ARRAYSIZE(lb.heading),L"%s · %s",barLabel(i),key);
+        GetTextExtentPoint32W(dc,lb.heading,lstrlenW(lb.heading),&size);
+    }
     lb.lineHeight=size.cy;
-    int width=min(space,size.cx+2*g),height=size.cy+2*g;
+    if(size.cx+2*g>space){
+        RECT title={0,0,space-2*g,0};
+        DrawTextW(dc,lb.heading,-1,&title,DT_NOPREFIX|DT_WORDBREAK|DT_CALCRECT);
+        lb.lineHeight=title.bottom;
+    }
+    int width=min(space,size.cx+2*g),height=lb.lineHeight+2*g;
     lb.detail=NULL;lb.swatch=FALSE;
     if(tool&&!cfg.hideTips&&space>=examplePx(180)){
         LPCWSTR text=discovery(i);RECT desktop=frameDesktop();
@@ -74,9 +88,14 @@ static void barTip(HWND w){
         }
     }
     SelectObject(dc,prev);ReleaseDC(w,dc);
-    if(height>max(above,below))return;
+    // A wrapped title can still fit beside a centred toolbar if the
+    // top and bottom padding are reduced. Keep the whole line box.
+    if(height>max(above,below)){
+        if(max(above,below)<lb.lineHeight+2)return;
+        height=max(above,below);
+    }
     RECT k=lb.key[i];int x=max(lb.work.left,min(lb.work.right-width,(k.left+k.right-width)/2));
-    int y=height<=below?lb.box.bottom+lb.gap:lb.box.top-height-lb.gap;
+    int y=height<=below?stack.bottom+lb.gap:stack.top-height-lb.gap;
     lb.tip=(RECT){x,y,x+width,y+height};barRedraw(w,lb.tip);
 }
 static void paintToolTip(HDC d,COLORREF bg,COLORREF edge){
@@ -84,8 +103,9 @@ static void paintToolTip(HDC d,COLORREF bg,COLORREF edge){
     int g=examplePx(8);
     barBox(d,lb.tip,min(lb.radius,g),bg,edge);
     SelectObject(d,lb.font);SetBkMode(d,TRANSPARENT);SetTextColor(d,shot.ink);
-    RECT title=lb.tip;InflateRect(&title,-g,-g);title.bottom=title.top+lb.lineHeight;
-    DrawTextW(d,lb.heading,-1,&title,DT_SINGLELINE|DT_NOPREFIX|DT_END_ELLIPSIS|(lb.detail?DT_LEFT:DT_CENTER));
+    int pad=lb.detail?g:(lb.tip.bottom-lb.tip.top-lb.lineHeight)/2;
+    RECT title=lb.tip;InflateRect(&title,-g,-pad);title.bottom=title.top+lb.lineHeight;
+    DrawTextW(d,lb.heading,-1,&title,DT_WORDBREAK|DT_NOPREFIX|(lb.detail?DT_LEFT:DT_CENTER));
     if(lb.detail){
         RECT body={title.left,title.bottom+g/2,title.right,lb.tip.bottom-g};
         if(lb.swatch){

@@ -11,6 +11,7 @@ static struct {
     WCHAR heading[160];LPCWSTR detail;int lineHeight;BOOL swatch;
     int order[LB_TOOLS],count;
     int dividerOffset[LB_BODY];
+    int propertyShift;
     ULONGLONG clickTime;
     POINT click;
 } lb;
@@ -31,28 +32,40 @@ static int barGroup(int id){
     return id==LB_OK||id==LB_CANCEL?7:6;
 }
 static void arrangeLaunchBar(RECT bounds,int scale){
-    int compact=cfg.v[COMPACT],step=MulDiv(compact?28:40,scale,100);
+    int compact=cfg.v[COMPACT],step,gap,extra,cols,rows,height;
     int maxWidth=bounds.right-bounds.left-4;
-    int gap=max(2,MulDiv(4,scale,100));
-    if(step<16)step=16;
-    if(maxWidth<88||bounds.bottom-bounds.top<32)return;
-    // Prefer the user's requested size. Wrap rather than cutting off a tool.
-    step=min(step,(maxWidth-2*gap)/4);
-    gap=min(gap,step/4);
-    lb.layoutScale=scale;
+    int room=bounds.bottom-bounds.top,requested=scale;
+    if(maxWidth<88||room<32)return;
     int actions=cfg.v[FRAME_BUTTONS];
     if(!actions&&(inProject()||shot.review||!autoCompleteShot()||shot.ctl->tool>3))actions=3;
     BOOL scaling=shot.decision!=NULL;
     int wanted=renderSource?(compact?76:88):(compact?88:100);
-    int extra=scaling?min(maxWidth-2*gap-2*step,max(0,MulDiv(wanted,scale,100)-step)):0;
     BOOL history=scaling&&shot.ctl->cmd!=SCROLL_REGION;
     int count=lb.count+1+scaling+2*history+!!(actions&1)+!!(actions&2);
-    int cols=min(count,(maxWidth-2*gap-extra)/step);
-    if(cols<1)return;
-    int rows=(count+cols-1)/cols;
-    if(rows>1)cols=(count+rows-1)/rows;
-    int height=rows*step+2*gap;
-    if(height>bounds.bottom-bounds.top)return;
+    // Keep the configured scale unless wrapped rows would crowd out the
+    // property menus. Never persist the constrained size as a preference.
+    int budget=scaling&&room>=220?min(room/3,room-170):room;
+    for(scale=min(scale,100*min(maxWidth,room)/(compact?28:40));;scale--){
+        gap=max(2,MulDiv(4,scale,100));
+        step=max(16,MulDiv(compact?28:40,scale,100));
+        gap=min(gap,(maxWidth-64)/2);
+        step=min(step,(maxWidth-2*gap)/4);
+        gap=min(gap,step/4);
+        extra=scaling?min(maxWidth-2*gap-2*step,max(56,MulDiv(wanted,scale,100))-step):0;
+        cols=min(count,(maxWidth-2*gap-extra)/step);
+        if(cols<1)return;
+        rows=(count+cols-1)/cols;
+        if(rows>1)cols=(count+rows-1)/rows;
+        height=rows*step+2*gap;
+        if(height<=budget||scale<=40)break;
+    }
+    if(height>room)return;
+    lb.layoutScale=requested;lb.propertyShift=0;
+    int tipScale=max(75,min(240,scale));
+    if(lb.tipScale!=tipScale){
+        if(lb.font){DeleteObject(lb.font);lb.font=NULL;}
+        if(lb.zoomFont){DeleteObject(lb.zoomFont);lb.zoomFont=NULL;}
+    }
     int slot=lb.count+1,ids[LB_BODY],cuts[LB_BODY+1]={0},ends[LB_BODY+1]={0};
     // Custom interleaved tools stay together instead of drawing a rule
     // between every pair. Fixed commands still form their own groups.
@@ -95,7 +108,7 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     lb.box=(RECT){x,y,x+width,y+height};lb.step=step;lb.gap=gap;
     lb.icon=min(128,MulDiv(step,compact?16:20,compact?28:40));
     lb.radius=min(step/2,MulDiv(lb.radius,scale,100));
-    lb.tipScale=max(75,min(240,scale));lb.work=bounds;
+    lb.tipScale=tipScale;lb.work=bounds;
     int inset=max(1,gap/3);
     ZeroMemory(lb.key,sizeof(lb.key));
     ZeroMemory(lb.dividerOffset,sizeof(lb.dividerOffset));
@@ -147,6 +160,22 @@ static void barRedraw(HWND w,RECT rect){
     if(w&&!IsRectEmpty(&rect))InvalidateRect(w,&rect,FALSE);
 }
 static void updateSizeButton(HWND w){barRedraw(w,lb.key[LB_SCALE]);}
+static void barRoomForProperties(HWND w,BOOL enable){
+    int dy=-lb.propertyShift;
+    if(enable){
+        int above=lb.box.top-lb.work.top,below=lb.work.bottom-lb.box.bottom;
+        if(lb.drag||max(above,below)>=180)return;
+        // Temporarily clear one side of a manually positioned toolbar.
+        // Returning to a tool without properties restores its exact anchor.
+        dy=above>below?min(below,180-above):-min(above,180-below);
+    }
+    if(!dy)return;
+    barRedraw(w,lb.box);
+    OffsetRect(&lb.box,0,dy);
+    for(int i=1;i<LB_BODY;i++)if(!IsRectEmpty(&lb.key[i]))OffsetRect(&lb.key[i],0,dy);
+    lb.propertyShift+=dy;
+    barRedraw(w,lb.box);
+}
 static BOOL historyAvailable(int id);
 static void redrawBarConfirm(HWND w){
     if(!lb.visible)return;
@@ -215,6 +244,32 @@ static LPCWSTR barLabel(int id){
     return L"";
 }
 static void barBox(HDC,RECT,int,COLORREF,COLORREF);
+// Measure the realised face, including the M1 text scale. A fixed-size
+// control only needs a smaller font if its particular translation overflows.
+static void barFitCaption(HDC dc,RECT r,LPCWSTR text,UINT align){
+    RECT measure={0};
+    UINT flags=DT_SINGLELINE|DT_NOPREFIX;
+    DrawTextW(dc,text,-1,&measure,flags|DT_CALCRECT);
+    int w=r.right-r.left,h=r.bottom-r.top;
+    HFONT original=GetCurrentObject(dc,OBJ_FONT),fit=NULL;
+    LOGFONTW lf;
+    if(w>0&&h>0&&(measure.right>w||measure.bottom>h)&&GetObjectW(original,sizeof(lf),&lf)){
+        int size=abs(lf.lfHeight);
+        while(size>8&&(measure.right>w||measure.bottom>h)){
+            int target=min(size*w/max(1,measure.right),size*h/max(1,measure.bottom));
+            size=max(8,min(size-1,target));lf.lfHeight=-size;
+            HFONT next=CreateFontIndirectW(&lf);
+            if(!next)break;
+            SelectObject(dc,next);
+            if(fit)DeleteObject(fit);
+            fit=next;SetRectEmpty(&measure);
+            DrawTextW(dc,text,-1,&measure,flags|DT_CALCRECT);
+        }
+    }
+    DrawTextW(dc,text,-1,&r,flags|DT_VCENTER|DT_END_ELLIPSIS|align);
+    if(fit){SelectObject(dc,original);DeleteObject(fit);}
+}
+static RECT barStack(void);
 #include "ToolExamples.h"
 static void hoverBar(HWND w,int hit){
     if(lb.hover==hit)return;
@@ -226,6 +281,7 @@ static void hoverBar(HWND w,int hit){
     if(w&&barLabel(hit)[0])SetTimer(w,BAR_TOOLTIP,350,NULL);
 }
 static void barMove(HWND w,POINT p){
+    lb.propertyShift=0;
     RECT r=lb.box;
     int dx=max(lb.work.left-r.left,min(p.x-lb.grab.x-r.left,lb.work.right-r.right));
     int dy=max(lb.work.top-r.top,min(p.y-lb.grab.y-r.top,lb.work.bottom-r.bottom));

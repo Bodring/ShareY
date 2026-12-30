@@ -6,7 +6,7 @@ static int scaleCount(void){return windowArea()?densityCount():6;}
 static int scaleOption(int i){return windowArea()?densityPercent(i):scaleSteps[i];}
 static struct {
     RECT box,key[6];
-    int unit,hover,pressed,wheel,focus;
+    int unit,wide,fontSize,shift,hover,pressed,wheel,focus;
     BOOL swallow;
     HFONT font,title,small;
 } zoomPick;
@@ -70,15 +70,18 @@ static void closeScale(HWND w){
     barRedraw(w,zoomPick.box);barRedraw(w,lb.key[LB_SCALE]);
     SetRectEmpty(&zoomPick.box);
     zoomPick.pressed=zoomPick.hover=zoomPick.focus=0;
+    if(zoomPick.shift&&zoomPick.shift==lb.propertyShift)barRoomForProperties(w,FALSE);
+    zoomPick.shift=0;
 }
 static int scalePixel(int px){return MulDiv(px,zoomPick.unit,100);}
+static int scaleWide(int px){return MulDiv(px,zoomPick.wide,100);}
 static HFONT scaleFont(int size,BOOL title){
     return title?headingFontPx(&cfg,max(8,size)):appFontPx(max(8,size),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
 }
 static void scaleText(HDC dc,RECT r,HFONT f,COLORREF ink,LPCWSTR caption,UINT align){
     HGDIOBJ prior=SelectObject(dc,f?f:GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,ink);
-    DrawTextW(dc,caption,-1,&r,DT_NOPREFIX|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|align);
+    barFitCaption(dc,r,caption,align);
     SelectObject(dc,prior);
 }
 static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
@@ -89,7 +92,12 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     COLORREF accent=abs(cdLum(shot.accent)-cdLum(fill))>87?shot.accent:mix(shot.ink,shot.accent,42);
     COLORREF color=hot||n!=100?accent:shot.ink;
     barButton(dc,k,lb.radius,fill,hot?mix(fill,accent,52):mix(fill,shot.ink,12),lb.press==LB_SCALE);
-    if(!zoomPick.font)zoomPick.font=scaleFont(MulDiv(cfg.v[COMPACT]?12:13,lb.tipScale,100),FALSE);
+    int size=MulDiv(cfg.v[COMPACT]?12:13,lb.tipScale,100);
+    size=max(8,min(size,min((k.bottom-k.top)*2/3,(k.right-k.left)*13/80)));
+    if(!zoomPick.font||zoomPick.fontSize!=size){
+        if(zoomPick.font)DeleteObject(zoomPick.font);
+        zoomPick.font=scaleFont(size,FALSE);zoomPick.fontSize=size;
+    }
     WCHAR factor[16],value[32];scaleName(factor,n);
     StringCchPrintfW(value,ARRAYSIZE(value),L"%s %s",scaleOrigin(),factor);
     if(shot.review&&shot.mark.active){
@@ -99,7 +107,12 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     int radius=max(2,MulDiv(3,lb.tipScale,100));
     RECT label=k;label.right-=4*radius;
     SIZE extent={0};HGDIOBJ old=SelectObject(dc,zoomPick.font?zoomPick.font:GetStockObject(DEFAULT_GUI_FONT));
-    GetTextExtentPoint32W(dc,value,lstrlenW(value),&extent);SelectObject(dc,old);
+    GetTextExtentPoint32W(dc,value,lstrlenW(value),&extent);
+    if(extent.cx+2>k.right-k.left){
+        StringCchCopyW(value,ARRAYSIZE(value),factor);
+        GetTextExtentPoint32W(dc,value,lstrlenW(value),&extent);
+    }
+    SelectObject(dc,old);
     BOOL arrow=extent.cx+2<=label.right-label.left;
     scaleText(dc,arrow?label:k,zoomPick.font,color,value,DT_CENTER);
     if(arrow){
@@ -110,30 +123,66 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     }
     RestoreDC(dc,saved);
 }
+static LPCWSTR scaleEdition(void){
+    static WCHAR edition[40];
+    if(!edition[0]){
+        ULONGLONG build=trayBuild(NULL);
+        if(build){WCHAR version[32];buildLabel(build,version);StringCchPrintfW(edition,40,L"v%s",version);}
+    }
+    return edition;
+}
 static void scaleOpen(HWND w){
     if(scaleVisible()){closeScale(w);return;}
     if(!inStudio()||ed.action||ed.modal||optionsVisible()||shot.grip)return;
     mbClose(w);hoverBar(w,0);assistMove(w,shot.pointer,FALSE,FALSE);
-    RECT a=lb.key[LB_SCALE],r=lb.work;
+    RECT r=lb.work;
     int roomX=r.right-r.left-4,roomY=r.bottom-r.top-4;
     int panelHeight=renderSource||windowArea()?166:186;
-    int unit=min(lb.tipScale,min(roomX*100/244,roomY*100/panelHeight));
+    int fitX=roomX*100/244;
+    int unit=min(lb.tipScale,min(fitX,roomY*100/panelHeight));
     if(unit<45)return;
+    // Leave the toolbar usable even when it floats in the middle of a
+    // small display. Preserve horizontal space for labels at the font floor.
+    RECT stack=barStack();
+    int freeY=max(stack.top-r.top,r.bottom-stack.bottom);
+    if(freeY<150&&!lb.propertyShift&&IsRectEmpty(&mbp.box)){
+        barRoomForProperties(w,TRUE);
+        zoomPick.shift=lb.propertyShift;
+        stack=barStack();
+        freeY=max(stack.top-r.top,r.bottom-stack.bottom);
+    }
+    RECT a=lb.key[LB_SCALE];
+    unit=min(unit,(freeY-2)*100/(panelHeight+4));
+    if(unit<1){closeScale(w);return;}
+    zoomPick.wide=min(fitX,max(unit,75));
     if(unit!=zoomPick.unit){
         if(zoomPick.title)DeleteObject(zoomPick.title);
         if(zoomPick.small)DeleteObject(zoomPick.small);
         zoomPick.unit=unit;zoomPick.title=scaleFont(scalePixel(13),TRUE);
         zoomPick.small=scaleFont(scalePixel(12),FALSE);
     }
-    int width=scalePixel(244),h=scalePixel(panelHeight),gap=scalePixel(4);
+    // Widen before shrinking any individual caption. Leave enough room
+    // for both the translated heading and the full build label.
+    HDC measure=CreateCompatibleDC(NULL);
+    if(measure){
+        RECT title={0},version={0};
+        HGDIOBJ previous=SelectObject(measure,zoomPick.title);
+        DrawTextW(measure,scaleHeading(),-1,&title,DT_SINGLELINE|DT_NOPREFIX|DT_CALCRECT);
+        SelectObject(measure,zoomPick.small);
+        DrawTextW(measure,scaleEdition(),-1,&version,DT_SINGLELINE|DT_NOPREFIX|DT_CALCRECT);
+        SelectObject(measure,previous);DeleteDC(measure);
+        int required=title.right+version.right+scalePixel(27)+2;
+        zoomPick.wide=min(fitX,max(zoomPick.wide,(required*100+243)/244));
+    }
+    int width=scaleWide(244),h=scalePixel(panelHeight),gap=scalePixel(4);
     int x=max(r.left+1,min(r.right-width-1,a.right-width));
-    int y=lb.box.bottom+gap;
-    if(y+h>r.bottom&&lb.box.top-h-gap>=r.top)y=lb.box.top-h-gap;
+    int y=stack.bottom+gap;
+    if(y+h>=r.bottom)y=stack.top-h-gap;
     y=max(r.top+1,min(r.bottom-h-1,y));
     zoomPick.box=(RECT){x,y,x+width,y+h};
     for(int i=0;i<scaleCount();i++){
         int ox=10+76*(i%3),oy=60+37*(i/3);
-        zoomPick.key[i]=(RECT){x+scalePixel(ox),y+scalePixel(oy),x+scalePixel(ox+72),y+scalePixel(oy+32)};
+        zoomPick.key[i]=(RECT){x+scaleWide(ox),y+scalePixel(oy),x+scaleWide(ox+72),y+scalePixel(oy+32)};
     }
     barRedraw(w,zoomPick.box);barRedraw(w,a);
 }
@@ -182,9 +231,9 @@ static BOOL scaleMouse(HWND w,UINT msg,POINT p){
     int hit=scaleHit(p);
     if(msg==WM_RBUTTONDOWN){closeScale(w);return TRUE;}
     if(msg==WM_LBUTTONDOWN&&!PtInRect(&zoomPick.box,p)){
-        closeScale(w);
         int tool=barHit(p);
-        if(tool&&tool!=LB_SCALE&&tool!=LB_BODY)return FALSE;
+        closeScale(w);
+        if(tool&&tool!=LB_SCALE&&tool!=LB_BODY&&barHit(p)==tool)return FALSE;
         zoomPick.swallow=TRUE;return TRUE;
     }
     if(msg==WM_LBUTTONDOWN)zoomPick.pressed=hit;
@@ -220,17 +269,16 @@ static void scalePaint(HDC dc,RECT clip){
     COLORREF paper=mix(shot.paper,shot.ink,4),fg=shot.ink,dim=mix(paper,fg,76);
     barBox(dc,b,min(lb.radius+lb.gap,scalePixel(14)),paper,mix(paper,fg,19));
     RECT line={left,b.top+scalePixel(6),right,b.top+scalePixel(31)};
-    static WCHAR edition[40];
-    if(!edition[0]){
-        ULONGLONG build=trayBuild(NULL);
-        if(build){WCHAR version[32];buildLabel(build,version);StringCchPrintfW(edition,40,L"v%s",version);}
-    }
+    // At the eight-pixel font minimum reserve a full line for each label.
+    BOOL tight=zoomPick.unit<50;
+    if(tight){line.top=b.top+1;line.bottom=line.top+11;}
+    LPCWSTR edition=scaleEdition();
     if(edition[0]){
         SIZE size={0};
         HGDIOBJ prior=SelectObject(dc,zoomPick.small?zoomPick.small:GetStockObject(DEFAULT_GUI_FONT));
         GetTextExtentPoint32W(dc,edition,lstrlenW(edition),&size);
         SelectObject(dc,prior);
-        RECT side=line;side.left=right-min(size.cx+1,scalePixel(102));
+        RECT side=line;side.left=right-min(size.cx+1,scaleWide(102));
         scaleText(dc,side,zoomPick.small,dim,edition,DT_RIGHT);
         line.right=side.left-scalePixel(3);
     }
@@ -250,6 +298,7 @@ static void scalePaint(HDC dc,RECT clip){
         else StringCchPrintfW(report,96,L"Alt + 1–8  %s",wheel?wheel:L"·  24 MP");
     }
     line.top=b.top+scalePixel(29);line.bottom=b.top+scalePixel(54);
+    if(tight){line.top=b.top+12;line.bottom=line.top+11;}
     scaleText(dc,line,zoomPick.small,dim,report,0);
     for(int i=0;i<scaleCount();i++){
         RECT r=zoomPick.key[i];
@@ -261,9 +310,11 @@ static void scalePaint(HDC dc,RECT clip){
         scaleText(dc,r,zoomPick.unit<lb.tipScale?zoomPick.small:zoomPick.font,ink,name,DT_CENTER);
     }
     line.top=b.top+scalePixel(133);line.bottom=b.top+scalePixel(159);
+    if(tight){line.bottom=b.bottom-(renderSource||windowArea()||inProject()?2:13);line.top=line.bottom-11;}
     scaleText(dc,line,zoomPick.small,tooLarge?fg:dim,scaleHint(tooLarge),0);
     if(!renderSource&&!windowArea()){
         line.top=b.top+scalePixel(155);line.bottom=b.bottom-scalePixel(6);
+        if(tight){line.bottom=b.bottom-2;line.top=line.bottom-11;}
         static const LPCWSTR link[]={L"Рендеринг Web · Alt + Shift + Y",L"Web render · Alt + Shift + Y",
             L"Web-Rendering · Alt + Shift + Y",L"Render web · Alt + Shift + Y",
             L"Rendu web · Alt + Shift + Y",L"网页渲染 · Alt + Shift + Y"};

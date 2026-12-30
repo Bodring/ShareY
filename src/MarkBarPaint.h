@@ -6,7 +6,12 @@ static HFONT mbFont(int height,LPCWSTR face,int weight){
 }
 static void mbStr(HDC dc,RECT r,LPCWSTR text,HFONT f,COLORREF fg,UINT align){
     HGDIOBJ prior=SelectObject(dc,f);SetTextColor(dc,fg);
+    // A leading glyph can extend a pixel into the left padding. Keep the
+    // measured alignment and the right edge used for ellipsis unchanged.
+    int saved=align==DT_LEFT&&r.left>mbp.pop.left?SaveDC(dc):0;
+    if(saved&&IntersectClipRect(dc,r.left-1,r.top,r.right,r.bottom)!=ERROR)align|=DT_NOCLIP;
     DrawTextW(dc,text,-1,&r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX|align);
+    if(saved)RestoreDC(dc,saved);
     SelectObject(dc,prior);
 }
 static void mbTextAt(HDC dc,int x,int y,int width,int height,LPCWSTR label,COLORREF color,UINT align){
@@ -197,6 +202,16 @@ static void mbChoices(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
             LPCWSTR face=mbp.faces[mbp.scroll+i];
             HFONT sample=mbFont(14,face,FW_NORMAL);
             r.left+=mbPx(7);r.right-=mbPx(5);
+            // Some handwriting faces have taller line boxes than their
+            // nominal size, especially at the minimum eight-pixel size.
+            if(sample){
+                HGDIOBJ prior=SelectObject(dc,sample);
+                SIZE size={0};GetTextExtentPoint32W(dc,face,lstrlenW(face),&size);
+                SelectObject(dc,prior);
+                if(size.cy>r.bottom-r.top||size.cx>r.right-r.left){
+                    DeleteObject(sample);sample=NULL;
+                }
+            }
             mbStr(dc,r,face,sample?sample:mbp.body,ink,DT_LEFT);
             if(sample)DeleteObject(sample);
         }
