@@ -164,6 +164,24 @@ namespace ShareYPreview {
             look.activeFile=null;RefreshSavedPalettes(true);
             await wait(()=>look.activeFile==first);
             check(look.activeFile==first,"named palette can be recovered after reopening in the opposite mode");
+            // Check the gallery against the native importer's canonical IDs.
+            // The second file belongs only to this test and is removed below.
+            var old=look.work.Copy();
+            int variants=0;
+            foreach(bool day in new[]{true,false}){
+                old.SwitchMode(day?1:2,day);
+                foreach(int id in new[]{1,2,3,4,5,6,12,24}){
+                    old.Set("Theme",id);old.Set("OtherTheme",id);
+                    File.WriteAllText(second,old.Encode());
+                    var tile=new SavedPalette(second);
+                    var imported=ThemeDocument.Parse(await LookRequest(1,old.Encode()));
+                    if(!tile.Matches(imported))throw new Exception($"Saved palette {id} day={day}");
+                    imported.Set("OtherAccent",imported.Get("OtherAccent")^1);
+                    if(tile.Matches(imported))throw new Exception("The opposite accent must still match");
+                    variants++;
+                }
+            }
+            check(variants==16,"legacy theme IDs keep the saved swatch selected on both sides");
         }finally{
             if(File.Exists(first))DeleteNamedTheme(first);
             if(File.Exists(second))DeleteNamedTheme(second);
@@ -171,8 +189,63 @@ namespace ShareYPreview {
             ShowLook();Refresh();
         }
     }
+    private void TestLightPalettes(Action<bool,string> check){
+        int pairs=0;
+        void CheckControls(Palette p){
+            if(Contrast(p.rangeAccent,p.rangeTrack)<3||Contrast(p.rangeAccent,p.paper)<3||
+               Contrast(p.offTrack,p.offThumb)<3||Contrast(p.offHover,p.offThumb)<3||
+               Contrast(p.accent,p.onThumb)<3||Contrast(p.HoverFill(p.accent,p.ink,.15),p.onThumb)<3||
+               p.offTrack==p.disabledTrack||p.rangeAccent==p.disabledFill)
+                throw new Exception($"Switch or slider contrast, {HexColor(p.paper)} / {HexColor(p.accent)}");
+        }
+        for(int id=0;id<themes.Length;id++){
+            Color Tone(int k)=>ColorTranslator.FromHtml(themes[id][k]);
+            CheckControls(new Palette(Tone(1),Tone(2),Tone(3),false,id==14));
+            double previous=0;
+            for(int lift=55;lift<=145;lift+=5){
+                var metrics=InterfaceValues.Default.Copy();metrics.Set("lift",lift);
+                var p=new Palette(Tone(4),Tone(5),Tone(6),true,id==14){Metrics=metrics};
+                TunePalette(p);
+                double frame=Contrast(Color.Black,p.frame),page=Contrast(Color.Black,p.paper),row=Contrast(Color.Black,p.card);
+                if(!(frame<page&&page<row&&row>=previous&&p.TargetSurface==p.card&&p.accent==Tone(6)))
+                    throw new Exception($"Light surface order, palette {id}, lift {lift}");
+                previous=row;
+                if(p.SearchSurface.ToArgb()!=Color.White.ToArgb()||p.SearchEdge(false,false)==p.SearchEdge(false,true)||
+                    Contrast(p.SearchSurface,p.SearchEdge(true,false))<3)
+                    throw new Exception($"Search fill and focus, palette {id}, lift {lift}");
+                foreach(var bg in new[]{p.frame,p.paper,p.card,p.field,p.SearchSurface,p.button,p.active,p.hover,p.AreaHighlight(true),
+                                        p.HoverFill(p.SegmentTrack,p.ink,.14)}){
+                    if(Contrast(bg,p.ink)<4.5||Contrast(bg,p.sub)<4.5)
+                        throw new Exception($"Light caption contrast, palette {id}, lift {lift}, {HexColor(bg)}");
+                }
+                if(Contrast(p.nav,p.navInk)<4.5||Contrast(p.nav,p.navSub)<4.5||Contrast(p.nav,p.accentText)<3||
+                   Contrast(p.active,p.accentText)<4.5||Contrast(p.accent,p.onAccent)<4.5||
+                   Contrast(p.HoverFill(p.accent,p.onAccent,.16),p.onAccent)<4.5)
+                    throw new Exception($"Light controls, palette {id}, lift {lift}");
+                CheckControls(p);
+                pairs++;
+            }
+            for(int dim=80;dim<=120;dim+=2){
+                var metrics=InterfaceValues.Default.Copy();metrics.Set("dim",dim);
+                var p=new Palette(Tone(4),Tone(5),Tone(6),true,id==14){Metrics=metrics};
+                TunePalette(p);
+                if(Contrast(p.nav,p.navSub)<4.5)throw new Exception($"Navigation caption, palette {id}, dim {dim}");
+            }
+        }
+        check(pairs==themes.Length*19,$"{pairs} light palettes and lift values, labels, navigation and controls");
+        CheckControls(new Palette(RGB(0x555555),Color.White,RGB(0x00FF00),false,false));
+        CheckControls(new Palette(Color.White,Color.Black,Color.White,true,false));
+        var dark=new Palette(RGB(0x101114),RGB(0xf2f2f3),RGB(0x9c9fff),false,true);
+        TunePalette(dark);
+        check(dark.frame==RGB(0x121319)&&dark.paper==RGB(0x191a22)&&dark.card==RGB(0x20212b)&&dark.nav==dark.active&&
+            dark.SearchSurface==dark.field&&dark.SearchEdge(true,false)==dark.accent&&dark.SearchEdge(false,false)==dark.line,
+            "unchanged dark Linear surfaces");
+        var reversed=new Palette(RGB(0x202022),Color.White,Color.Red,true,false);
+        check(!reversed.LightPaper&&reversed.TargetSurface==reversed.button,"custom dark background in light slot");
+    }
     private void TestPaletteDialog(Action<bool,string> check,string dir){
         if(!Program.Quiet||catalog.Root!=Path.Combine(Program.Profile,"QA"))throw new InvalidOperationException();
+        TestLightPalettes(check);
         var sample=new Random(345680);
         for(int i=0;i<4096;i++){
             Color paper=RGB(sample.Next(1<<24)),ink=RGB(sample.Next(1<<24)),fixedInk=ReadableInk(paper,ink);

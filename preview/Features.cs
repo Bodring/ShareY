@@ -112,13 +112,13 @@ namespace ShareYPreview {
         Group("Другие действия",features.Commands.Where(f=>LayoutSpec.DefaultQuick.Contains(f.Id)||
             f.Id=="picker"&&!visibleMain.Contains("picker")||f.Id.StartsWith("tool.",StringComparison.Ordinal)));
         string Title(Feature f)=>T(f.Id=="hidpi"?"Область в HiDPI":f.Id=="pdf"?"Страница PDF":f.Caption);
-        void ActionCell(Feature f,int left,int top,int width){
+        void ActionCell(Feature f,int left,int top,int width,bool shared){
             var rect=R(left+5,top+2,width-10,39);
             string name=Title(f);bool enabled=f.Enabled;
             Button("more-"+f.Id,rect,name,()=>{Extra();f.Invoke();},enabled:enabled);
             if(enabled)IconAt(f.Icon,rect.Left+11,top+14);
             int fs=Measure(name,14)+44<=rect.Width?14:13;
-            Label(name,R(rect.Left+36,top,rect.Width-43,43),fs,enabled?c.ink:c.muted);
+            Label(name,R(rect.Left+36,top,rect.Width-43,43),fs,enabled?c.ink:c.muted,rowSize:shared?14:0);
         }
         const int h=43;
 
@@ -131,11 +131,11 @@ namespace ShareYPreview {
                 int left=x+6+i*(w-12)/columns,right=x+6+(i+1)*(w-12)/columns;
                 if(i!=0)Line(left,y+15,left,y+height-9,c.line);
                 var group=groups[i];
-                Label(group.title,R(left+16,y+5,right-left-32,36),13,c.sub);
+                Label(group.title,R(left+16,y+5,right-left-32,36),13,c.sub,rowSize:columns>1?13:0);
                 for(int j=0;j<group.items.Length;j++){
                     int at=y+40+j*h;
                     if(j!=0)Line(left+16,at,right-16,at,c.line);
-                    ActionCell(group.items[j],left,at,right-left);
+                    ActionCell(group.items[j],left,at,right-left,columns>1);
                 }
             }
             y+=height+14;
@@ -148,7 +148,7 @@ namespace ShareYPreview {
             for(int j=0;j<group.items.Length;j++){
                 int left=x+6+(j%count)*(w-12)/count,at=y+36+j/count*h;
                 if(count>1&&j%count==1)Line(left,at+9,left,at+h-9,c.line);
-                ActionCell(group.items[j],left,at,(w-12)/count);
+                ActionCell(group.items[j],left,at,(w-12)/count,count>1);
             }
             y+=height+8;
         }

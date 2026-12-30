@@ -278,6 +278,7 @@ namespace ShareYPreview {
                         if(i>=columns){xButton=0;yButton+=h+gap;}
                     }else if(compact)w=i==count-1?inside-xButton:needs[i]+(space-needs.Sum())/count;
                     actions[i].Bounds=R(xButton,yButton,Math.Max(1,w),h);
+                    actions[i].ActionRow=!stacked||w<inside;
                     xButton+=w+gap;
                 }
                 // Keep actions fixed whenever at least one full line fits.

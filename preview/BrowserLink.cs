@@ -235,8 +235,8 @@ namespace ShareYPreview {
         int locate=Math.Max(152,Measure(T("Указать браузер"),14)+50);
         int refresh=Math.Max(123,Measure(T("Обновить"),14)+50);
         y+=5;
-        Command("detect",R(x,y,Math.Min(w-locate-8,refresh),36),"refresh","Обновить",DetectBrowsers,!browserBusy);
-        Command("browser-file",R(x+w-locate,y,locate,36),"open-folder","Указать браузер",ChooseBrowser,!browserBusy);
+        Command("detect",R(x,y,Math.Min(w-locate-8,refresh),36),"refresh","Обновить",DetectBrowsers,!browserBusy,rowSize:14);
+        Command("browser-file",R(x+w-locate,y,locate,36),"open-folder","Указать браузер",ChooseBrowser,!browserBusy,rowSize:14);
         return y+50;
     }
     private static string BrowserState(string result)=>result=="Empty"||result=="Current"||result=="Conflict"||result=="Moved"?result:"Error";

@@ -156,8 +156,25 @@ namespace ShareYPreview {
                 await TestDesktop(Check,Say,Snap,Key,Until,dir);Say("DONE");return;
             }
             var frameRequest=Environment.GetEnvironmentVariable("SHAREY_QA_FRAMES");
-            if(!string.IsNullOrEmpty(frameRequest)){
-                await TestFrames(frameRequest,Check,Say,Snap,Until);Say("DONE");return;
+            var languageRequest=Environment.GetEnvironmentVariable("SHAREY_QA_LANGUAGES");
+            if(!string.IsNullOrEmpty(frameRequest)||!string.IsNullOrEmpty(languageRequest)){
+                var requested=Environment.GetEnvironmentVariable("SHAREY_QA_FRAME_MODE");
+                int target=string.Equals(requested,"Light",StringComparison.OrdinalIgnoreCase)?1:
+                    string.Equals(requested,"Dark",StringComparison.OrdinalIgnoreCase)?2:-1,prior=Value("Mode");
+                bool change=target>=0&&prior!=target;
+                try{
+                    if(change){Apply(("Mode",target));await Until(()=>Value("Mode")==target&&c.light==(target==1));Refresh();}
+                    void VisualFrame(string name){
+                        if(target>=0&&c.light!=(target==1))throw new InvalidDataException("Unexpected colour mode on "+name);
+                        Snap(name);
+                    }
+                    Say("Visual check "+(c.light?"Light":"Dark"));
+                    if(!string.IsNullOrEmpty(frameRequest))await TestFrames(frameRequest,Check,Say,VisualFrame,Until);
+                    else await TestLocales(Check,Say,VisualFrame,Key,Until,dir);
+                }finally{
+                    if(change){Apply(("Mode",prior));await Until(()=>Value("Mode")==prior);}
+                }
+                Say("DONE");return;
             }
             if(Environment.GetEnvironmentVariable("SHAREY_QA_CATALOG")=="1"){
                 await Task.Run(()=>{TestCatalog(Check,Say);TestGalleryScale(Check,Say);});Say("DONE");return;
@@ -173,9 +190,6 @@ namespace ShareYPreview {
                 Check(Program.ReservedStack>=4L*1024*1024,"native STA stack reserve covers the standalone editor budget");
                 Say("Tray stack reserve="+Program.ReservedStack+", 64 queued 128 KiB images allocated="+Program.ProbeAllocated);
                 await TestMemoryImage(Check,Say,Snap,Click,Until);Say("DONE");return;
-            }
-            if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SHAREY_QA_LANGUAGES"))){
-                await TestLocales(Check,Say,Snap,Key,Until,dir);Say("DONE");return;
             }
             if(Environment.GetEnvironmentVariable("SHAREY_QA_ACCESS_PROBE")=="1"){
                 Size=new Size(Px(1110),Px(790));Navigate("gallery");Refresh();await Until(()=>!refreshActive&&pendingPictures.Count==0);

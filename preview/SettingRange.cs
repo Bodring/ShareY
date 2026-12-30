@@ -131,7 +131,7 @@ namespace ShareYPreview {
         var edit=new NumberInput{Id=id,Page=page,Range=range,Context=NumberContext(range),
             Text=range.Current.ToString(),TextAlign=HorizontalAlignment.Center,Font=font,MaxLength=16,
             Warning=label+" · "+limits,AccessibleName=label,AccessibleDescription=limits};
-        var frame=new DesktopField(c,edit){Bounds=bounds};
+        var frame=new DesktopField(c,edit,capitals:true){Bounds=bounds};
         ClipCorners(frame,ui.ControlRadius(scale));
         numberInput=edit;
         ClientSizeChanged+=CloseOnResize;
@@ -171,8 +171,8 @@ namespace ShareYPreview {
             Register(key,hit,T(name)+" · "+value+unit,()=>EditNumber(id,range,unit));
             spots[spots.Count-1].range=range;
             int at=track.X+(int)Math.Round(sw*(value-(double)lo)/(hi-lo));
-            Box(track,2,Blend(c.ink,c.paper,.78));Box(R(track.X,track.Y,at-track.X,4),2,c.accent);
-            Box(R(at-7,track.Y-5,14,14),7,c.accent);
+            Box(track,2,c.rangeTrack);Box(R(track.X,track.Y,at-track.X,4),2,c.rangeAccent);
+            Box(R(at-7,track.Y-5,14,14),7,c.rangeAccent);
             Box(R(at-3,track.Y-1,6,6),3,c.paper);
         }
         var field=R(end-bw,y+28-InputHeight/2,bw,InputHeight);

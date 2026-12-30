@@ -10,7 +10,7 @@ namespace ShareYPreview {
         internal string id,name;
         internal Rectangle r;
         internal Action action;
-        internal bool body,enabled,section;
+        internal bool body,enabled,section,accentFill;
         internal int? curvePixels;
         internal Rectangle segmentPixels;
         internal MediaFile media,export;
@@ -105,11 +105,11 @@ namespace ShareYPreview {
         statusRect=area;
         int left=area.Left+16,mid=area.Top+area.Height/2;
         Box(R(area.X-1,area.Y+2,w+2,h+1),11,Color.FromArgb(c.light?18:42,0,0,0));
-        Box(area,10,c.light?c.frame:Blend(c.card,c.ink,.055),warning?c.accent:Blend(c.card,c.ink,.17));
+        Box(area,10,c.light?c.card:Blend(c.card,c.ink,.055),warning?c.accent:Blend(c.card,c.ink,.17));
         if(notice!=""&&statusSwatch.HasValue){
             Box(R(left,mid-6,13,13),4,statusSwatch.Value,Blend(c.frame,c.ink,.35));left+=21;
         }else if(warning){
-            Label("!",R(left,area.Top,12,area.Height),15,c.accent,true,1);left+=19;
+            Label("!",R(left,area.Top,12,area.Height),15,c.accentText,true,1);left+=19;
         }
         var caption=R(left,area.Top,room,area.Height);
         if(cut==0)Label(text,caption,13,c.ink);
@@ -117,42 +117,48 @@ namespace ShareYPreview {
         if(canUndo){
             var link=R(area.Right-extra-5,mid-16,extra,32);
             Button("undo-choice",link,undo,UndoPreference,c.active);
-            Label(undo,link,13,c.accent,false,1);
+            Label(undo,link,13,c.accentText,false,1);
         }
     }
     private void Register(string id,Rectangle r,string name,Action action,bool enabled=true){
         spots.Add(new Spot{id=id,r=r,name=name=="•••"?T("Ещё"):name,action=action,body=body,enabled=enabled});
     }
-    private void Button(string id,Rectangle r,string name,Action action,Color? fill=null,Color? line=null,bool enabled=true,Rectangle? track=null){
+    // Return the painted background so text can follow pressed and hover
+    // states without duplicating the tint calculation.
+    private Color Button(string id,Rectangle r,string name,Action action,Color? fill=null,Color? line=null,bool enabled=true,Rectangle? track=null,bool tintHover=true){
         Register(id,r,name,action,enabled);
         int radius=track.HasValue?ui.ItemRadius(scale):CurvePixels(r,fill==c.card&&Tuned?10:9);
         var spot=spots[spots.Count-1];
+        spot.accentFill=fill==c.accent;
         if(track.HasValue)spot.segmentPixels=SegmentPixels(track.Value,r,scale);
         var box=track.HasValue?spot.segmentPixels:D(r);
         radius=ui.ButtonRadius(box.Width,box.Height,radius);
         spot.curvePixels=radius;
         bool over=hoverId==id&&enabled;
+        Color color=fill??(track.HasValue?c.SegmentTrack:c.frame);
         if((fill.HasValue||over)&&Painting(r)){
-            Color color=fill??c.frame;
-            if(over)color=Blend(color,c.ink,pressed==id?.14:.07);
+            if(over&&tintHover)color=c.HoverFill(color,c.ink,pressed==id?.14:.07);
             if(!enabled)color=Blend(color,c.paper,.55);
             PaintBox(box,radius,color,line);
         }
+        return color;
     }
-    private void Command(string id,Rectangle r,string icon,string text,Action action,bool enabled=true,bool primary=false,bool dropdown=false,int size=14){
+    private void Command(string id,Rectangle r,string icon,string text,Action action,bool enabled=true,bool primary=false,bool dropdown=false,int size=0,int rowSize=0){
+        // A narrow label may shrink, but the shared row font stays fixed.
+        if(size==0)size=rowSize>0?rowSize:14;
         string title=T(text);
         bool opened=id=="extra"&&captureMore;
         Button(id,r,title+(id=="extra"?" · "+T(opened?"Свернуть":"Развернуть"):""),action,
-            primary?c.accent:opened?c.active:c.button,primary?c.accent:Blend(c.button,c.ink,.08),enabled);
+            primary?c.accent:opened?c.active:c.button,primary?c.accent:c.LightPaper?c.line:Blend(c.button,c.ink,.08),enabled);
         int gap=icon!=null?Math.Max(18,14+IconDistance+(IconSize(16)-16)/2):0,extra=dropdown?18:0;
         if(Measure(title,size,false,"action")>r.Width-gap-extra-8)size=Math.Max(12,size-1);
         int len=Math.Min(r.Width-8,Measure(title,size,false,"action")+gap+extra+3);
         int x=r.X+(r.Width-len)/2;
-        if(icon!=null){IconAt(icon,x,r.Y+(r.Height-16)/2);if(!enabled)Fill(R(x,r.Y+(r.Height-16)/2,16,16),Color.FromArgb(160,c.card));}
-        Label(title,R(x+gap,r.Y,len-gap-extra+2,r.Height),size,enabled?(primary?c.onAccent:c.ink):c.muted,role:"action");
+        if(icon!=null)IconAt(icon,x,r.Y+(r.Height-16)/2,disabled:!enabled);
+        Label(title,R(x+gap,r.Y,len-gap-extra+2,r.Height),size,enabled?(primary?c.onAccent:c.ink):c.muted,role:"action",rowSize:rowSize);
         if(dropdown)Arrow(x+len-6,r.Y+r.Height/2,opened);
     }
-    private void Switch(int x,int y,bool on)=>PaintSwitch(canvas,c,scale,Px(x+16),Px(y),on);
+    private void Switch(int x,int y,bool on,bool locked=false)=>PaintSwitch(canvas,c,scale,Px(x+16),Px(y),on,locked:locked);
     private Spot At(Point p){
         // Most input events hit a control near the end of the paint list.
         // No selector allocation or full forward scan on every mouse move.
@@ -638,8 +644,9 @@ namespace ShareYPreview {
             }
         }
         public override string Name{get=>Current?.name??"";set{}}
-        public override string DefaultAction=>host.T("Открыть");
-        public override AccessibleRole Role=>Current?.media!=null?AccessibleRole.ListItem:id=="timeline"||id=="gallery-zoom"?AccessibleRole.Slider:AccessibleRole.PushButton;
+        private bool IsRecordingFormat=>id=="rec-MP4"||id=="rec-GIF";
+        public override string DefaultAction=>host.T(IsRecordingFormat?"Выбрать":"Открыть");
+        public override AccessibleRole Role=>IsRecordingFormat?AccessibleRole.RadioButton:Current?.media!=null?AccessibleRole.ListItem:id=="timeline"||id=="gallery-zoom"?AccessibleRole.Slider:AccessibleRole.PushButton;
         public override AccessibleObject Parent=>host.AccessibilityObject;
         public override Rectangle Bounds=>Current==null?Rectangle.Empty:host.RectangleToScreen(host.D(Current.r));
         public override AccessibleStates State{
@@ -648,6 +655,7 @@ namespace ShareYPreview {
                 var st=s.enabled?AccessibleStates.Focusable:AccessibleStates.Unavailable;
                 var visible=s.section?host.sectionArea:host.content;if((s.body||s.section)&&!visible.IntersectsWith(s.r))st|=AccessibleStates.Offscreen;
                 if(host.focusId==id)st|=AccessibleStates.Focused;
+                if(IsRecordingFormat&&(id=="rec-GIF")==host.movieGif)st|=AccessibleStates.Checked;
                 if(s.media!=null){
                     st|=AccessibleStates.Selectable|AccessibleStates.MultiSelectable;
                     if(host.selectedFiles.Contains(s.media.Id))st|=AccessibleStates.Selected;

@@ -91,9 +91,9 @@ namespace ShareYPreview {
             const string remove="Снять назначение",restore="Вернуть стандартное";
             int half=(Span-Gap)/2;
             bool stack=Math.Max(ActionWidth(remove),ActionWidth(restore))>half;
-            ButtonAt(remove,Pad,y,stack?Span:half,()=>Set(0));
+            ButtonAt(remove,Pad,y,stack?Span:half,()=>Set(0)).ActionRow=!stack;
             if(stack)y+=FieldH+Gap;
-            ButtonAt(restore,stack?Pad:width-Pad-half,y,stack?Span:half,()=>Set(keyActions[slot].standard));
+            ButtonAt(restore,stack?Pad:width-Pad-half,y,stack?Span:half,()=>Set(keyActions[slot].standard)).ActionRow=!stack;
             ok=Footer(y+FieldH+FooterGap);
             Set(host.Value(keyActions[slot].key));
             Shown+=(s,e)=>entry.Focus();

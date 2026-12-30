@@ -53,7 +53,7 @@ namespace ShareYPreview {
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
             bool focus=Focused&&ShowFocusCues;
-            labels.Print(g,Text,Font,R(0,0,S(21),Height),focus?palette.accent:palette.sub,0,true);
+            labels.Print(g,Text,Font,R(0,0,S(21),Height),focus?palette.accentText:palette.sub,0,true);
             labels.Print(g,Part.ToString(),Font,R(Width-S(43),0,S(43),Height),Enabled?palette.ink:palette.muted,2,true);
             int half=Math.Max(2,S(3)),mid=Height/2;
             var track=R(S(32),mid-half,Length+1,half*2);

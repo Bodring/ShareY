@@ -12,8 +12,15 @@ static SIZE pvTimerText(HDC dc,LPCWSTR text,HFONT font){
 static void pvTimerLabel(HDC dc,RECT box,LPCWSTR text,HFONT font,COLORREF color){
     HGDIOBJ old=SelectObject(dc,font);
     SetTextColor(dc,color);
-    box=captionAxis(dc,box,text);
-    DrawTextW(dc,text,-1,&box,DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_NOPREFIX);
+    // The measured advance excludes a possible pixel of glyph overhang.
+    InflateRect(&box,1,0);
+    int baseline=0;
+    if(*text>=L'0'&&*text<=L'9'){
+        // Keep the unit's fallback font in the measurement for every tick.
+        LPCWSTR sample=currentLanguage==0?L"0 с":currentLanguage==5?L"0 秒":L"0 s";
+        baseline=captionGroup(dc,box.bottom-box.top,&sample,1);
+    }
+    captionDraw(dc,box,text,DT_CENTER,baseline);
     SelectObject(dc,old);
 }
 static SIZE pvTimerDraw(HDC dc,int dpi,BOOL paint){

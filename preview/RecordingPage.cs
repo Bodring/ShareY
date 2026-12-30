@@ -39,14 +39,14 @@ namespace ShareYPreview {
         if(!saving){
             int count=live?recordGif?2:3:1,width=Math.Min(177,(w-32-10*(count-1))/count),a=x+(w-width*count-10*(count-1))/2;
             if(live&&!recordGif){
-                Command("pause",R(a,y+175,width,40),null,paused?"Продолжить":"Пауза",()=>Program.Send(Op.Pause),!pausePending);
+                Command("pause",R(a,y+175,width,40),null,paused?"Продолжить":"Пауза",()=>Program.Send(Op.Pause),!pausePending,rowSize:14);
                 a+=width+10;
             }
             if(live){
-                Command("stop",R(a,y+175,width,40),"record-stop","Завершить",()=>Program.Send(Op.Stop),!pausePending,true);
+                Command("stop",R(a,y+175,width,40),"record-stop","Завершить",()=>Program.Send(Op.Stop),!pausePending,true,rowSize:14);
                 a+=width+10;
             }
-            Command("discard",R(a,y+175,width,40),null,live?"Удалить запись":"Отмена",()=>Program.Send(Op.Discard),!pausePending);
+            Command("discard",R(a,y+175,width,40),null,live?"Удалить запись":"Отмена",()=>Program.Send(Op.Discard),!pausePending,rowSize:live?14:0);
         }
         return panel.Bottom+32;
     }
@@ -54,14 +54,15 @@ namespace ShareYPreview {
         if(recording)return LiveRecording(x,top,w);
         bool stack=w<588;
         int y=top+(wide?25:thin?12:17),right=x+w;
-        Heading(x,y,w-(stack?0:343),"Запись экрана");
-        if(stack)y+=49;
+        int dw=Math.Min(w,DelayWidth(14,true));
+        int move=DelayHeader(x,y,w,stack?0:w-dw-186,"Запись экрана");
+        y+=move;
         string delay=VideoValue("RecordDelay");
-        var timer=R(stack?x:right-337,y,157,35);
+        var timer=R(move>0?x:right-180-dw,y,dw,35);
         Button("RecordDelay",timer,delay,()=>VideoMenu("RecordDelay"));
-        IconAt("time",timer.X+4,y+9);Label(delay,R(timer.X+26,y,110,35),14,c.ink);
-        Arrow(timer.X+141,y+18);
-        RecordFormat(R(right-164,y,164,36),true);
+        DelayContent(timer,delay,14,true);
+        if(dw+180>w)y+=49;
+        RecordFormat(R(right-164,y,164,36));
         y+=stack?49:54;
         int baseHeight=stack?58:wide?76:66;
         int optionHeight=PairHeight(baseHeight,stack?13:15,stack?12:13),grow=optionHeight-baseHeight;
@@ -73,7 +74,7 @@ namespace ShareYPreview {
         using(var outline=ContentPath(main,14))canvas.SetClip(outline,CombineMode.Intersect);
         DrawRecordScreen(R(x,y,artWidth,artHeight));
         int left=stack?x:x+artWidth,by=stack?y+artHeight:y,bw=right-left;
-        Fill(R(left,by,bw,y+boxHeight-by),c.button);
+        Fill(R(left,by,bw,y+boxHeight-by),c.TargetSurface);
         var screen=ActiveScreen;bool manual=snapshotDisplay!=null&&!wholeScreen;
         string size=screen==null||displayLost?"":Resolution(screen);
         string areaText=manual?RegionSize(snapshotBounds.Size,recordRegion):T("Выделить на экране");
@@ -91,7 +92,7 @@ namespace ShareYPreview {
             if(string.IsNullOrEmpty(info))Label(title,text,stack?13:15,c.ink,true);
             else TextPair(text,title,info,stack?13:15,stack?12:13);
             int cx=r.Right-(stack?18:25);
-            Dot(cx-8,mid-8,16,on?c.accent:c.muted);Dot(cx-(on?3:7),mid-(on?3:7),on?6:14,on?c.onAccent:c.button);
+            Dot(cx-8,mid-8,16,on?c.accent:c.muted);Dot(cx-(on?3:7),mid-(on?3:7),on?6:14,on?c.onAccent:c.TargetSurface);
         }
         var action=R(left+16,y+boxHeight-57,bw-32,42);
         string start=T(wholeScreen||manual?"Начать запись":"Выделить область");

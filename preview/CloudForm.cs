@@ -104,6 +104,7 @@ namespace ShareYPreview {
             help=Note();status=Note();secretHint=Note();
             secretHint.Text=L("Оставьте пустым, чтобы сохранить прежний");
             browse=Action("Обзор…",3);test=Action("Проверить",4);cancel=Action("Отмена",5);save=Action("Сохранить",6);
+            test.ActionRow=true;
             save.BackColor=palette.accent;save.ForeColor=palette.onAccent;
             browse.Click+=(s,e)=>Browse();
             test.Click+=(s,e)=>Submit(false);save.Click+=(s,e)=>Submit(true);
@@ -182,7 +183,7 @@ namespace ShareYPreview {
         private void SetStatus(string text,TextBox field=null,bool error=false){
             problem=field;
             status.Text=text;status.AccessibleName=text;
-            status.ForeColor=error?palette.accent:palette.sub;
+            status.ForeColor=error?palette.accentText:palette.sub;
             Arrange();
             if(field!=null){field.Focus();field.SelectAll();}
             if(field!=null||text!=DefaultStatus)Reveal(status);

@@ -40,9 +40,10 @@ static int pvTrayLayout(MenuLayer *p){
         p->highlight=GetSysColor(COLOR_HIGHLIGHT);
     }else{
         SurfaceStyle s=surfaceStyle(&cfg);
-        PvPanelColors c=pvPanelColors(s.bg,s.fg,s.fill,s.accent,pvTrayMetric(pvUI_lift));
+        BOOL custom=cfg.theme.side[s.light].surface!=0;
+        PvPanelColors c=pvPanelTheme(s.bg,s.fg,s.fill,s.accent,pvTrayMetric(pvUI_lift),s.light,custom);
         BOOL linear=c.ink!=s.fg;
-        if(c.paper==s.bg){
+        if(!custom&&!c.resolved){
             c.paper=pvPanelBlend(s.bg,s.fg,450);
             c.card=pvTrayAdjust(pvPanelBlend(s.bg,s.fg,800),c.paper,s.fg,pvTrayMetric(pvUI_lift));
         }

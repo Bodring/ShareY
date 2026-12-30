@@ -21,6 +21,7 @@ static struct {
     HWND timerWindow;
     WCHAR help[64];
     HFONT body,symbol,bold;
+    int digitMid;
     MbFace *faces;
     DWORD *plane;
     double hue,sat,val,cachedHue;
@@ -120,7 +121,7 @@ static void mbForgetFonts(void){
     if(mbp.body)DeleteObject(mbp.body);
     if(mbp.bold)DeleteObject(mbp.bold);
     if(mbp.symbol)DeleteObject(mbp.symbol);
-    mbp.body=mbp.bold=mbp.symbol=NULL;
+    mbp.body=mbp.bold=mbp.symbol=NULL;mbp.digitMid=0;
 }
 static void mbClearHelp(HWND w){
     if(mbp.timerWindow){KillTimer(mbp.timerWindow,MBP_TOOLTIP);mbp.timerWindow=NULL;}

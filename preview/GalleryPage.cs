@@ -71,11 +71,13 @@ namespace ShareYPreview {
             }
         }
         var mode=R(right-84,y,84,36);
-        SegmentGroup(mode,c.frame);
+        SegmentGroup(mode,c.SegmentTrack);
         for(int i=0;i<2;i++){
             bool list=i!=0;
             var r=SegmentRect(mode,i,2);
-            Button(list?"gallery-list":"gallery-grid",r,T(list?"Список":"Сетка"),()=>ChangeView(list,galleryZoom),galleryList==list?c.line:(Color?)null,track:mode);
+            var chosen=galleryList==list;
+            Button(list?"gallery-list":"gallery-grid",r,T(list?"Список":"Сетка"),()=>ChangeView(list,galleryZoom),
+                chosen?(c.LightPaper?c.SegmentChoice:c.line):(Color?)null,chosen&&c.LightPaper?c.line:(Color?)null,track:mode);
             int a=r.X+12,b=r.Y+7;
             var ink=galleryList==list?c.ink:c.sub;
             if(!list)for(int k=0;k<4;k++)Box(R(a+8*(k%2),b+8*(k/2),6,6),1,ink);
@@ -86,14 +88,17 @@ namespace ShareYPreview {
         zoomRect=R(right-176,y+4,80,28);
         Register("gallery-zoom",zoomRect,T("Размер миниатюр")+" · "+(galleryZoom+1)+"/4",()=>ChangeView(galleryList,(galleryZoom+1)%4));
         int mid=y+18,knob=zoomRect.X+6+(int)Math.Round(68*galleryZoom/3.0);
-        Box(R(zoomRect.X+5,mid-2,70,4),2,Blend(c.ink,c.paper,.77));
-        Box(R(zoomRect.X+5,mid-2,knob-zoomRect.X-4,4),2,c.accent);
-        Box(R(knob-7,mid-7,15,15),8,c.frame,c.accent);
-        Box(R(knob-4,mid-4,9,9),5,c.accent);
+        Box(R(zoomRect.X+5,mid-2,70,4),2,c.rangeTrack);
+        Box(R(zoomRect.X+5,mid-2,knob-zoomRect.X-4,4),2,c.rangeAccent);
+        Box(R(knob-7,mid-7,15,15),8,c.paper,c.rangeAccent);
+        Box(R(knob-4,mid-4,9,9),5,c.rangeAccent);
         int tabs=y+(wide?51:thin?41:48),line=tabs+(thin?39:48);
         Line(x,line,right,line,c.line);
         int leftTab=x;
-        int filtersAt=wrap?line+4:tabs+5;
+        // Share the full tab line for text so fractional DPI rounds both
+        // baselines identically. Keep each filter's 36-unit hit area.
+        int filterTop=wrap?line+4:tabs,filterHeight=wrap?36:line-tabs;
+        int filterMid=filterTop+filterHeight/2,filtersAt=filterMid-18;
         int rightTabs=wrap?right:right-301;
         for(int i=0;i<3;i++){
             int tab=i;
@@ -107,18 +112,18 @@ namespace ShareYPreview {
             Register(id,r,label,()=>{if(tab==2)AlbumMenu(id);else SetBucket(tab-1);});
             bool drop=dropBucket==id;
             if(drop)Box(Rectangle.Inflate(R(r.X,r.Y+5,r.Width,r.Height-10),5,0),8,c.active,c.accent);
-            Label(label,r,size,drop?c.accent:active?c.ink:hoverId==id?c.accent:c.sub,active);
+            Label(label,r,size,drop?c.accentText:active?c.ink:hoverId==id?c.accentText:c.sub,active,rowSize:size);
             if(active)Fill(R(leftTab,line-1,width,2),c.accent);
             leftTab+=width+gap;
         }
         var more=R(right-29,filtersAt,29,36);
         Button("gallery-more",more,T("Ещё"),MoreGallery);
-        Label("•••",more,12,c.sub,false,1);
+        for(int i=-1;i<=1;i++)Dot(more.X+13+i*7,filterMid-2,4,c.sub);
         var order=R(right-59,filtersAt,29,36);
         Button("gallery-order",order,T(filter.Oldest?"Сначала старые":"Сначала новые")+" · "+T(filter.ByApp?"По приложению из имени файла":"По датам"),GalleryOrderMenu,filter.ByApp?c.active:(Color?)null);
-        int ox=order.Left+7,oy=order.Top+13;
+        int ox=order.Left+7,oy=filterMid-4;
         for(int i=0;i<3;i++)Line(ox,oy+i*4,ox+(filter.Oldest?3+2*i:7-2*i),oy+i*4,c.sub,1.3f);
-        Line(ox+11,oy-2,ox+11,oy+9,c.sub,1.4f);Arrow(ox+11,filter.Oldest?oy:oy+7,filter.Oldest);
+        Line(ox+11,oy-2,ox+11,oy+10,c.sub,1.4f);Arrow(ox+11,filter.Oldest?oy:oy+8,filter.Oldest);
         void Drop(string id,int a,int width,string name,Action action,bool on){
             var r=R(a,filtersAt,width,36);
             Button(id,r,name,action);
@@ -128,8 +133,8 @@ namespace ShareYPreview {
                 var day=filter.Start!=default?filter.Start:gallery.Days.Count==0?DateTime.Today:gallery.Days[gallery.GroupAt(scroll)].Date;
                 visible=day.ToString(filter.DayOnly?"d":filter.YearOnly?"yyyy":"MMM yyyy",Locale);
             }
-            Label(visible,R(a+1,filtersAt,width-20,36),size,on?c.accent:c.ink,false,id=="gallery-month"&&wrap?0:2);
-            Arrow(r.Right-8,filtersAt+18);
+            Label(visible,R(a+1,filterTop,width-20,filterHeight),size,on?c.accentText:c.ink,false,id=="gallery-month"&&wrap?0:2,rowSize:size);
+            Arrow(r.Right-8,filterMid);
         }
         int typeWidth=90;
         foreach(var kind in kindLabels)typeWidth=Math.Max(typeWidth,Measure(T(kind),thin?13:14)+22);
@@ -158,9 +163,9 @@ namespace ShareYPreview {
                 int controls=filter.Bucket>0?168:lookup?Math.Min(230,w/2):0;
                 int reset=filter.Constrained?113:0;
                 Label(caption+"  ·  "+GalleryCount(gallery.Results.Count),R(x,row,w-reset-controls-8,34),15,c.ink,true);
-                if(reset>0)Command("gallery-reset",R(right-reset,row,reset,34),null,"Сбросить",ResetFilters);
-                if(lookup)Command("gallery-ocr",R(right-reset-controls,row,controls-8,34),"copy-text","Искать внутри снимков",SearchInside,primary:filter.Hits!=null,size:13);
-                else if(controls>0)Command("album-edit",R(right-reset-controls,row,159,34),null,"Подборка",EditAlbumMenu,dropdown:true);
+                if(reset>0)Command("gallery-reset",R(right-reset,row,reset,34),null,"Сбросить",ResetFilters,rowSize:controls>0?14:0);
+                if(lookup)Command("gallery-ocr",R(right-reset-controls,row,controls-8,34),"copy-text","Искать внутри снимков",SearchInside,primary:filter.Hits!=null,size:13,rowSize:reset>0?14:0);
+                else if(controls>0)Command("album-edit",R(right-reset-controls,row,159,34),null,"Подборка",EditAlbumMenu,dropdown:true,rowSize:reset>0?14:0);
             }
             bodyTop+=43;
         }

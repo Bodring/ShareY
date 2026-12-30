@@ -714,7 +714,7 @@ static void recordCommandAt(UINT cmd,const CaptureDisplay *display,const RECT *p
     hideForRecording();
     rec.gif=cmd==113;
     if(preset)rec.target=*display;
-    recSnapshot();rec.pick=surfaceStyle(&cfg);
+    recSnapshot();rec.pick=detachedSurfaceStyle(&cfg);
     recOpenWindow(desktop,preset);
 }
 static void recordCommand(UINT cmd){recordCommandAt(cmd,NULL,NULL);}

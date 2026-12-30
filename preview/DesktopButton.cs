@@ -35,8 +35,15 @@ namespace ShareYPreview {
     private sealed class DesktopField : Panel {
         private readonly Palette palette;
         private readonly Control editor;
-        internal DesktopField(Palette colors,Control input){
+        private readonly bool actionRow,capitals;
+        private int measuredHeight=int.MinValue,editorTop;
+        private int rowShift;
+        internal int RowShift {
+            set{if(rowShift!=value){rowShift=value;PlaceEditor();}}
+        }
+        internal DesktopField(Palette colors,Control input,bool actionRow=false,bool capitals=false){
             palette=colors;editor=input;
+            this.actionRow=actionRow;this.capitals=capitals;
             SetStyle(ControlStyles.UserPaint|ControlStyles.DoubleBuffer|ControlStyles.AllPaintingInWmPaint|ControlStyles.ResizeRedraw,true);
             TabStop=false;BackColor=colors.field;ForeColor=colors.ink;
             input.BackColor=colors.field;input.ForeColor=colors.ink;
@@ -48,14 +55,32 @@ namespace ShareYPreview {
                 }
             }
             input.GotFocus+=(s,e)=>Invalidate();input.LostFocus+=(s,e)=>Invalidate();
-            input.FontChanged+=(s,e)=>PlaceEditor();
+            input.FontChanged+=(s,e)=>{measuredHeight=int.MinValue;PlaceEditor();};
             Controls.Add(input);PlaceEditor();
         }
         protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);editor.Focus();}
+        protected override void OnHandleCreated(EventArgs e){
+            base.OnHandleCreated(e);measuredHeight=int.MinValue;PlaceEditor();
+        }
         private void PlaceEditor(){
             if(editor==null)return;
             int pad=Math.Max(4,(int)Math.Round(10*palette.Zoom*palette.Metrics.Density));
-            editor.SetBounds(pad,(ClientSize.Height-editor.Height)/2,Math.Max(1,ClientSize.Width-pad*2),editor.Height);
+            int free=ClientSize.Height-editor.Height;
+            if(free!=measuredHeight){
+                measuredHeight=free;editorTop=free/2;
+                // Borderless EDIT starts drawing at its own top. Align that
+                // line without changing the native selection, caret or IME.
+                if(IsHandleCreated&&free>1&&(actionRow||editor is TextBox box&&!box.Multiline&&!box.UseSystemPasswordChar)){
+                    using var g=CreateGraphics();
+                    using var metrics=new DesktopText();
+                    int ascent=metrics.Ascent(g,editor.Font);
+                    var face=actionRow?palette.ActionFace??editor.Font:editor.Font;
+                    int baseline=metrics.Baseline(g,face,ClientSize.Height,rowCase:capitals?RowCase.Capitals:RowCase.Mixed);
+                    if(ascent>0&&baseline>0)editorTop=baseline-ascent;
+                }
+            }
+            int top=free>1?Math.Max(1,Math.Min(free-1,editorTop+rowShift)):editorTop;
+            editor.SetBounds(pad,top,Math.Max(1,ClientSize.Width-pad*2),editor.Height);
         }
         protected override void OnSizeChanged(EventArgs e){base.OnSizeChanged(e);PlaceEditor();}
         protected override void OnPaint(PaintEventArgs e){
@@ -78,14 +103,63 @@ namespace ShareYPreview {
         private readonly DesktopText renderer=new DesktopText();
         protected override void OnFontChanged(EventArgs e){
             renderer?.ResetFonts();
+            fitted?.Dispose();fitted=null;fitWidth=-1;
             base.OnFontChanged(e);
         }
         protected override void Dispose(bool disposing){
-            if(disposing)renderer.Dispose();
+            if(disposing){renderer.Dispose();fitted?.Dispose();fitted=null;}
             base.Dispose(disposing);
         }
         private bool over,down;
         internal bool DropList;
+        internal bool ActionRow;
+        internal bool NumericRow;
+        private int rowShift;
+        internal int RowShift {
+            set{if(rowShift!=value){rowShift=value;Invalidate();}}
+        }
+        // At layout time move the entire row one pixel only when that
+        // reduces its worst error. Never move an individual caption.
+        internal static int BalanceRow(params double[] offsets){
+            double min=offsets[0],max=min;
+            foreach(double y in offsets){min=Math.Min(min,y);max=Math.Max(max,y);}
+            return min < -1&&min+max < -1?1:0;
+        }
+        private bool HanCaption {
+            get{
+                if(!NumericRow)foreach(char ch in Text)if(ch>=0x3400&&ch<=0x9fff)return true;
+                return false;
+            }
+        }
+        internal double RowOffset(Graphics g,string sample=null)=>renderer.RowOffset(g,fitted??Font,sample??Text,
+            Height,NumericRow?RowCase.Mixed:RowCase.Normal,HanCaption,Segment&&fitted!=null?fitted:Font);
+        // A narrow viewer may have less room than the largest configured
+        // type. Keep the control's own font and accessibility text intact.
+        private Font fitted;
+        private int fitWidth=-1,fitHeight;
+        private double fitZoom;
+        private string fitText;
+        internal void FitCaption(Graphics g,string sample,int width){
+            if(g==null||width<1)return;
+            double tracking=palette.Metrics["tracking"]*Zoom;
+            if(fitHeight==Height&&fitWidth==width&&fitText==sample&&fitZoom==Zoom&&renderer.Tracking==tracking)return;
+            fitText=sample;fitWidth=width;fitHeight=Height;fitZoom=Zoom;
+            if(fitted!=null){renderer.ResetFonts();fitted.Dispose();fitted=null;}
+            renderer.Tracking=tracking;
+            int pixels=(int)Font.Size;
+            while(pixels>8){
+                int need=renderer.Width(g,sample,fitted??Font);
+                // The inset track reduces the height available to all three
+                // segments. Fit their shared sample against both dimensions.
+                if(need<=width){
+                    if(!Segment||renderer.Baseline(g,fitted??Font,Height)>=0)break;
+                    pixels--;
+                }else pixels=Math.Max(8,Math.Min(pixels-1,(int)Math.Ceiling((double)pixels*width/need)));
+                if(fitted!=null){renderer.ResetFonts();fitted.Dispose();fitted=null;}
+                fitted=new Font(Font.FontFamily,pixels,Font.Style,GraphicsUnit.Pixel);
+            }
+            Invalidate();
+        }
         private Rectangle segmentTrack;
         private double segmentScale;
         internal bool Segment=>!segmentTrack.IsEmpty;
@@ -98,7 +172,7 @@ namespace ShareYPreview {
             int radius=metrics.ButtonRadius(track.Width,track.Height,metrics.GroupRadius(scale));
             g.SmoothingMode=SmoothingMode.AntiAlias;
             using(var path=Rounded(track,radius))
-            using(var fill=new SolidBrush(colors.frame))
+            using(var fill=new SolidBrush(colors.SegmentTrack))
             using(var edge=colors.OutlinePen(colors.line,zoom)){
                 g.FillPath(fill,path);
                 if(edge!=null)g.DrawPath(edge,path);
@@ -123,11 +197,19 @@ namespace ShareYPreview {
         protected override void OnMouseDown(MouseEventArgs e){down=true;Invalidate();base.OnMouseDown(e);}
         protected override void OnMouseUp(MouseEventArgs e){down=false;Invalidate();base.OnMouseUp(e);}
         protected override void OnPaintBackground(PaintEventArgs e){}
+        private void PrintTitle(Graphics g,Rectangle bounds,Color ink,int align){
+            // A row keeps its baseline as commands change (Play/Pause,
+            // Save/Cancel). Standalone captions retain optical centring.
+            Font row=ActionRow||Segment?(DisplayZoom.HasValue?Font:palette.ActionFace??Font):null;
+            if(Segment&&fitted!=null)row=fitted;
+            renderer.Print(g,Text,fitted??Font,bounds,ink,align,true,row,row!=null&&HanCaption,
+                NumericRow?RowCase.Mixed:RowCase.Normal,rowShift);
+        }
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
             var metrics=palette.Metrics;
             renderer.Tracking=metrics["tracking"]*Zoom;
-            var surface=Segment?palette.frame:Parent?.BackColor??palette.paper;
+            var surface=Segment?palette.SegmentTrack:Parent?.BackColor??palette.paper;
             // Each child owns a rectangular DC. Repaint the same portion of
             // the parent track so the end buttons cannot erase its curved edge.
             if(Segment){
@@ -141,19 +223,21 @@ namespace ShareYPreview {
             bool focus=Focused&&ShowFocusCues;
             var back=Enabled?BackColor:palette.paper;
             var ink=Enabled?ForeColor:palette.muted;
-            if(Enabled&&(over||down))back=Blend(back,ink,down?.16:.075);
+            if(Enabled&&(over||down))back=palette.HoverFill(back,ink,down?.16:.075);
             if(back!=surface||focus||Selected){
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 double scale=ScaleForControls;
                 int radius=metrics.ButtonRadius(w,h,Segment?metrics.ItemRadius(scale):metrics.ControlRadius(scale));
                 using(var outline=Rounded(ClientRectangle,radius)){
                     using(var fill=new SolidBrush(back))g.FillPath(fill,outline);
-                    if(focus||Selected||BackColor==palette.button||Segment&&BackColor==palette.active){
-                        var stroke=focus||Selected?palette.accent:palette.line;
-                        using(var pen=focus?new Pen(stroke,2):palette.OutlinePen(stroke,Zoom))
+                    if(Selected||BackColor==palette.button||Segment&&BackColor==palette.SegmentChoice){
+                        var stroke=Selected?palette.accent:palette.line;
+                        using(var pen=palette.OutlinePen(stroke,Zoom))
                             if(pen!=null)g.DrawPath(pen,outline);
                     }
                 }
+                if(focus)DrawButtonFocus(g,ClientRectangle,radius,scale,back,
+                    BackColor==palette.accent?palette.onAccent:palette.accent);
             }
             int y=down?1:0;
             if(Name=="back"||Name=="next"||Name=="more"||Name=="plus"||Name=="minus"||Name=="close"||Name=="star"||
@@ -212,7 +296,7 @@ namespace ShareYPreview {
                     g.DrawLine(pen,right-d,mid-d*.42f,right,mid+d*.48f);
                     g.DrawLine(pen,right,mid+d*.48f,right+d,mid-d*.42f);
                 }
-                renderer.Print(g,Text,Font,R(h/3,y,w-h*4/3,h),ink,0,true);return;
+                PrintTitle(g,R(h/3,y,w-h*4/3,h),ink,0);return;
             }
             if(Name=="full"||Name=="fit"){
                 int half=Math.Max(5,(int)Math.Round(h*.18)),leg=half/2;
@@ -237,16 +321,16 @@ namespace ShareYPreview {
                 using(var pen=new Pen(Blend(ColorDot.Value,palette.ink,.3),1)){
                     g.FillEllipse(brush,circle);g.DrawEllipse(pen,circle);
                 }
-                renderer.Print(g,Text,Font,R(tx+dot+gap,y,w-tx-dot-gap-5,h),ink,0,true);
+                PrintTitle(g,R(tx+dot+gap,y,w-tx-dot-gap-5,h),ink,0);
                 return;
             }
             if(Image!=null){
                 int gap=ImageGap;
-                int shown=Math.Min(w-Image.Width-gap-6,renderer.Width(g,Text,Font));
+                int shown=Math.Min(w-Image.Width-gap-6,renderer.Width(g,Text,fitted??Font));
                 int x=Math.Max(1,(w-Image.Width-gap-shown)/2);
                 g.DrawImageUnscaled(Image,x,(h-Image.Height)/2+y);left=x+Image.Width+gap;
             }
-            if(Text.Length>0&&w>left+3)renderer.Print(g,Text,Font,R(left,y,w-left-3,h),ink,Image==null?1:0,true);
+            if(Text.Length>0&&w>left+3)PrintTitle(g,R(left,y,w-left-3,h),ink,Image==null?1:0);
         }
     }
  }

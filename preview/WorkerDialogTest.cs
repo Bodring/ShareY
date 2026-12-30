@@ -146,6 +146,31 @@ namespace ShareYPreview {
                 Console.WriteLine($"Stress {layouts} layouts, {count} checks OK at max type and min field/density.");
                 return;
             }
+            // The compact worker reads the same profile as the main window.
+            // Exercise both halves of the generated palette, including old IDs.
+            for(int id=0;id<WorkerPalette.Colors.Length/6;id++)foreach(int mode in new[]{1,2}){
+                string ini=$"[Lite]\r\nMode={mode}\r\nTheme={id}\r\nFontIndex=11\r\n";
+                File.WriteAllText(Path.Combine(settings,"settings.ini"),ini);
+                using var faces=new DialogFonts();
+                int start=id*6+(mode==1?3:0);
+                Color Tone(int channel)=>ColorTranslator.FromWin32(WorkerPalette.Colors[start+channel]);
+                var expected=new Palette(Tone(0),Tone(1),Tone(2),mode==1,id==14);
+                TunePalette(expected);
+                var p=faces.Colors;
+                Check(p.paper==expected.paper&&p.card==expected.card&&p.ink==expected.ink&&p.accent==expected.accent,
+                    $"worker theme {id} mode {mode}");
+            }
+            const string alternate="[Lite]\r\nMode=1\r\nPaletteSide=2\r\nTheme=14\r\nOtherTheme=16\r\nOtherAccent=197121\r\n";
+            foreach(string extra in new[]{"","OtherBackground=16777216\r\nOtherForeground=16777217\r\n"}){
+                File.WriteAllText(Path.Combine(settings,"settings.ini"),alternate+extra);
+                using var defaults=new DialogFonts();
+                Check(defaults.Colors.ink==ColorTranslator.FromWin32(WorkerPalette.Colors[14*6+4])&&
+                    defaults.Colors.accent==ColorTranslator.FromWin32(WorkerPalette.Colors[14*6+5]),"invalid secondary palette ignored");
+            }
+            File.WriteAllText(Path.Combine(settings,"settings.ini"),alternate+"OtherBackground=16777216\r\nOtherForeground=16777216\r\n");
+            using(var faces=new DialogFonts())
+                Check(faces.Colors.ink==ColorTranslator.FromWin32(WorkerPalette.Colors[16*6+4])&&
+                    faces.Colors.accent.ToArgb()==Color.FromArgb(1,2,3).ToArgb(),"independent light palette and accent");
             foreach(string lang in new[]{"ru","de","en","fr","es","zh-CN"}){
                 foreach(string theme in new[]{"dark","light"}){
                     bool show=lang=="ru"||(lang=="zh-CN"||lang=="de")&&theme=="dark";

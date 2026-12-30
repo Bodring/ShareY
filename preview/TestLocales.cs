@@ -95,6 +95,10 @@ namespace ShareYPreview {
             for(int i=1;i<=6;i++){
                 int lang=i%6;
                 Navigate("label");key(Keys.Control|Keys.K);
+                check(search.Visible&&search.BackColor.ToArgb()==c.SearchSurface.ToArgb()&&
+                    D(SearchTextArea).Contains(search.Bounds)&&(!c.LightPaper||search.BackColor.ToArgb()==Color.White.ToArgb()&&
+                    Contrast(searchHint,search.BackColor)>=4.5&&Contrast(search.ForeColor,search.BackColor)>=4.5),
+                    "coherent search input and frame "+languages[language]);
                 foreach(string name in languages){
                     search.Text=name;Refresh();
                     check(spots.Any(s=>s.id.StartsWith("result-")&&s.name.StartsWith(T("Язык")+" ")),"Ctrl+K finds "+name+" in "+languages[language]);

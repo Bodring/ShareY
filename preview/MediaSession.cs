@@ -127,6 +127,9 @@ namespace ShareYPreview {
                 data.Colors=new Palette(frame,ink,accent,paper.GetBrightness()>.5,false){
                     frame=frame,paper=paper,ink=ink,sub=sub,accent=accent,onAccent=ReadColor(),button=ReadColor(),
                     line=ReadColor(),active=ReadColor(),field=ReadColor(),muted=ReadColor(),Metrics=metrics};
+                // Derive the timeline from the transmitted surface, not from
+                // the temporary paper computed for the window frame above.
+                data.Colors.ResolveControls();
                 return data;
             }
         }

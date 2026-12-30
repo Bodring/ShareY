@@ -32,6 +32,16 @@ namespace ShareYPreview {
         check(SizeLabel(1610612736).EndsWith(" "+T("ГБ"))&&SizeLabel(3145728).EndsWith(" "+T("МБ")),
             "consistent size units for large videos");
         Size=new Size(Px(1110),Px(790));Navigate("record");Refresh();
+        void CheckFormat(bool gif){
+            var mp4=AccessibilityObject.GetChild(spots.FindIndex(s=>s.id=="rec-MP4"));
+            var other=AccessibilityObject.GetChild(spots.FindIndex(s=>s.id=="rec-GIF"));
+            check(mp4.Role==AccessibleRole.RadioButton&&other.Role==mp4.Role&&
+                mp4.State.HasFlag(AccessibleStates.Checked)==!gif&&other.State.HasFlag(AccessibleStates.Checked)==gif&&
+                mp4.Name==T("Формат записи")+" · MP4"&&other.Name==T("Формат записи")+" · GIF"&&
+                mp4.Bounds.Top==other.Bounds.Top&&mp4.Bounds.Height==other.Bounds.Height&&mp4.Bounds.Right<=other.Bounds.Left,
+                "recording format is labelled, aligned and checked "+(gif?"GIF":"MP4"));
+        }
+        CheckFormat(movieGif);
         check(RecordingPage&&recordSnapshot==null&&snapshotDisplay==null&&spots.Any(s=>s.id=="RecordMicrophone")&&
             spots.Count(s=>s.id.StartsWith("rec-screen-"))==screensNow.Length,"S22-01 monitor diagram, no implicit screen capture");
         var pointerRow=spots.Single(s=>s.id=="RecordPointer");
@@ -46,17 +56,29 @@ namespace ShareYPreview {
         click("rec-screen-0");Refresh();
         check(selectedDisplay==screensNow[0].DeviceName&&recordSnapshot==null,"select a monitor from the diagram without sampling pixels");
         snap("record");
+        if(Environment.GetEnvironmentVariable("SHAREY_QA_REC")=="1"){
+            int previousMode=Value("Mode");
+            bool wasGif=movieGif;
+            foreach(int style in new[]{1,2}){
+                await Set("Mode",style);await wait(()=>c.light==(style==1));
+                foreach(bool gif in new[]{false,true}){
+                    click(gif?"rec-GIF":"rec-MP4");Refresh();CheckFormat(gif);
+                    snap("format-"+(gif?"gif":"mp4")+(style==1?"-light":"-dark"));
+                }
+            }
+            await Set("Mode",previousMode);click(wasGif?"rec-GIF":"rec-MP4");Refresh();
+        }
         if(screensNow.Length>1){
             click("rec-screen-1");Refresh();snap("record-second");
             check(selectedDisplay==screensNow[1].DeviceName&&recordSnapshot==null,"choose a second display by its shape");
             click("rec-screen-0");Refresh();
         }
         click("rec-start");check(testAction==112&&testTarget=="","record area opens picker");
-        click("rec-GIF");Refresh();
+        click("rec-GIF");Refresh();CheckFormat(true);snap("record-gif");
         check(movieGif&&!spots.Any(s=>s.id=="RecordSound"||s.id=="RecordMicrophone")&&spots.Any(s=>s.id=="GIFFps"),"S23 GIF controls without audio");
         click("rec-monitor");click("rec-start");
         check(testAction==113&&testTarget==ActiveScreen.DeviceName&&testMonitor!=IntPtr.Zero,"one monitor selected, GIF command");
-        click("rec-area");click("rec-MP4");click("rec-preview");Refresh();
+        click("rec-area");click("rec-MP4");click("rec-preview");Refresh();CheckFormat(false);
         check(recordSnapshot!=null&&recordSnapshot.Width<=960&&recordSnapshot.Height<=680&&snapshotDisplay==ActiveScreen.DeviceName,
             "S22-02 one small synthetic display in memory");
         var start=recordRegion;
@@ -95,6 +117,7 @@ namespace ShareYPreview {
         recordRegion=ClampRegion(.3f,.1f,.2f,.5f);
         var remembered=recordRegion;
         click("video");Refresh();
+        CheckFormat(false);
         fineTuning[0]=fineTuning[1]=null;Refresh();
         check(recordSnapshot==null&&spots.Any(s=>s.id=="quality-details"),"drop display preview on navigation");
         check(SectionId=="record"&&!SettingsSection&&spots.Any(s=>s.id=="back")&&
@@ -156,6 +179,7 @@ namespace ShareYPreview {
             "S23-10 CRF clears bitrate in native profile");
         await Set("UseHEVC",1);check(VideoDescription().Contains("HEVC"),"S23-08 HEVC summary");
         click("rec-GIF");Refresh();await Set("GIFFps",15);await Set("GIFWidth",640);await Set("GIFColors",64);await Set("GIFPreset",2);
+        CheckFormat(true);
         check(Value("GIFFps")==20&&Value("GIFWidth")==1280&&Value("GIFColors")==256,"GIF high");
         await Set("GIFPreset",3);
         check(Value("GIFFps")==15&&Value("GIFWidth")==640&&Value("GIFColors")==64&&Value("MP4Fps")==25&&

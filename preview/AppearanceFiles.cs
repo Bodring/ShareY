@@ -137,6 +137,7 @@ namespace ShareYPreview {
             var replace=ButtonAt("Заменить",Pad+size+Gap,y,size);
             var copy=ButtonAt("Сохранить копию",width-Pad-size,y,size,primary:true);
             PlaceActions(replace,copy,host.Px(width-Pad),BodyTop+host.Px(y),host.Px(size),host.Px(FieldH),host.Px(Gap));
+            cancel.ActionRow=true;
             cancel.Bounds=R(host.Px(Pad),copy.Top,copy.Width,copy.Height);
             cancel.DialogResult=DialogResult.Cancel;replace.DialogResult=DialogResult.Yes;copy.DialogResult=DialogResult.OK;
             CancelButton=cancel;AcceptButton=copy;FooterRule(cancel);
@@ -186,12 +187,27 @@ namespace ShareYPreview {
             int k=Array.IndexOf(keys,key);
             return colors==null||k<0?fallback:colors[(day?0:keys.Length)+k]??fallback;
         }
+        // The native reader resolves old IDs for the active side. Compare
+        // the same variants as shared/Themes.h without rewriting the INI.
+        private static int Variant(int id,bool day){
+            switch(id){
+                case 1:case 2:return day?2:1;
+                case 3:case 6:return day?2:id;
+                case 4:case 5:return day?5:4;
+                case 12:return 24;
+                default:return id;
+            }
+        }
+        private bool Same(string key,bool day,int current){
+            int saved=Value(key,day,-1);
+            return saved>=0&&(saved==current||key=="Theme"&&Variant(saved,day)==Variant(current,day));
+        }
         internal bool Matches(ThemeDocument active){
             if(colors==null)return false;
             bool day=active.Get("PaletteSide")==1;
             foreach(string key in keys){
                 int primary=active.Get(key,-1),other=active.Get("Other"+key,primary);
-                if(primary<0||Value(key,day,-1)!=primary||Value(key,!day,-1)!=other)return false;
+                if(!Same(key,day,primary)||!Same(key,!day,other))return false;
             }
             return true;
         }
@@ -243,26 +259,6 @@ namespace ShareYPreview {
         if(s.Length!=6||!s.All(Uri.IsHexDigit)||!int.TryParse(s,NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out int n))return false;
         color=RGB(n);return true;
     }
-    private static double Contrast(Color a,Color b){
-        double Luminance(Color col){
-            double Channel(double n)=>n<=.04045?n/12.92:Math.Pow((n+.055)/1.055,2.4);
-            return .2126*Channel(col.R/255d)+.7152*Channel(col.G/255d)+.0722*Channel(col.B/255d);
-        }
-        double x=Luminance(a),y=Luminance(b);
-        return (Math.Max(x,y)+.05)/(Math.Min(x,y)+.05);
-    }
-    private static Color ReadableInk(Color paper,Color ink){
-        if(Contrast(paper,ink)>=4.5)return ink;
-        // Pick the closest mix on a straight line towards the more legible endpoint.
-        var end=Contrast(paper,Color.White)>Contrast(paper,Color.Black)?Color.White:Color.Black;
-        int lo=0,hi=255;
-        while(lo+1<hi){
-            int mid=(lo+hi)/2;
-            if(Contrast(paper,Blend(ink,end,mid/255d))>=4.5)hi=mid;
-            else lo=mid;
-        }
-        return Blend(ink,end,hi/255d);
-    }
     // Only the active palette dialog can consume a sampler result. Native
     // action 2002 skips the clipboard and the recent color history.
     private Action<int?> paletteSample;
@@ -307,14 +303,14 @@ namespace ShareYPreview {
             DesktopButton dark=null,light=null;
             var input=new TextBox{Font=Face(14),MaxLength=7,Name="hex"};
             var hexLabel=new DesktopLabel{Text="HEX",Font=Face(14,true),Bounds=Area(edge,valueY,45,field)};
-            var fieldBox=new DesktopField(c,input);
+            var fieldBox=new DesktopField(c,input,capitals:true);
             var copy=new DesktopButton(c){Name="copy-hex",Text=copyArt==null?"HEX":"",Image=copyArt};
             var sample=new DesktopButton(c){Image=sampleArt,Text=T("Пипетка"),Name="sample-color"};
             var demo=new Panel{Bounds=Area(edge,preview,inside,sampleHeight),BackColor=c.paper,AccessibleName=T("Предпросмотр")};
             var info=new DesktopLabel{Name="contrast",Bounds=Area(edge,infoY,inside,field),Font=Face(13),ForeColor=c.sub,Tracking=desktopText.Tracking};
             int fixWidth=Math.Min(inside/2,Math.Max(142,MeasureButton("Подобрать цвет текста")+20));
             var fix=new DesktopButton(c){Text=T("Подобрать цвет текста"),Name="readable"};
-            var revert=new DesktopButton(c){Text=T("Вернуть исходные"),Name="original",BackColor=c.paper,ForeColor=c.sub};
+            var revert=new DesktopButton(c){Text=T("Вернуть исходные"),Name="original",ActionRow=true,BackColor=c.paper,ForeColor=c.sub};
             var ok=new DesktopButton(c){Text=T(create?"Создать":"Применить"),DialogResult=DialogResult.OK,
                 Name="accept",BackColor=c.accent,ForeColor=c.onAccent};
             var cancel=new DesktopButton(c){Text=T("Отмена"),DialogResult=DialogResult.Cancel,Name="cancel"};
@@ -347,7 +343,7 @@ namespace ShareYPreview {
             // identify it even when two colours are identical.
             for(int i=0;i<choices.Length;i++){
                 int slot=i,x=edge+i*(inside+gap)/3,end=edge+(i+1)*(inside+gap)/3-gap;
-                var cell=new DesktopButton(c){Text=T(titles[i]),AccessibleName=T(titles[i]),Name="swatch-"+keys[i],
+                var cell=new DesktopButton(c){Text=T(titles[i]),AccessibleName=T(titles[i]),Name="swatch-"+keys[i],ActionRow=true,
                     Bounds=Area(x,top,end-x,field),AccessibleRole=AccessibleRole.PageTab};
                 cell.Click+=(s,e)=>SelectColor(slot);
                 cell.KeyDown+=(s,e)=>{
@@ -409,14 +405,14 @@ namespace ShareYPreview {
                 info.Text=!validCode?T("Введите HEX в виде #ABC или #AABBCC."):
                     problem?T("Выберите другое название темы."):
                     (ratio<4.5?T("Слабый контраст"):T("Контраст текста"))+"  "+ratio.ToString("0.00")+" ∶ 1";
-                info.ForeColor=(!validCode||problem||ratio<4.5)?c.accent:c.sub;
+                info.ForeColor=(!validCode||problem||ratio<4.5)?c.accentText:c.sub;
                 info.AccessibleDescription=ratio<4.5?T("Слабый контраст"):"";
                 revert.Enabled=!validCode||!initial.SequenceEqual(cols)||create&&
                     (link.Checked!=edit.linked||keys.Any(k=>trial.Get(k)!=baseline.Get(k)||trial.Get("Other"+k)!=baseline.Get("Other"+k)));
                 ok.Enabled=named&&validSide;
                 if(create){
                     dark.Enabled=light.Enabled=validSide;
-                    dark.BackColor=day?c.frame:c.active;light.BackColor=day?c.active:c.frame;
+                    dark.BackColor=day?c.SegmentTrack:c.SegmentChoice;light.BackColor=day?c.SegmentChoice:c.SegmentTrack;
                     dark.ForeColor=day?c.sub:c.ink;light.ForeColor=day?c.ink:c.sub;
                 }
             }

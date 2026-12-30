@@ -43,6 +43,7 @@ static int pvMarkToolbar(int sizes[],const int *ids,int count,int scale,int room
         if(!mbp.body)mbp.body=captureFont(mbPx(13),CAP_POPUP);
         if(!mbp.body){wide=0;break;}
         HGDIOBJ old=SelectObject(dc,mbp.body);
+        if(!mbp.digitMid)mbp.digitMid=captionMid(dc,L'0');
         TEXTMETRICW tm={0};GetTextMetricsW(dc,&tm);
         pvMark.row=(tm.tmHeight*100+scale-1)/scale+4;
         pvMark.bar=max(28,pvMark.row)+8;
@@ -125,5 +126,10 @@ static RECT pvMarkRect(int key,int x,int y,int width,int height){
         else height+=pvMark.head;
     }
     RECT r={mbPx(x),mbPx(y),mbPx(x+width),mbPx(y+height)};
+    // Round tab height once, independently of the offset of the top inset.
+    if(key>=MBP_SPECTRUM&&key<=MBP_CHANNELS)r.bottom=r.top+mbPx(height);
+    // Match the parity of the digit height for equal whole-pixel padding.
+    // This field has a free gap before the slider, shared by paint and hit tests.
+    if(key==MBP_VALUE&&mbp.digitMid>0&&((r.bottom-r.top+mbp.digitMid)&1))r.bottom++;
     OffsetRect(&r,mbp.pop.left,mbp.pop.top);return r;
 }

@@ -22,7 +22,7 @@ static void toastText(HDC dc,RECT box,LPCWSTR text,int size,int weight,COLORREF 
 }
 static void toastPaint(HWND w,HDC dc){
     RECT r;GetClientRect(w,&r);
-    SurfaceStyle p=surfaceStyle(&cfg);
+    SurfaceStyle p=detachedSurfaceStyle(&cfg);
     HBRUSH b=GetStockObject(DC_BRUSH);
     SetDCBrushColor(dc,p.edge);FillRect(dc,&r,b);InflateRect(&r,-1,-1);
     SetDCBrushColor(dc,p.fill);FillRect(dc,&r,b);SetBkMode(dc,TRANSPARENT);

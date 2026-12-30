@@ -11,7 +11,7 @@ namespace ShareYPreview {
  internal sealed class InterfaceValues {
     internal const string Header="ShareY M1 · UI 1",Prefix="Параметры: ";
     internal sealed class Field {
-        internal string Group,Key,Title,Unit;
+        internal string Group,Key,Title,Unit,WeightKey;
         internal double Default,Minimum,Maximum,Step,Thin,Compact;
         internal int Weight;
         internal bool Type=>Weight!=0;
@@ -36,6 +36,8 @@ namespace ShareYPreview {
                 var field=new Field{Group=group,Key=p[0],Title=p[1],Default=Number(2),Minimum=Number(3),
                     Maximum=Number(4),Step=Number(5),Unit=p[6],Weight=p[7]==""?0:int.Parse(p[7],Invariant),
                     Thin=Number(8),Compact=Number(9)};
+                // Layout and painting ask for the same eight role keys on every frame.
+                if(field.Type)field.WeightKey=field.Key+"Weight";
                 items.Add(field);Table.Add(field.Key,field);
             }
         }
@@ -59,7 +61,8 @@ namespace ShareYPreview {
         }
         return Math.Round(n,2,MidpointRounding.AwayFromZero);
     }
-    internal bool Weight(string key,bool fallback)=>changes.TryGetValue(key+"Weight",out double x)?x==600:fallback;
+    internal bool Weight(string key,bool fallback)=>Table.TryGetValue(key,out var f)&&f.Type&&
+        changes.TryGetValue(f.WeightKey,out double x)?x==600:fallback;
     internal void Set(string key,double n){
         if(double.IsNaN(n)||double.IsInfinity(n))throw new FormatException();
         double baseline;

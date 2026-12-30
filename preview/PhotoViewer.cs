@@ -346,14 +346,18 @@ namespace ShareYPreview {
                 int buttonWidth=Math.Max(CaptionWidth("copy"),CaptionWidth("edit"))+S(24);
                 int minimum=S(155)+inset;
                 bool canEdit=right-2*buttonWidth-gap>=minimum;
+                buttons["copy"].ActionRow=buttons["edit"].ActionRow=canEdit;
                 Place("copy",Math.Min(buttonWidth,Math.Max(S(85),right-inset-S(76))),true,gap);
+                var copy=buttons["copy"];
+                copy.FitCaption(measure,copy.Text,copy.Width-6-(copy.Image==null?0:copy.Image.Width+copy.ImageGap));
                 Place("edit",buttonWidth,canEdit,gap);
                 Place("ocr",bh,right-bh>=minimum);
                 Place("star",bh,!FromClip&&right-bh>=minimum);
             }else{
                 string[] ids={"side","wipe","diff"};
                 int pad=S(InterfaceValues.GroupInset);
-                int width=ids.Max(CaptionWidth)+S(22);
+                var longest=ids.OrderByDescending(CaptionWidth).First();
+                int width=CaptionWidth(longest)+S(22);
                 int space=S(SegmentGap);
                 int ideal=3*width+2*(space+pad);
                 stacked=right-ideal-inset-gap<S(248);
@@ -369,7 +373,13 @@ namespace ShareYPreview {
                     var b=buttons[ids[i]];b.SetSegment(comparison,dpi);
                     int start=step*i/3;
                     b.Bounds=R(comparison.Left+pad+start,y+pad,step*(i+1)/3-start-space,bh-2*pad);
-                    b.ForeColor=i==mode?colors.ink:colors.sub;b.BackColor=i==mode?colors.active:colors.frame;
+                    b.FitCaption(measure,buttons[longest].Text,step/3-space-10);
+                    b.ForeColor=i==mode?colors.ink:colors.sub;b.BackColor=i==mode?colors.SegmentChoice:colors.SegmentTrack;
+                }
+                if(measure!=null){
+                    int shift=DesktopButton.BalanceRow(buttons["side"].RowOffset(measure),
+                        buttons["wipe"].RowOffset(measure),buttons["diff"].RowOffset(measure));
+                    foreach(string id in ids)buttons[id].RowShift=shift;
                 }
                 right=comparison.Left-gap;
             }
@@ -393,6 +403,7 @@ namespace ShareYPreview {
                 int text=viewerText.Width(measure,T("Порог")+" 88",actionFont);
                 int width=Math.Min(right-left,Math.Max(S(125),text+bh*4/3+S(8)));
                 level.Visible=mode==2;level.Bounds=R(left,y,width,bh);
+                level.FitCaption(measure,T("Порог")+" 88",width-bh*4/3-2);
                 if(mode==2)left+=width+gap;
             }
             statusRect=R(left,y,right-left-gap,bh);

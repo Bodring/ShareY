@@ -35,6 +35,9 @@ struct PreviewOcrFrame {
     bool contrast=false;
     int previousLanguage=-1;
     explicit PreviewOcrFrame(const OcrRequest& data):request(data){
+        // An in-memory selection has no path. Its colours are already resolved
+        // by the editor, including explicit surface overrides and contrast.
+        if(!data.path[0])return;
         auto t=pvPanelColors(data.background,data.foreground,data.field,data.accent,value(pvUI_lift));
         request.background=t.paper;request.foreground=t.ink;request.field=t.card;
     }
@@ -295,7 +298,13 @@ struct PreviewOcrFrame {
                 glyph(dc,h,mark,dim());
                 r.left+=px(12);r.right=mark.left;
                 write(dc,r,title,popup,fg);
-            }else write(dc,r,title,action,fg,DT_CENTER);
+            }else{
+                auto old=SelectObject(dc,action);
+                SetTextColor(dc,fg);SetBkMode(dc,TRANSPARENT);
+                LPCWSTR words[]={word(OCR_COPY),word(OCR_CLOSE)};
+                captionDraw(dc,r,title,DT_CENTER,captionGroup(dc,r.bottom-r.top,words,2));
+                SelectObject(dc,old);
+            }
         }
     }
     void draw(const DRAWITEMSTRUCT& item){

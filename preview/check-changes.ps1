@@ -10,6 +10,9 @@ param(
  [string]$Packages,
  [string]$EncoderFile,
  [switch]$SkipBuild,
+ [ValidateSet('Current','Light','Dark')][string]$FrameMode='Current',
+ [string]$FramePalette,
+ [string]$FrameFamily,
  [string]$ReferenceFrames,
  [ValidateRange(0,254)][int]$FrameTolerance=0,
  [switch]$FailOnFrameChange,
@@ -21,6 +24,8 @@ $ErrorActionPreference='Stop'
 if($SkipBuild -and $RebuildNative){throw 'Choose -SkipBuild or -RebuildNative'}
 if($EncoderFile -and !$RebuildNative){throw 'Supply -RebuildNative with -EncoderFile'}
 if($Packages -and !$RebuildNative){throw 'Supply -RebuildNative with -Packages'}
+if($FramePalette -and $FrameFamily){throw 'Choose a saved palette or a built-in family'}
+if(($FramePalette -or $FrameFamily) -and $Scope -notcontains 'Frames'){throw 'Include Frames to select a test theme'}
 if(($FrameTolerance -or $FailOnFrameChange) -and !$ReferenceFrames){throw 'Specify -ReferenceFrames for comparison options'}
 if($ReferenceFrames){
  if($Scope -notcontains 'Frames'){throw 'Include Frames in -Scope when comparing against a reference'}
@@ -75,6 +80,9 @@ function Clear-ShareYFixtureOptions {
 function Invoke-ShareYFixtureCheck([string]$Name,[string]$Option,[string]$Value='1'){
  Clear-ShareYFixtureOptions
  if($Option){[Environment]::SetEnvironmentVariable("SHAREY_QA_$Option",$Value,'Process')}
+ if($FrameMode -ne 'Current' -and $Option -in @('FRAMES','LANGUAGES')){$env:SHAREY_QA_FRAME_MODE=$FrameMode}
+ if($FramePalette -and $Option -eq 'FRAMES'){$env:SHAREY_QA_PALETTE=$FramePalette}
+ if($FrameFamily -and $Option -eq 'FRAMES'){$env:SHAREY_QA_FAMILY=$FrameFamily}
  $log=Join-Path $report "$Name.log"
  $started=[datetime]::UtcNow
  $source=Join-Path $work 'qa'
@@ -126,6 +134,8 @@ try {
  if($Scope -contains 'Frames'){
   $guide=[Collections.Generic.List[string]]::new()
   $guide.Add('# ShareY · Проверка компоновок')
+  if($FrameMode -eq 'Light'){$guide.Add('Светлая тема')}
+  if($FrameMode -eq 'Dark'){$guide.Add('Тёмная тема')}
   $guide.Add('')
   $guide.Add('Тестовый профиль с искусственными файлами. Ширина указана при масштабе 100 %. Для каждого дисплея рядом лежит свой журнал с фактическим DPI.')
   $labels=[ordered]@{label='Захват';record='Запись';gallery='Галерея';settings='Настройки';video='Видео и GIF';look='Внешний вид'}

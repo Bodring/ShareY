@@ -18,18 +18,20 @@ namespace ShareYPreview {
         Button("gallery-clear",close,T("Снять выделение"),Deselect,c.button);
         IconAt("close",x+9,y+11,14);
         int right=x+w;
+        var target=selectedFiles.Count==1?catalog.Find(selectedFiles.First()):null;
+        bool compare=selectedFiles.Count==2&&selectedFiles.All(id=>catalog.Find(id)?.Type==null);
+        int rowSize=w>=450&&(target!=null||compare||w>=548)?13:0;
         void ActionButton(string id,string label,int width,Action action,string icon=null,bool primary=false){
             right-=width;
-            Command(id,R(right,y,width,36),icon,label,action,primary:primary,size:13);
+            Command(id,R(right,y,width,36),icon,label,action,primary:primary,size:13,rowSize:label=="•••"?0:rowSize);
             right-=7;
         }
         ActionButton("selection-more","•••",41,()=>SelectionMenu("selection-more",Selection()));
-        var target=selectedFiles.Count==1?catalog.Find(selectedFiles.First()):null;
         if(target!=null){
             if(w>=660&&target.Type==null)ActionButton("selection-ocr","Скопировать текст",157,()=>Edit(target,true),"copy-text");
             if(w>=516&&target.Type==null)ActionButton("selection-edit","Разметить",120,()=>Edit(target),"tool-freehand");
             ActionButton("selection-open","Открыть",105,()=>View(target),null,true);
-        }else if(selectedFiles.Count==2&&selectedFiles.All(id=>catalog.Find(id)?.Type==null)){
+        }else if(compare){
             ActionButton("compare","Сравнить",110,()=>{var pair=Selection();if(pair.Length==2)ShowPhotos(pair[0],pair[1]);},null,true);
         }else if(w>=548)ActionButton("selection-album","В подборку",123,()=>AddToAlbum(Selection(),"selection-album"));
         if(w>=450)ActionButton("selection-copy","Копировать",119,()=>CopyGallery(Selection(),false),"copy");

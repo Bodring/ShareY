@@ -67,14 +67,23 @@ namespace ShareYPreview {
             int Setting(string key,int fallback)=>int.TryParse(Read(key),out int n)?n:fallback;
             int mode=Setting("Mode",0);
             bool day=mode==1||mode==0&&SystemDay;
-            string side=mode==0&&Setting("PaletteSide",day?1:2)!=(day?1:2)?"Other":"";
-            bool standard=true;
-            Color Tone(string name,int index){
-                int value=Setting(side+name,16777216);
-                if(value<0||value>=16777216)return ColorTranslator.FromWin32(WorkerPalette.Colors[(day?3:0)+index]);
+            int savedSide=Setting("PaletteSide",0);
+            bool other=(savedSide==1||savedSide==2)&&savedSide!=(day?1:2);
+            string side=other?"Other":"";
+            int theme=Setting(side+"Theme",-1),count=WorkerPalette.Colors.Length/6;
+            int bg=Setting(side+"Background",-1),fg=Setting(side+"Foreground",-1),brand=Setting(side+"Accent",-1);
+            // Match loadPaletteSide: a partial secondary palette is not saved.
+            // Take the current family with automatic colours on its other side.
+            if(other&&((uint)theme>=count||(uint)bg>16777216||(uint)fg>16777216||(uint)brand>16777216)){
+                theme=Setting("Theme",14);bg=fg=brand=16777216;
+            }
+            if((uint)theme>=count)theme=14;
+            bool standard=theme==14;
+            Color Tone(int value,int index){
+                if(value<0||value>=16777216)return ColorTranslator.FromWin32(WorkerPalette.Colors[theme*6+(day?3:0)+index]);
                 standard=false;return ColorTranslator.FromWin32(value);
             }
-            Colors=new Palette(Tone("Background",0),Tone("Foreground",1),Tone("Accent",2),day,standard){
+            Colors=new Palette(Tone(bg,0),Tone(fg,1),Tone(brand,2),day,standard){
                 ActionFace=ActionFont,Metrics=metrics};
             TunePalette(Colors);
         }

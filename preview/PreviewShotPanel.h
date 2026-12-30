@@ -13,7 +13,8 @@ static int pvPanelRadius(UINT dpi){
 }
 static SurfaceStyle pvPanelStyle(void){
     SurfaceStyle s=surfaceStyle(&cfg);
-    PvPanelColors t=pvPanelColors(s.bg,s.fg,s.fill,s.accent,pvPanelValue(pvUI_lift));
+    PvPanelColors t=pvPanelTheme(s.bg,s.fg,s.fill,s.accent,pvPanelValue(pvUI_lift),
+                                 s.light,cfg.theme.side[s.light].surface!=0);
     if(s.ink==s.fg)s.ink=t.ink;
     s.bg=t.paper;s.fg=t.ink;s.fill=t.card;
     return s;

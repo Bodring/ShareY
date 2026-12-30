@@ -338,9 +338,11 @@ import re
 shared=['Typeface.cs','InterfaceValues.cs','InterfaceChrome.cs','DesktopText.cs','DesktopButton.cs','DialogChrome.cs','DialogScroll.cs','WorkerDialogs.cs']
 for name in shared+['InterfaceSpec.txt','InterfaceDefault.txt']:
     shutil.copy2(here/name,src/name)
-palette=next(row for row in (src/'palette.h').read_text('utf-8-sig').splitlines() if 'L"Linear"' in row)
-colors=re.findall(r'0x[0-9a-fA-F]{6}',palette)
-assert len(colors)==6
+# Keep profile IDs, including aliases, in exactly the same order as the shell.
+palette=[row for row in (src/'palette.h').read_text('utf-8-sig').splitlines() if 'L"' in row]
+rows=[re.findall(r'0x[0-9a-fA-F]{6}',row) for row in palette]
+assert 'L"Linear"' in palette[14] and all(len(row)==6 for row in rows)
+colors=[colour for row in rows for colour in row]
 (src/'WorkerPalette.cs').write_text('namespace ShareYPreview {internal static class WorkerPalette {internal static readonly int[] Colors={'+','.join(colors)+'};}}','utf8')
 worker=' '.join('"$PSScriptRoot\\'+n+'"' for n in shared+['WorkerPalette.cs'])
 worker+=r' "/resource:$PSScriptRoot\InterfaceSpec.txt,ShareY.Interface" "/resource:$PSScriptRoot\InterfaceDefault.txt,ShareY.InterfaceDefault"'

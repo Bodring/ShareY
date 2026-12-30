@@ -85,7 +85,7 @@ namespace ShareYPreview {
         private readonly MediaFile file;
         private readonly TextBox value;
         private readonly Label title,source;
-        private readonly Button prev,next,copy,open;
+        private readonly DesktopButton prev,next,copy,open;
         private CancellationTokenSource pending;
         private string[] codes=Array.Empty<string>();
         private int current;
@@ -121,7 +121,7 @@ namespace ShareYPreview {
             var close=ButtonAt("Закрыть",width-Pad-2*bw-Gap,y,bw,Close);
             copy=ButtonAt("Скопировать",width-Pad-bw,y,bw,()=>Use(false),true);
             PlaceActions(close,copy,host.Px(width-Pad),BodyTop+host.Px(y),host.Px(bw),host.Px(FieldH),host.Px(Gap));
-            open.Size=copy.Size;
+            open.Size=copy.Size;open.ActionRow=!stack;
             copy.Enabled=false;open.Visible=false;
             FooterRule(close);
             CancelButton=close;

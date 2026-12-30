@@ -55,9 +55,10 @@ namespace ShareYPreview {
             var screen=screensNow[i];
             bool selected=!displayLost&&current==screen;
             string id="rec-screen-"+i;
-            Color tone=selected?c.accent:c.sub;
+            Color tone=selected?c.accentText:c.sub;
             string name=MonitorName(screen)+" · "+Resolution(screen);
-            Button(id,tile,name,()=>ChooseRecordDisplay(screen),selected?Blend(c.card,c.accent,.16):c.button,selected?c.accent:Blend(c.button,c.sub,.45),!previewRequest);
+            Button(id,tile,name,()=>ChooseRecordDisplay(screen),selected?c.LightPaper?c.active:Blend(c.card,c.accent,.16):c.button,
+                selected?c.accent:Blend(c.button,c.sub,.45),!previewRequest);
             var number=Inside(tile,2);
             if(selected&&!wholeScreen&&tile.Width>=42&&tile.Height>=38){
                 var box=snapshotDisplay==screen.DeviceName?recordRegion:defaultRegion;

@@ -32,7 +32,7 @@ static BOOL recSetupPanel(int dpi,int maxWidth){
     BOOL compact=cfg.v[COMPACT];
     for(int pass=0;pass<4;pass++){
         recFreePanel();
-        p->style=surfaceStyle(&cfg);p->unit=unit;
+        p->style=detachedSurfaceStyle(&cfg);p->unit=unit;
         p->dc=CreateCompatibleDC(NULL);
         p->body=appFontPx(recDip(13),FW_NORMAL,appFaces[cfg.v[FACE_OPT]]);
         if(!p->dc||!p->body)break;

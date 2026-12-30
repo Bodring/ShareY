@@ -197,6 +197,22 @@ static SurfaceStyle surfaceForSide(const Settings *s,BOOL light){
 static SurfaceStyle surfaceStyle(const Settings *s){
     return surfaceForSide(s,lightMode(s));
 }
+#ifdef SY_M1_METRICS
+#include "PreviewPanelPalette.h"
+// Floating notifications and recording controls use the active M1 light
+// surfaces. Keep their original dark colours and explicit user settings.
+static SurfaceStyle detachedSurfaceStyle(const Settings *s){
+    SurfaceStyle p=surfaceStyle(s);
+    if(p.light&&!s->theme.side[1].surface&&p.fill!=p.bg){
+        int lift=pvStyle.values[pvUI_text]?pvStyle.values[pvUI_lift]:pvRules[pvUI_lift].initial;
+        PvPanelColors t=pvPanelTheme(p.bg,p.fg,p.fill,p.accent,lift,TRUE,FALSE);
+        p.bg=t.paper;p.fill=t.card;
+    }
+    return p;
+}
+#else
+#define detachedSurfaceStyle surfaceStyle
+#endif
 static double linearComponent(BYTE value){
     double c=value/255.;
     return c<=0.04045?c/12.92:pow((c+0.055)/1.055,2.4);

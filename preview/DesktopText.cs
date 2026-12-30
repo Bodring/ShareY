@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace ShareYPreview {
  internal sealed partial class Shell {
+    private enum RowCase { Normal, Mixed, Capitals, Latin, Acronyms }
     // Draw directly on the back buffer. Keep the small set of font handles
     // for the current face/scale only. No HDC is retained between calls.
     private sealed class DesktopText : IDisposable {
@@ -19,6 +20,9 @@ namespace ShareYPreview {
         [DllImport("gdi32.dll",ExactSpelling=true,CharSet=CharSet.Unicode)]
         private static extern bool ExtTextOutW(IntPtr dc,int x,int y,uint flags,ref Rectangle rect,string text,uint count,[In] int[] advances);
         internal double Tracking;
+#if PREVIEW_TEST
+        internal int LastBaseline {get;private set;}
+#endif
         private int[] advances=Array.Empty<int>();
         // Distribute fractional spacing across a line. Leave complex runs
         // to the normal shaping and ellipsis path, without splitting clusters.
@@ -46,7 +50,7 @@ namespace ShareYPreview {
         [DllImport("gdi32.dll",ExactSpelling=true)] private static extern uint GetGlyphOutlineW(IntPtr dc,uint code,uint flags,
             out Glyph glyph,uint length,IntPtr buffer,[In] int[] transform);
         private static readonly int[] identity={65536,0,0,65536};
-        private readonly Dictionary<IntPtr,(int line,double body,double caps)> centres=new Dictionary<IntPtr,(int,double,double)>();
+        private readonly Dictionary<IntPtr,(int line,int ascent,double body,double caps)> centres=new Dictionary<IntPtr,(int,int,double,double)>();
         [DllImport("gdi32.dll")] private static extern int IntersectClipRect(IntPtr dc,int x,int y,int right,int bottom);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int DrawTextW(IntPtr dc,string s,int length,ref Rectangle bounds,int options);
         [DllImport("gdi32.dll",CharSet=CharSet.Unicode)]
@@ -74,7 +78,7 @@ namespace ShareYPreview {
         // DT_VCENTER centres the font's line box, including space reserved
         // for accents and descenders. Cache visible heights in device pixels
         // for the actual selected GDI font, independently at each scale.
-        private (int line,double body,double caps) Centres(IntPtr dc,IntPtr font){
+        private (int line,int ascent,double body,double caps) Centres(IntPtr dc,IntPtr font){
             if(centres.TryGetValue(font,out var metrics))return metrics;
             var tm=new int[16];
             double Mid(char ch){
@@ -84,7 +88,7 @@ namespace ShareYPreview {
             }
             if(GetTextMetricsW(dc,tm)){
                 double lower=Mid('x'),cap=Mid('H');
-                if(lower>0&&cap>=lower&&tm[1]>cap)metrics=(tm[0],tm[1]-(lower*.8+cap*.2),tm[1]-cap);
+                if(lower>0&&cap>=lower&&tm[1]>cap)metrics=(tm[0],tm[1],tm[1]-(lower*.8+cap*.2),tm[1]-cap);
             }
             return centres[font]=metrics;
         }
@@ -177,13 +181,60 @@ namespace ShareYPreview {
             }
             return TextRenderer.MeasureText(text,font,new Size(5000,200),StyleText).Width;
         }
-        internal bool Print(Graphics canvas,string text,Font font,Rectangle rect,Color ink,int alignment,bool button=false){
+        private (int line,int ascent,double body,double caps) MeasureFont(Graphics g,IntPtr h){
+            if(h==IntPtr.Zero)return default;
+            if(centres.TryGetValue(h,out var metrics))return metrics;
+            var dc=g.GetHdc();
+            try{
+                var old=SelectObject(dc,h);
+                if(old==IntPtr.Zero)return default;
+                try{return Centres(dc,h);}
+                finally{SelectObject(dc,old);}
+            }finally{g.ReleaseHdc(dc);}
+        }
+        internal int Ascent(Graphics g,Font font)=>MeasureFont(g,HandleFor(font)).ascent;
+        // One baseline per row, independent of accents, descenders, selection
+        // weight and any smaller font used to fit a long translation.
+        internal int Baseline(Graphics g,Font font,int height,bool han=false,RowCase rowCase=RowCase.Normal){
+            var h=HandleFor(font);
+            var m=MeasureFont(g,h);
+            if(m.line<=0||m.line>height)return -1;
+            // Codec tabs mix a word with acronyms. A row of only MP4/GIF
+            // uses the cap height even when the surrounding page is Chinese.
+            double middle=rowCase==RowCase.Capitals?m.caps:han?InkCentre(h,"显示设置",m.line,m.caps):
+                rowCase==RowCase.Mixed?(m.body+m.caps)*.5:m.body;
+            // Limit jumps caused by whole-pixel hinting of x and H in Latin
+            // labels. Blend towards 0.30 em, with a 0.4 px correction limit.
+            if((rowCase==RowCase.Latin||rowCase==RowCase.Acronyms)&&!han&&font.Unit==GraphicsUnit.Pixel)
+                middle+=.4*Math.Max(-1,Math.Min(1,m.ascent-.30*font.Size-middle));
+            // The codec row has one translated word and two acronyms.
+            if(rowCase==RowCase.Acronyms)middle=(middle+2*m.caps)/3;
+            int top=(int)Math.Round(height*.5-middle,MidpointRounding.AwayFromZero);
+            return m.ascent+Math.Max(0,Math.Min(height-m.line,top));
+        }
+        // Measure a fixed member of a row during layout. The font metrics
+        // and the raster's centre use the same caches as Print.
+        internal double RowOffset(Graphics g,Font font,string text,int height,RowCase rowCase=RowCase.Normal,bool han=false,Font rowFont=null){
+            if(string.IsNullOrEmpty(text))return 0;
+            var h=HandleFor(font);
+            var m=MeasureFont(g,h);
+            int baseline=Baseline(g,rowFont??font,height,han,rowCase);
+            if(baseline<0||m.line<=0||m.line>height)return 0;
+            int top=Math.Max(0,Math.Min(height-m.line,baseline-m.ascent));
+            return top+InkCentre(h,text,m.line,m.body,true)-height*.5;
+        }
+        internal bool Print(Graphics canvas,string text,Font font,Rectangle rect,Color ink,int alignment,bool button=false,Font rowFont=null,bool han=false,RowCase rowCase=RowCase.Normal,int rowShift=0){
+#if PREVIEW_TEST
+            LastBaseline=-1;
+#endif
             var handle=HandleFor(font);
             if(handle==IntPtr.Zero)return false;
             // All labels are inset from rounded corners. Preserve the current
             // dirty rectangle, scrolling viewport and any narrower panel clip.
             var clip=Rectangle.Truncate(canvas.VisibleClipBounds);
             if(!clip.IntersectsWith(rect))return true;
+            int baseline=rowFont==null?-1:Baseline(canvas,rowFont,rect.Height,han,rowCase);
+            if(baseline>=0)baseline+=rowShift;
             var dc=canvas.GetHdc();
             try{
                 int slot=SaveDC(dc);
@@ -196,9 +247,15 @@ namespace ShareYPreview {
                     var m=Centres(dc,handle);
                     int flags=Single|NoPrefix|Ellipsis|alignment;
                     if(m.line>0&&rect.Height>=m.line){
-                        double middle=InkCentre(handle,text,m.line,Capitals(text)?m.caps:m.body,button);
-                        int offset=(int)Math.Round(rect.Height*.5-middle,MidpointRounding.AwayFromZero);
+                        int offset=baseline-m.ascent;
+                        if(baseline<0){
+                            double middle=InkCentre(handle,text,m.line,Capitals(text)?m.caps:m.body,button);
+                            offset=(int)Math.Round(rect.Height*.5-middle,MidpointRounding.AwayFromZero);
+                        }
                         bounds.Y+=Math.Max(0,Math.Min(rect.Height-m.line,offset));
+#if PREVIEW_TEST
+                        LastBaseline=bounds.Y+m.ascent;
+#endif
                     }else flags|=Center;
                     if(Tracking!=0){
                         int width=Spaced(dc,text);

@@ -58,6 +58,19 @@ static BOOL scanFrame(RECT area,HANDLE frame){
     }
     dropScratch(&z);return ok;
 }
+#ifdef SY_M1_METRICS
+// Resolve the snapshot here while the current side and explicit surface are
+// known. File-based OCR still receives the raw colours from its own caller.
+static void ebOcrPalette(OcrRequest *style){
+    BOOL light=captureLightSide();
+    DWORD custom=cfg.theme.side[light].surface;
+    COLORREF fill=shot.contrastFrame?shot.paper:custom?custom-1:automaticSurface(shot.paper,shot.ink,light);
+    PvPanelColors colors=pvPanelTheme(shot.paper,shot.ink,fill,style->accent,
+        pvStyle.values[pvUI_text]?pvStyle.values[pvUI_lift]:pvRules[pvUI_lift].initial,light,custom!=0);
+    style->background=colors.paper;style->foreground=colors.ink;style->field=colors.card;
+    if(light&&colors.resolved)style->accent=readableAccent(shot.accent,colors.paper);
+}
+#endif
 static BOOL scanDispatch(HWND w,DWORD kind,RECT area){
     int width=area.right-area.left,height=area.bottom-area.top;
     if(!w||scan.kind||width<1||height<1||width>32768||height>32768||
@@ -66,6 +79,9 @@ static BOOL scanDispatch(HWND w,DWORD kind,RECT area){
     ScanRequest request={.width=width,.height=height,.kind=kind,
         .style={.language=currentLanguage,.background=shot.paper,.foreground=shot.ink,
             .field=ebSurface(),.accent=readableAccent(shot.accent,shot.paper),.sequence=scan.sequence}};
+#ifdef SY_M1_METRICS
+    if(kind==SCAN_REVIEW)ebOcrPalette(&request.style);
+#endif
     request.style.onAccent=textLuminance(request.style.accent)>.17913?RGB(0,0,0):RGB(255,255,255);
     HANDLE frame=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,width*height*4,NULL);
     HANDLE reply=CreateFileMappingW(INVALID_HANDLE_VALUE,NULL,PAGE_READWRITE,0,sizeof(ScanReply),NULL);

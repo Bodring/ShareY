@@ -73,6 +73,7 @@ static void paintEditorHelp(HDC dc){
         int split=x+min(ebDip(112),width*40/100);
         RECT cell={x,y,x+width-gap,y+step};
         if(!(i%2))barBox(dc,cell,ebDip(5),mix(bg,fg,6),mix(bg,fg,6));
+        // A lone capital and a mixed-case description have different optical centres.
         ebText(dc,(RECT){x+ebDip(7),y,split,y+step},keys[i].key,accent,footer.body,0);
         ebText(dc,(RECT){split,y,cell.right-ebDip(4),y+step},keys[i].label,fg,footer.body,0);
     }

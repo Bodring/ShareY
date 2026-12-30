@@ -147,7 +147,7 @@ namespace ShareYPreview {
 #endif
             using(var path=Rounded(box,Math.Min(d/3,c.Metrics.ItemRadius(zoom*c.Metrics.Density))))
             using(var bg=new SolidBrush(Checked?(Enabled?c.accent:c.muted):hover&&Enabled?c.hover:c.field))
-            using(var pen=new Pen(focus?c.ink:Checked?Color.Transparent:hover?c.accent:c.muted,Math.Max(1f,(float)zoom))){
+            using(var pen=new Pen(focus?c.ink:Checked?Color.Transparent:hover?c.accentText:c.ControlEdge,Math.Max(1f,(float)zoom))){
                 g.FillPath(bg,path);g.DrawPath(pen,path);
                 if(Checked)using(var stroke=new Pen(c.onAccent,Math.Max(1.4f,d*.105f))){
                     stroke.LineJoin=LineJoin.Round;stroke.StartCap=stroke.EndCap=LineCap.Round;

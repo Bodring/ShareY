@@ -68,9 +68,10 @@ namespace ShareYPreview {
         string status=launchState<0||launchState>=states.Length?"…":T(states[launchState]);
         if(launchState<=1){
             int h=PairHeight(RowHeight(64)),mid=y+h/2,left=Inset(16);
-            Button("startup",R(x,y,w,h),T("Запускать Preview при входе в Windows")+" · "+status,ChooseLaunch,c.card,c.line,!systemWaiting&&launchState>=0);
+            bool available=!systemWaiting&&launchState>=0;
+            Button("startup",R(x,y,w,h),T("Запускать Preview при входе в Windows")+" · "+status,ChooseLaunch,c.card,c.line,available);
             TextPair(R(x+left,y,w-74-left,h),T("Запускать Preview при входе в Windows"),T("Только для этой папки Preview."));
-            Switch(x+w-54,mid,launchState==1);y+=h+RowSpace();
+            Switch(x+w-54,mid,launchState==1,!available);y+=h+RowSpace();
             if(launchState==1)y=SettingTabs("launch-mode",new[]{"Запустить в трее","Открыть «Захват»"},startupWindow?1:0,x,y,w,n=>ChangeLaunch(true,n==1));
         }
         y+=SettingLine("launch-info","Сведения об автозапуске",status,x,y,w,()=>startupDetails=!startupDetails,expanded:startupDetails)+1;
@@ -95,8 +96,8 @@ namespace ShareYPreview {
             }
             y=PathLabel("Эта копия",Application.ExecutablePath,y);
             if(launchState==2)y=PathLabel("Другая копия в автозапуске",otherPreview,y);
-            if(launchState==2)Command("replace-launch",R(x+w-213,y+3,213,36),null,"Сменить копию…",ChooseLaunch,!systemWaiting);
-            Command("refresh-launch",R(x,y+3,168,36),"refresh","Обновить",()=>QuerySystem(),!systemWaiting);y+=52;
+            if(launchState==2)Command("replace-launch",R(x+w-213,y+3,213,36),null,"Сменить копию…",ChooseLaunch,!systemWaiting,rowSize:14);
+            Command("refresh-launch",R(x,y+3,168,36),"refresh","Обновить",()=>QuerySystem(),!systemWaiting,rowSize:launchState==2?14:0);y+=52;
         }
         return y;
     }
@@ -214,8 +215,8 @@ namespace ShareYPreview {
         y=BrowserSettings(x,y,w);
         y=Category(x,y,w,"Перенос настроек");
         Label(T("INI не меняет папку снимков, клавиши и учётные данные."),R(x+3,y,w-6,24),13,c.sub);y+=31;
-        Command("ini-import",R(x,y,(w-10)/2,40),null,"Импорт общих настроек",()=>ManageIni(false),!iniPending);
-        Command("ini-export",R(x+(w+10)/2,y,(w-10)/2,40),null,"Экспорт общих настроек",()=>ManageIni(true),!iniPending);
+        Command("ini-import",R(x,y,(w-10)/2,40),null,"Импорт общих настроек",()=>ManageIni(false),!iniPending,rowSize:14);
+        Command("ini-export",R(x+(w+10)/2,y,(w-10)/2,40),null,"Экспорт общих настроек",()=>ManageIni(true),!iniPending,rowSize:14);
         y=Diagnostics(x,y+60,w);
         return y+24;
     }

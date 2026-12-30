@@ -108,6 +108,16 @@ $ref = "C:/dev/sharey-checks/reference"
 ./test-frame-review.ps1 -Reference $ref
 ~~~
 
+Сравнивайте одинаковые режимы и семейства на обоих прогонах. Для `Frames` и `Languages` ключ `-FrameMode Light` или `-FrameMode Dark` временно задаёт режим тестового профиля. Без ключа действует текущий режим. Для `Frames` можно выбрать встроенную тему через `-FrameFamily` либо уже сохранённую в тестовой папке `Data/Themes` через `-FramePalette` с именем без расширения. Эти ключи взаимоисключающие. Укажите имя на плитке. Тест восстанавливает исходную палитру после съёмки. Перед сравнением проверьте строки `Visual check` и `Screen` в журналах.
+
+~~~powershell
+./check-changes.ps1 -Work $lab -SkipBuild -Scope Frames,Languages -FrameMode Light
+./check-changes.ps1 -Work $lab -SkipBuild -Scope Frames -FrameMode Light -FrameFamily Nord
+./check-changes.ps1 -Work $lab -SkipBuild -Scope Frames -FrameMode Dark -FrameFamily Nord
+~~~
+
+После правок в [общей таблице цветов](../src/palette.h) пересоберите движок и оболочку вместе через `-RebuildNative`. В каждой строке сначала хранятся три значения COLORREF для тёмного режима, затем три для светлого. Порядок цветов внутри тройки — фон, текст, акцент. Порядковые номера палитр используются в старых настройках и сохранённых темах. Внешний вид окон проверяют `Appearance` и `Desktop`, выбор формата записи — `Video`, вспомогательные окна движка — [test-dialogs.ps1](test-dialogs.ps1).
+
 [compare-frames.ps1](compare-frames.ps1) сравнивает каналы RGBA и создаёт `comparison/Changes.md`, таблицу `Pixels.csv` и карты отличий. Укажите `-FailOnFrameChange` для остановки после записи отчёта, если хотя бы один пиксель отличается. `-FrameTolerance` задаёт допустимую разницу для каждого канала от 0 до 254. Порог по умолчанию равен нулю. Скрипт не изменяет эталон. В PowerShell 7 используется встроенная System.Drawing, библиотека для сравнения в ShareY не добавляется.
 
 ## Устройство программы

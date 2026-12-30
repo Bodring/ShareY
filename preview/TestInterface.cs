@@ -143,6 +143,12 @@ namespace ShareYPreview {
         var expected=InterfaceValues.Parse("ShareY M1 · UI 1\nПараметры: text=95 density=96 stroke=0.6 radius=8 heading=25 side=13.5 action=13.5 popup=13.5 contrast=85 divider=0.6 arrow=1.2 dim=80 row=50 input=37 space=10 group=25 pad=25 toggle=36 cap=50 menuRow=41 menuTwo=67\n\nInter");
         check(initial.Same(expected)&&initial.Same(InterfaceValues.Parse(initial.Export())),"M1 Update 3 parameters, locale-independent export and import "+tag);
         var roles=InterfaceValues.Fields.Where(f=>f.Type).ToArray();
+        var changedWeights=initial.Copy();
+        foreach(var f in roles)changedWeights.Set(f.Key+"Weight",f.Weight==600?400:600);
+        changedWeights=InterfaceValues.Parse(changedWeights.Export());
+        check(roles.All(f=>changedWeights.Weight(f.Key,f.Weight==600)==(f.Weight==400)&&
+            !initial.Weight(f.Key,false)&&initial.Weight(f.Key,true)),
+            "explicit and inherited type weights survive a settings round trip "+tag);
         check(roles.Select(initial.Effective).SequenceEqual(new[]{13.3,14.25,12.35,15.2,23.75,12.83,12.83,12.83}),
             "type sizes include the 95% multiplier exactly once "+tag);
         foreach(var f in roles){

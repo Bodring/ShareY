@@ -105,13 +105,21 @@ static void scanPaint(HDC dc){
     }
     ebText(dc,status,scan.ready?scan.message:scanWord(SW_SCAN),mix(bg,fg,82),footer.body,0);
     LPCWSTR actions[SCN_BUTTONS]={NULL,L"←",L"→",scanWord(SW_COPY),scanWord(SW_OPEN),scan.ready?scanWord(SW_CLOSE):L"Esc"};
+    int baseline=0;
+    if(scan.count){
+        LPCWSTR words[]={actions[SCN_COPY],actions[SCN_CLOSE],actions[SCN_LINK]};
+        HGDIOBJ prior=SelectObject(dc,footer.body);
+        baseline=captionGroup(dc,ebDip(34),words,scan.link?3:2);
+        SelectObject(dc,prior);
+    }
     for(int i=1;i<SCN_BUTTONS;i++){
         RECT b=scan.button[i];
         if(IsRectEmpty(&b))continue;
         BOOL active=scan.hot==i||scan.focus==i||i==SCN_COPY;
         COLORREF fill=mix(bg,active?accent:fg,scan.down==i?32:active?17:7);
         barBox(dc,b,ebDip(7),fill,scan.focus==i?accent:fill);
-        ebText(dc,b,actions[i],active?accent:fg,footer.body,DT_CENTER);
+        ebLine(dc,b,actions[i],active?accent:fg,footer.body,DT_CENTER,
+               i>=SCN_COPY?baseline:0);
     }
     RestoreDC(dc,saved);
 }

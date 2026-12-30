@@ -375,12 +375,14 @@ static void optionsPaint(HDC dc,RECT clip){
     for(int i=1;i<=LB_TOOLS;i++)if(bo.p.on[i])count++;
     StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%d/%d":L"%d / %d",count,LB_TOOLS);
     boText(dc,boRect(counter,5+bo.pad,w-14-counter,29),n,muted,DT_RIGHT,FALSE);
+    const CaptureTints *tints=captureTints(card);
+    int baseline=0;
     for(int k=BO_ALL;k<=BO_APPLY;k++){
         RECT b=bo.key[k];BOOL hot=bo.hover==k||bo.down==k;
         if(k==BO_CONTRAST||k==BO_LINK){
             if(hot)barBox(dc,b,radius,line,line);
             b.right-=boPx(8);b.left+=boPx(8);
-            captureSwitch(dc,b,bo.scale,k==BO_LINK?bo.p.link:bo.p.contrast,hot,card,shot.ink);
+            captureSwitch(dc,b,bo.scale,k==BO_LINK?bo.p.link:bo.p.contrast,hot,card,shot.ink,tints);
             b.right-=boPx(48);
             boText(dc,b,boCaption(k),shot.ink,DT_LEFT,FALSE);
         }else if(k==BO_RADIUS){
@@ -389,7 +391,7 @@ static void optionsPaint(HDC dc,RECT clip){
             COLORREF active=bo.p.link?muted:shot.accent;
             boText(dc,boRect(20,end+68+3*bo.pad,106,29+bo.pad),boCaption(k),bo.p.link?muted:shot.ink,DT_LEFT,FALSE);
             InflateRect(&b,-boPx(8),0);
-            captureSlider(dc,b.left,b.right-1,cy,bo.scale,val,20,card,shot.ink,active,hot&&!bo.p.link,SL_BAR);
+            captureSliderState(dc,b.left,b.right-1,cy,bo.scale,val,20,card,shot.ink,active,hot&&!bo.p.link,SL_BAR,bo.p.link);
         }else if(k==BO_NUMBER){
             if(bo.editing)StringCchPrintfW(n,ARRAYSIZE(n),bo.scale<55?L"%s|%%":L"%s| %%",bo.number);
             else StringCchPrintfW(n,ARRAYSIZE(n),L"%d %%",radiusPercent(bo.p.link?boLinkedRadius():bo.p.radius));
@@ -402,7 +404,11 @@ static void optionsPaint(HDC dc,RECT clip){
             SelectObject(dc,bo.action?bo.action:GetStockObject(DEFAULT_GUI_FONT));
             SetTextColor(dc,apply?boInk():shot.ink);
             // Adjacent actions share a baseline even with ascenders and descenders.
-            barFitLine(dc,b,boCaption(k),DT_CENTER,currentLanguage==5?L"中":L"H");
+            if(k==BO_ALL||k==BO_CANCEL){
+                LPCWSTR words[]={boCaption(k),boCaption(k+1),k==BO_ALL?boCaption(BO_RESET):NULL};
+                baseline=captionGroup(dc,b.bottom-b.top,words,k==BO_ALL?3:2);
+            }
+            barFitLine(dc,b,boCaption(k),DT_CENTER,baseline);
         }
     }
     barBox(dc,bo.thumb,boPx(3),bo.hover==BO_SCROLL?muted:mix(bg,shot.ink,32),mix(bg,shot.ink,32));
@@ -417,7 +423,7 @@ static void optionsPaint(HDC dc,RECT clip){
             barBox(dc,row,min(radius,boPx(6)),fill,fill);
         }
         r.right-=boPx(4);
-        captureSwitch(dc,r,bo.scale,bo.p.on[id],bo.hover==key,card,shot.ink);
+        captureSwitch(dc,r,bo.scale,bo.p.on[id],bo.hover==key,card,shot.ink,tints);
         int ic=captureIcon(bo.scale,boPx(20)),x=r.left+boPx(16)-ic/2,y=(r.top+r.bottom-ic)/2;
         if(!packBlit(dc,35+id,ip.editor,x,y,ic,shot.ink,bo.p.on[id]?255:148))
             packBlit(dc,35+id,1,x,y,ic,shot.ink,bo.p.on[id]?255:148);
@@ -434,11 +440,7 @@ static void optionsPaint(HDC dc,RECT clip){
         }
     }
     if(bo.tab&&bo.tab!=BO_ROW){
-        RECT r=bo.key[bo.tab];
-        InflateRect(&r,-1,-1);
-        COLORREF ink=bo.tab==BO_APPLY?boInk():shot.accent;
-        SetDCBrushColor(dc,ink);
-        aaBar(dc,r.left+boPx(8),r.bottom-max(2,boPx(3)),r.right-r.left-2*boPx(8),max(1,boPx(2)));
+        captureFocusMark(dc,bo.key[bo.tab],bo.scale,bo.tab==BO_APPLY?boInk():shot.accent);
     }
     RestoreDC(dc,saved);
 }

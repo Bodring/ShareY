@@ -174,7 +174,7 @@ namespace ShareYPreview {
             Slot=index;title.Text=draftNames[index]??host.ProfileName(index);
             if(!rename){
                 for(int i=0;i<3;i++){
-                    var tab=tabs[i];tab.BackColor=i==index?palette.active:palette.frame;
+                    var tab=tabs[i];tab.BackColor=i==index?palette.SegmentChoice:palette.SegmentTrack;
                     tab.ForeColor=i==index?palette.ink:palette.sub;
                     string shortcut="Ctrl+"+(i+1);
                     string name=host.Saved(i)?host.ProfileName(i):L("Свободно");

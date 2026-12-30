@@ -171,14 +171,14 @@ namespace ShareYPreview {
         int pw=compact?h:Math.Min(Math.Max(104,desired),available-Math.Min(labelWidth,available/2));
         var select=R(area.X+inset,top,Math.Min(available-pw,Math.Max(96,labelWidth)),h);
         Button("rec-displays",select,name,RecordingDisplay,null,null,!previewRequest);
-        Label(name,R(select.X+5,top,select.Width-28,h),13,c.ink,role:"action");
+        Label(name,R(select.X+5,top,select.Width-28,h),13,c.ink,role:"action",rowSize:compact?0:13);
         Arrow(select.Right-13,top+h/2);
         var show=R(end-pw,top,pw,h);
         bool enabled=!previewRequest&&!displayLost&&ActiveScreen!=null;
         if(compact){
             Button("rec-preview",show,T(update),()=>Guard(ShowRecordScreen),c.button,c.line,enabled);
             IconAt("refresh",show.X+(h-16)/2,top+(h-16)/2);
-        }else Command("rec-preview",show,preview?"refresh":null,update,()=>Guard(ShowRecordScreen),enabled,size:13);
+        }else Command("rec-preview",show,preview?"refresh":null,update,()=>Guard(ShowRecordScreen),enabled,rowSize:13);
         if(!preview){
             DrawDisplayMap(R(area.X,show.Bottom+6,area.Width,area.Bottom-show.Bottom-11));
             return;

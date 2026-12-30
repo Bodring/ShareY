@@ -1,7 +1,7 @@
 using System;
 using System.Drawing;
-
 using System.Linq;
+using System.Windows.Forms;
 namespace ShareYPreview {
  internal sealed partial class Shell {
     private static readonly string[] qualityLabels={"Экономный","Баланс","Высокое","Вручную"};
@@ -79,15 +79,30 @@ namespace ShareYPreview {
         return VideoValue(VideoKey("Fps"))+" · "+width+" · "+quality;
     }
     private bool RecordPointerOn=>Value("RecordPointer")==1||Value("RecordPointer")==0&&Value("Cursor")!=0;
-    private void RecordFormat(Rectangle area,bool icons){
-        SegmentGroup(area,c.frame);
+    private void ChooseRecordFormat(bool gif){
+        if(movieGif==gif)return;
+        movieGif=gif;
+        Invalidate();
+        if(IsHandleCreated)for(int i=0;i<spots.Count;i++){
+            if(spots[i].id=="rec-MP4"||spots[i].id=="rec-GIF")
+                AccessibilityNotifyClients(AccessibleEvents.StateChange,i);
+        }
+    }
+    private void RecordFormat(Rectangle area){
+        SegmentGroup(area,c.SegmentTrack);
+        // A persistent choice uses a quieter accent than the Record action.
+        // Keep the shared segment padding, focus ring and border preference.
+        var chosen=c.LightPaper?c.SegmentChoice:Blend(c.active,c.accent,c.light?.09:.16);
+        var edge=c.LightPaper?Blend(c.line,c.accentText,.68):Blend(c.line,c.accent,.55);
         for(int i=0;i<2;i++){
             bool gif=i==1,on=gif==movieGif;
             var r=SegmentRect(area,i,2);
             string name=gif?"GIF":"MP4";
-            Button("rec-"+name,r,name,()=>{movieGif=gif;Invalidate();},on?c.active:(Color?)null,on?c.line:(Color?)null,track:area);
-            if(icons)IconAt(gif?"record-gif":"record",r.X+9,r.Y+(r.Height-16)/2);
-            Label(name,R(r.X+(icons?22:0),r.Y,r.Width-(icons?24:0),r.Height),14,on?c.ink:c.sub,on,1,"action");
+            var fill=Button("rec-"+name,r,T("Формат записи")+" · "+name,()=>ChooseRecordFormat(gif),
+                on?chosen:(Color?)null,on?edge:(Color?)null,track:area);
+            if(!Painting(r))continue;
+            var ink=c.LightPaper?ReadableInk(fill,on?c.accentText:c.sub):on?ReadableInk(chosen,c.ink):c.sub;
+            Label(name,r,14,ink,on,1,"action",rowSize:14,rowCase:RowCase.Capitals);
         }
     }
     private void ResetVideo(){
@@ -109,9 +124,9 @@ namespace ShareYPreview {
         var panel=R(x,y,w,small?174:182);
         Box(panel,14,c.card,c.line);
         int left=x+pad,a=y+pad-2,right=x+w-pad,width=right-left;
-        int fmt=small?104:112;
+        int fmt=Math.Max(small?104:112,2*(Measure("MP4",14,true,"action")+6+SegmentInset)+SegmentGap);
         Label(T("Качество записи"),R(left,a,width-fmt-6,36),small?17:18,c.ink,true);
-        RecordFormat(R(right-fmt,a,fmt,36),false);
+        RecordFormat(R(right-fmt,a,fmt,36));
         string preset=VideoKey("Preset");
         int current=Value(preset);
         int line=a+48;
@@ -120,7 +135,7 @@ namespace ShareYPreview {
         int total=qualityLabels.Sum(t=>Measure(T(t),size,true,"action"));
         bool equal=qualityLabels.All(t=>Measure(T(t),size,true,"action")+12<=(width-14)/4);
         int offset=left+SegmentInset;
-        SegmentGroup(track,c.frame);
+        SegmentGroup(track,c.SegmentTrack);
         for(int j=0;j<4;j++){
             int index=j;
             string text=T(qualityLabels[j]);
@@ -128,8 +143,8 @@ namespace ShareYPreview {
             int cell=j==3?right-offset-SegmentInset:Measure(text,size,true,"action")+(width-14-total)/4;
             var r=equal?SegmentRect(track,j,4):R(offset,line+SegmentInset,cell,track.Height-2*SegmentInset);offset+=cell+SegmentGap;
             Button("quality-"+j,r,text+" · "+QualityGuide(movieGif,index),()=>ChooseQuality(preset,index),
-                on?c.active:(Color?)null,on?c.line:(Color?)null,track:track);
-            Label(text,Inside(r,2),Measure(text,size,on,"action")>r.Width-7?12:size,on?c.ink:c.sub,on,1,"action");
+                on?c.SegmentChoice:(Color?)null,on?c.line:(Color?)null,track:track);
+            Label(text,Inside(r,2),Measure(text,size,on,"action")>r.Width-7?12:size,on?c.ink:c.sub,on,1,"action",rowSize:size);
         }
         string guidance=QualityGuide(movieGif,current);
         string summary=VideoDescription(!QualityExpanded);

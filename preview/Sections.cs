@@ -79,14 +79,15 @@ namespace ShareYPreview {
             bool selected=item.id==SectionId;
             int y=top+j*step-sectionScroll,h=NavHeight;
             var r=R(inset,y,width-2*inset,h);
-            Button("nav-section-"+item.id,r,T(item.label),()=>Navigate(item.id),selected?c.active:(Color?)null);
+            Button("nav-section-"+item.id,r,T(item.label),()=>Navigate(item.id),selected?c.nav:(Color?)null);
             spots[spots.Count-1].section=true;
             if(!sectionArea.IntersectsWith(r))continue;
-            if(selected)Box(R(r.Left,y+(h-16)/2,3,16),1,c.accent);
+            if(selected)Box(R(r.Left,y+(h-16)/2,3,16),1,c.accentText);
             IconAt(item.icon,RailIcon,y+(h-16)/2);
             string text=T(item.label);
             int available=r.Right-RailText-5;
-            Label(text,R(RailText,y,available,h),Measure(text,14,selected,"side")>available?13:14,selected||hoverId=="nav-section-"+item.id?c.ink:c.sub,selected,role:"side");
+            Label(text,R(RailText,y,available,h),Measure(text,14,selected,"side")>available?13:14,
+                selected?c.navInk:hoverId=="nav-section-"+item.id?c.ink:c.sub,selected,role:"side");
         }
         if(sectionMax>0){
             int h=Math.Max(22,sectionArea.Height*sectionArea.Height/(sectionArea.Height+sectionMax));

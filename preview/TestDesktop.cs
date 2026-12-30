@@ -111,12 +111,35 @@ namespace ShareYPreview {
         SendMessage(Handle,0xA1,(IntPtr)9,screen);Capture=false;
         check(pressed==null&&WindowState==FormWindowState.Normal,"interrupted maximize click cancels "+tag);
     }
+    private void CheckActionRow(double factor,Action<bool,string> check){
+        int h=(int)Math.Round(36*factor);
+        var regular=InterfaceFont(14,false,"action",factor);
+        var selected=InterfaceFont(14,true,"action",factor);
+        var smaller=InterfaceFont(13,false,"action",factor);
+        using(var image=new Bitmap(640,h+6,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+        using(var g=Graphics.FromImage(image)){
+            var box=R(0,3,image.Width,h);
+            foreach(bool han in new[]{false,true})
+            foreach(var kind in new[]{RowCase.Normal,RowCase.Mixed,RowCase.Capitals,RowCase.Latin,RowCase.Acronyms}){
+                int axis=desktopText.Baseline(g,regular,h,han,kind);
+                bool OnRow(string text,Font font)=>desktopText.Print(g,text,font,box,Color.White,1,true,regular,han,kind)
+                    &&desktopText.LastBaseline==box.Y+axis;
+                bool ok=kind==RowCase.Capitals?OnRow("MP4",selected)&&OnRow("GIF",regular):
+                    kind==RowCase.Mixed||kind==RowCase.Acronyms?OnRow(han?"自动":"Авто",selected)&&OnRow("PNG",regular)&&OnRow("JPEG",smaller):
+                    han?OnRow("带标注",regular)&&OnRow("提取文字",smaller)&&OnRow("更多",selected):
+                    OnRow("Считать QR",regular)&&OnRow("Copy",smaller)&&OnRow("Öffnen",selected)&&
+                    OnRow("Más",regular)&&OnRow("Équilibré",selected);
+                check(axis>0&&axis<h&&ok,"shared button baseline "+factor+" "+kind+" han="+han);
+            }
+        }
+    }
     private void CheckRowText(int index,string tag,Action<bool,string> check,Action<string> say){
         // Measure visible text on a real GDI surface, not the nominal height
         // of the font. This is the pair of labels in the Startup details row.
         string[] lines={"Сведения об автозапуске","Выключен","Startup details","Dateiformat","Captura de región",
             "Réglages avancés","启动信息","25 кадров/с","MP4","100%"};
         foreach(double factor in index==11&&tag.StartsWith("96-")?new[]{.9,1,1.25,1.5,1.75,2}:new[]{baseScale}){
+            if(index==11)CheckActionRow(factor,check);
             int w=(int)Math.Round(268*factor),h=(int)Math.Round(RowHeight(53)*factor*ui.Factor("density"));
             var box=R(0,0,w,h*lines.Length);
             using(var dest=surface.Begin())
@@ -162,6 +185,34 @@ namespace ShareYPreview {
                 await Task.Delay(180);SetMinimum();
                 var dpi=GetDpiForWindow(Handle);
                 string tag=dpi+"-"+display.Bounds.Width;
+                int savedMode=Value("Mode");
+                try{
+                    if(savedMode!=1){Apply(("Mode",1));await until(()=>Value("Mode")==1&&c.light);}
+                    foreach(bool gallery in new[]{false,true}){
+                        Size=new Size(Px(gallery?798:1110),Px(gallery?646:790));
+                        Navigate(gallery?"gallery":"label");LayoutSearch();Refresh();
+                        await until(()=>!refreshActive&&pendingPictures.Count==0);
+                        string name="search-"+(gallery?"gallery-":"commands-")+tag;
+                        string title=T(gallery?"Поиск в галерее":"Поиск команд, настроек и файлов");
+                        hoverId="search";Refresh();snap(name+"-hover");hoverId=null;
+                        key(Keys.Control|(gallery?Keys.F:Keys.K));Refresh();
+                        check(search.Visible&&search.AccessibleName==title&&c.LightPaper&&
+                            search.BackColor.ToArgb()==Color.White.ToArgb()&&D(SearchTextArea).Contains(search.Bounds)&&
+                            search.Left==D(SearchTextArea).Left&&Contrast(searchHint,search.BackColor)>=4.5,
+                            "light search matches header "+name);
+                        snap(name+"-empty");
+                        search.Text=title;Refresh();snap(name+"-matching");
+                        search.Text=gallery?"Пример":T("Захват");Refresh();
+                        check(draft==search.Text&&search.BackColor.ToArgb()==c.SearchSurface.ToArgb()&&
+                            (!gallery||GalleryQuery==draft),"typing in "+name);
+                        snap(name+"-typed");
+                        key(Keys.Escape);Refresh();
+                        check(!search.Visible&&draft.Length==0,"restore placeholder "+name);
+                    }
+                }finally{
+                    ClearSearch();Navigate("label");
+                    if(savedMode!=1){Apply(("Mode",savedMode));await until(()=>Value("Mode")==savedMode);}
+                }
                 Size=new Size(Px(1176),Px(886));
                 Navigate("colors");Refresh();snap("tall-"+tag);
                 CheckFrame(check,tag,dir);

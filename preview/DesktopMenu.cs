@@ -72,12 +72,13 @@ namespace ShareYPreview {
                 int above=Owner.Items[0]==this?menu.EdgeInset:inset;
                 int below=Owner.Items[Owner.Items.Count-1]==this?menu.EdgeInset:inset;
                 using(var path=Rounded(R(0,top+above,w,h-top-above-below),ItemCorner))
-                using(var fill=new SolidBrush(Blend(colors.card,colors.ink,colors.light?.065:.07)))
+                using(var fill=new SolidBrush(colors.LightPaper?colors.HoverFill(colors.card,colors.ink,.07):
+                    Blend(colors.card,colors.ink,colors.light?.065:.07)))
                     g.FillPath(fill,path);
             }
             if(row.current){
                 float d=Math.Max(4,(float)factor*5);
-                using(var brush=new SolidBrush(colors.accent))
+                using(var brush=new SolidBrush(colors.accentText))
                     g.FillEllipse(brush,(float)(12.5*factor)-d/2,mid-d/2,d,d);
             }
             if(iconColumn){

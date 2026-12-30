@@ -24,6 +24,8 @@ namespace ShareYPreview {
     private int RailText=>RailAxis+10+IconDistance+(IconSize(16)-16)/2;
     private Rectangle sheet,content,searchRect;
     private TextBox search;
+    private Color searchHint;
+    private Rectangle SearchTextArea=>R(searchRect.X+36,searchRect.Y,searchRect.Width-(wide?106:44),searchRect.Height);
     private string draft="";
     // Drawing text on a GDI+ bitmap makes GDI+ copy a temporary DIB each
     // time TextRenderer borrows its HDC. Share a single screen-compatible DC.
@@ -247,7 +249,10 @@ namespace ShareYPreview {
         string custom=pack==2?look?.Custom??ActivePack:null;
         if(reload||custom!=loadedCustom)SyncIcons(custom);
         int dark=day?0:1;DwmSetWindowAttribute(Handle,20,ref dark,4);
-        search.ForeColor=c.ink;search.BackColor=c.field;search.AccessibleName=T("Поиск команд, настроек и файлов");
+        search.BackColor=c.SearchSurface;
+        search.ForeColor=c.LightPaper?ReadableInk(c.SearchSurface,c.ink):c.ink;
+        searchHint=c.LightPaper?ReadableInk(c.SearchSurface,c.sub):c.sub;
+        search.AccessibleName=T("Поиск команд, настроек и файлов");
         SetWindowZoom(Value("Scale",100),look!=null?"trial":"apply");
         c.Zoom=baseScale;
         LayoutSearch();Invalidate();
@@ -297,8 +302,9 @@ namespace ShareYPreview {
         searchRect=R((logicalW-sw)/2,(bar-searchHeight-1)/2,sw,searchHeight);
         c.ActionFace=Face(14,false,"action");
         search.Font=Face(14);
+        var area=D(SearchTextArea);
         int sh=search.PreferredHeight;
-        search.Bounds=new Rectangle(Px(searchRect.X+34),Px(bar/2)-sh/2,Px(sw-(wide?102:48)),sh);
+        search.Bounds=new Rectangle(area.Left,area.Top+(area.Height-sh)/2,area.Width,sh);
         if(draft.Length>0)search.Visible=true;
         if(wide)drawer=false;
     }
@@ -343,6 +349,17 @@ namespace ShareYPreview {
         float weight=Tuned?(float)ui["arrow"]:1;
         Line(x-3,y-offset,x,y+offset,c.sub,weight);Line(x,y+offset,x+3,y-offset,c.sub,weight);
     }
+    // Round the two edges once. A 35-unit row often has a half-pixel axis.
+    private float RowAxis(Rectangle row)=>(Px(row.Top)+Px(row.Bottom))*.5f;
+    private void RowArrow(int x,float axis,bool up=false){
+        float half=(float)(3*scale),tip=(float)((up?-2:2)*scale);
+        float weight=Tuned?(float)ui["arrow"]:1;
+        int mid=Px(x);
+        using(var pen=new Pen(c.sub,Math.Max(1f,(float)(weight*scale)))){
+            canvas.DrawLine(pen,mid-half,axis-tip,mid,axis+tip);
+            canvas.DrawLine(pen,mid,axis+tip,mid+half,axis-tip);
+        }
+    }
     private void Chevron(int x,int y,Color color,bool left=false,int size=4){
         int a=left?-size:size;
         float weight=Tuned?(float)ui["arrow"]*1.25f:1.25f;
@@ -357,14 +374,16 @@ namespace ShareYPreview {
         textWidths[k]=width;
         return width;
     }
-    private void Label(string text,Rectangle r,int size,Color ink,bool strong=false,int align=0,string role=null){
+    private RowCase MainRowCase=>language>=1&&language<=4?RowCase.Latin:RowCase.Normal;
+    private void Label(string text,Rectangle r,int size,Color ink,bool strong=false,int align=0,string role=null,int rowSize=0,RowCase rowCase=RowCase.Normal,bool optical=false){
         if(string.IsNullOrEmpty(text)||r.Width<=0||r.Height<=0||!Painting(r))return;
+        if(rowSize>0&&rowCase==RowCase.Normal)rowCase=MainRowCase;
         var font=Face(size,strong,role);
 #if PREVIEW_TEST
         ReviewText(text,r.Width,size,strong,role);
         if(!standardText)
 #endif
-        if(desktopText.Print(canvas,text,font,D(r),ink,align,role=="action"))return;
+        if(desktopText.Print(canvas,text,font,D(r),ink,align,optical||role=="action",rowSize>0?Face(rowSize,false,role):null,language==5,rowCase))return;
         TextRenderer.DrawText(canvas,text,font,D(r),ink,StyleText|(align==1?TextFormatFlags.HorizontalCenter:align==2?TextFormatFlags.Right:TextFormatFlags.Left));
     }
     private void BackLink(Rectangle hit,string title,Action action,int headingY,string heading){
@@ -375,48 +394,80 @@ namespace ShareYPreview {
     }
     private void BackGlyph(Rectangle hit,Color color,int size,float? axis=null){
         if(!Painting(hit))return;
-        var r=D(hit);
+        DrawBackGlyph(D(hit),color,size*scale,axis);
+    }
+    private void DrawBackGlyph(Rectangle r,Color color,double size,float? axis=null){
         float cx=r.X+r.Width*.5f,cy=axis??(r.Y+r.Height*.5f);
-        float a=(float)(size*scale*.42),b=a*.85f;
         float weight=(float)(scale*(Tuned?ui["arrow"]:1)*1.25);
+        float a=(float)Math.Min(size*.42,(r.Width-weight)/2),b=a*.85f;
         using(var pen=new Pen(color,Math.Max(1,weight))){
             pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
             canvas.DrawLine(pen,cx-a,cy,cx+a,cy);
             canvas.DrawLines(pen,new[]{new PointF(cx-a+b,cy-b),new PointF(cx-a,cy),new PointF(cx-a+b,cy+b)});
         }
     }
-    private void IconAt(string key,int x,int y,int n=16){
-        if(key==null||!Painting(R(x,y,n,n)))return;
-        if(key=="back"){BackGlyph(R(x,y,n,n),c.ink,n);return;}
-        if(key=="time"){
-            using(var edge=new SolidBrush(RGB(0x5499c6)))canvas.FillEllipse(edge,D(R(x+1,y+1,14,14)));
-            canvas.FillEllipse(Brushes.WhiteSmoke,D(R(x+3,y+3,10,10)));
-            Line(x+8,y+4,x+8,y+8,RGB(0x203451));Line(x+8,y+8,x+11,y+10,RGB(0x203451));
-            return;
-        }
-        if(key=="qr"){
-            var ink=c.light?c.ink:RGB(0xcce3f8);
-            foreach(var p in new[]{new Point(x+1,y+1),new Point(x+8,y+1),new Point(x+1,y+8)}){
-                Fill(R(p.X,p.Y,6,6),ink);Fill(R(p.X+1,p.Y+1,4,4),c.button);Fill(R(p.X+2,p.Y+2,2,2),ink);
+    private void IconAt(string key,int x,int y,int n=16,bool disabled=false,float? axis=null){
+        if(key==null)return;
+        // The slot stays on its layout axis. All icon types and the disabled
+        // overlay share one device-pixel rectangle, including at fractional DPI.
+        bool tuned=Tuned&&n==16;
+        int pixels=tuned?ui.IconPixels(baseScale):Px(n);
+        var bounds=tuned?R((int)Math.Round((x+n*.5)*scale-pixels*.5),
+            (int)Math.Round((y+n*.5)*scale-pixels*.5),pixels,pixels):R(Px(x),Px(y),pixels,pixels);
+        if(axis.HasValue)bounds.Y=(int)Math.Round(axis.Value-pixels*.5);
+        if(!D(paintBounds).IntersectsWith(bounds))return;
+        if(key=="back")DrawBackGlyph(bounds,c.ink,pixels,axis);
+        else if(key=="time"||key=="qr")DrawInlineIcon(key,bounds,axis);
+        else if(pack==0&&pixels==16&&icons.TryGetValue((key,0),out var original)&&original.Width==16)
+            canvas.DrawImageUnscaled(original,bounds.Location);
+        else{
+            var scaled=(key,pixels);
+            if(!icons.TryGetValue(scaled,out var tile)){
+                tile=Glyph(key,pixels);
+                if(tile==null)return;
+                icons.Add(scaled,tile);
             }
-            Fill(R(x+8,y+8,2,3),ink);Fill(R(x+12,y+8,2,5),ink);Fill(R(x+8,y+12,4,2),ink);
+            canvas.DrawImageUnscaled(tile,bounds.Location);
+        }
+        if(disabled)using(var veil=new SolidBrush(Color.FromArgb(160,c.card)))canvas.FillRectangle(veil,bounds);
+    }
+    private void DrawInlineIcon(string key,Rectangle bounds,float? axis=null){
+        int P(int v)=>(int)Math.Round(v*bounds.Width/16d);
+        if(key=="time"){
+            float unit=bounds.Width/16f,cx=bounds.X+8*unit,cy=axis??(bounds.Y+8*unit);
+            using(var edge=new SolidBrush(RGB(0x5499c6)))canvas.FillEllipse(edge,cx-7*unit,cy-7*unit,14*unit,14*unit);
+            canvas.FillEllipse(Brushes.WhiteSmoke,cx-5*unit,cy-5*unit,10*unit,10*unit);
+            using(var pen=new Pen(RGB(0x203451),Math.Max(1,unit))){
+                canvas.DrawLine(pen,cx,cy-4*unit,cx,cy);
+                canvas.DrawLine(pen,cx,cy,cx+3*unit,cy+2*unit);
+            }
             return;
         }
-        if(Tuned&&n==16){
-            int adjusted=IconSize(n);
-            x+=(n-adjusted)/2;y+=(n-adjusted)/2;n=adjusted;
+        using(var ink=new SolidBrush(c.light?c.ink:RGB(0xcce3f8)))
+        using(var paper=new SolidBrush(c.button)){
+            // Round each finder as a unit. Rounding six separate edges can
+            // erase one side of a small square at fractional DPI.
+            int rim=Math.Max(1,P(1)),side=Math.Min((bounds.Width-rim)/2,Math.Max(5,P(6)));
+            int start=(bounds.Width-2*side-rim)/2,next=start+side+rim;
+            void Finder(int x,int y){
+                var outer=R(bounds.X+x,bounds.Y+y,side,side);
+                canvas.FillRectangle(ink,outer);
+                canvas.FillRectangle(paper,Inside(outer,rim));
+                if(side>4*rim)canvas.FillRectangle(ink,Inside(outer,2*rim));
+            }
+            Finder(start,start);Finder(next,start);Finder(start,next);
+            int x=bounds.X+next,y=bounds.Y+next,d=Math.Max(1,P(2));
+            canvas.FillRectangle(ink,x,y,d,side/2);
+            canvas.FillRectangle(ink,x+side-d,y,d,side-rim);
+            canvas.FillRectangle(ink,x,y+side-d,side-d,d);
         }
-        int pixels=Px(n);
-        if(pack==0&&pixels==16&&icons.TryGetValue((key,0),out var original)&&original.Width==16){
-            canvas.DrawImageUnscaled(original,Px(x),Px(y));return;
-        }
-        var scaled=(key,pixels);
-        if(!icons.TryGetValue(scaled,out var tile)){
-            tile=Glyph(key,pixels);
-            if(tile==null)return;
-            icons.Add(scaled,tile);
-        }
-        canvas.DrawImageUnscaled(tile,Px(x),Px(y));
+    }
+    private void DrawSpotFocus(Spot f){
+        var pixels=f.segmentPixels.IsEmpty?D(f.r):f.segmentPixels;
+        int radius=f.curvePixels??ui.ControlRadius(scale);
+        if(!f.accentFill){OutlineInside(pixels,radius,2,c.accent);return;}
+        var fill=hoverId==f.id?c.HoverFill(c.accent,c.ink,pressed==f.id?.14:.07):c.accent;
+        DrawButtonFocus(canvas,pixels,radius,scale,fill,c.onAccent);
     }
 #if !PREVIEW_TEST
     [System.Diagnostics.Conditional("PREVIEW_TEST")] private void PaintStage(string stage){}
@@ -476,7 +527,7 @@ namespace ShareYPreview {
             if(modalDepth==0&&keyFocus&&focusId!=null&&focusId!="search"){
                 var f=spots.Find(s=>s.id==focusId);
                 if(f!=null&&f.media==null&&(!f.body||content.Contains(f.r))&&(!f.section||sectionArea.Contains(f.r)))
-                    OutlineInside(f.segmentPixels.IsEmpty?D(f.r):f.segmentPixels,f.curvePixels??ui.ControlRadius(scale),2,c.accent);
+                    DrawSpotFocus(f);
             }
         }
         canvas=null;
@@ -505,19 +556,33 @@ namespace ShareYPreview {
         if(brand.Width>=90)Label("ShareY",R(brand.Left+28,0,62,bar),16,c.ink,true);
         if(brand.Width==138){
             var tag=R(brand.Right-50,(bar-18)/2,50,18);
-            Box(tag,5,c.active);Label("Preview",tag,11,c.accent,true,1);
+            Box(tag,5,c.active);Label("Preview",tag,11,c.accentText,true,1);
         }
         var s=searchRect;
         string searchName=T(GalleryScope?"Поиск в галерее":"Поиск команд, настроек и файлов");
         if(search.AccessibleName!=searchName)search.AccessibleName=searchName;
-        Button("search",s,searchName,StartSearch,c.field,search.Focused?c.accent:c.line);
+        Button("search",s,searchName,StartSearch,c.SearchSurface,c.SearchEdge(search.Focused,hoverId=="search"),tintHover:!c.LightPaper);
+        if(c.LightPaper&&search.Focused&&Painting(s)){
+            var spot=spots[spots.Count-1];
+            using(var outline=Rounded(D(s),spot.curvePixels.Value))
+            using(var pen=new Pen(c.accentText,Math.Max(1,Px(1))))canvas.DrawPath(pen,outline);
+        }
         int sy=s.Y+(s.Height-33)/2;
-        using(var pen=new Pen(c.sub,(float)(1.3*scale)))canvas.DrawEllipse(pen,D(R(s.X+12,sy+10,11,11)));
-        Line(s.X+22,sy+20,s.X+26,sy+24,c.sub,1.3f);
-        if(!search.Visible)Label(T(GalleryScope?"Поиск в галерее":wide?"Поиск команд, настроек и файлов":thin?"Поиск команд":"Поиск команд и файлов"),R(s.X+36,s.Y,s.Width-(wide?106:44),s.Height),14,c.sub);
+        using(var pen=new Pen(searchHint,(float)(1.3*scale)))canvas.DrawEllipse(pen,D(R(s.X+12,sy+10,11,11)));
+        Line(s.X+22,sy+20,s.X+26,sy+24,searchHint,1.3f);
+        if(!search.Visible&&Painting(s)){
+            string hint=T(GalleryScope?"Поиск в галерее":wide?"Поиск команд, настроек и файлов":thin?"Поиск команд":"Поиск команд и файлов");
+#if PREVIEW_TEST
+            ReviewText(hint,SearchTextArea.Width,14,false);
+#endif
+            // The borderless Win32 edit draws from its top-left. Match its
+            // origin and GDI font, even on an odd-height, fractional-DPI bar.
+            TextRenderer.DrawText(canvas,hint,search.Font,search.Bounds,searchHint,StyleText&~TextFormatFlags.VerticalCenter);
+        }
         if(wide){
-            var ctrl=R(s.Right-61,s.Top+(s.Height-21)/2,31,21);Box(ctrl,5,c.paper,c.line);Label("Ctrl",ctrl,11,c.ink,false,1);
-            var k=R(s.Right-26,ctrl.Y,19,21);Box(k,5,c.paper,c.line);Label(GalleryScope?"F":"K",k,11,c.ink,false,1);
+            var keycap=c.LightPaper?c.field:c.paper;
+            var ctrl=R(s.Right-61,s.Top+(s.Height-21)/2,31,21);Box(ctrl,5,keycap,c.line);Label("Ctrl",ctrl,11,c.ink,false,1);
+            var k=R(s.Right-26,ctrl.Y,19,21);Box(k,5,keycap,c.line);Label(GalleryScope?"F":"K",k,11,c.ink,false,1);
         }
         int step=wide?44:thin?34:36;
         for(int j=0;j<3;j++){
@@ -536,8 +601,8 @@ namespace ShareYPreview {
         void Nav(string id,int y,string icon,string label,Action action,string value=""){
             var rect=R(inset,y,width-2*inset,h);
             bool on=(draft.Length==0||GalleryScope)&&(SectionId==id||compact&&id=="settings"&&SettingsSection);
-            Button("nav-"+id,rect,T(label),()=>{drawer=false;action();},on?c.active:(Color?)null);
-            if(on)Box(R(rect.Left,y+(h-16)/2,3,16),1,c.accent);
+            Button("nav-"+id,rect,T(label),()=>{drawer=false;action();},on?c.nav:(Color?)null);
+            if(on)Box(R(rect.Left,y+(h-16)/2,3,16),1,c.accentText);
             IconAt(icon,RailIcon,y+(h-16)/2);
             if(!compact){
                 int reserved=id=="settings"?30:8;
@@ -547,9 +612,9 @@ namespace ShareYPreview {
                     else value="";
                 }
                 int available=rect.Right-RailText-reserved;
-                Label(T(label),R(RailText,y,available,h),Measure(T(label),14,on,"side")>available?13:14,c.ink,on,role:"side");
+                Label(T(label),R(RailText,y,available,h),Measure(T(label),14,on,"side")>available?13:14,on?c.navInk:c.ink,on,role:"side");
                 if(id=="settings")Arrow(rect.Right-19,y+h/2,SettingsSection);
-                else Label(value,R(rect.X+10,y,rect.Width-23,h),13,c.sub,false,2);
+                else Label(value,R(rect.X+10,y,rect.Width-23,h),13,on?c.navSub:c.sub,false,2);
             }
         }
         int bottom=logicalH-rim-h,footer=bottom-step;

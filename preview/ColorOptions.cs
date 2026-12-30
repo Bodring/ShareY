@@ -136,7 +136,7 @@ namespace ShareYPreview {
         Box(panel,12,c.card,c.line);
         int sw=Measure(status,14,true)+18;
         Label(name,R(x+18,y+11,w-sw-38,26),15,c.ink,true);
-        Label(status,R(x+w-sw-18,y+11,sw,26),14,c.accent,true,2);
+        Label(status,R(x+w-sw-18,y+11,sw,26),14,c.accentText,true,2);
         ExplanationText(rule,x+18,y+40,w-36);
         int row=panel.Bottom-50;
         Line(x+17,row,x+w-17,row,c.line);

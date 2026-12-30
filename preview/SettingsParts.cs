@@ -204,7 +204,7 @@ namespace ShareYPreview {
 #if PREVIEW_TEST
         ReviewChoice(key,field,value);
 #endif
-        Box(field,8,c.paper,c.line);
+        Box(field,8,c.LightPaper?c.field:c.paper,c.LightPaper?(Color?)null:c.line);
         Label(value,R(field.X+11,field.Y,width-37,h),14,c.ink);
         Arrow(right-16,center);
     }
@@ -228,11 +228,11 @@ namespace ShareYPreview {
     }
     private int SettingTabs(string id,string[] names,int current,int x,int y,int w,Action<int> onClick){
         var track=R(x,y,w,FieldHeight);
-        SegmentGroup(track,c.frame);
+        SegmentGroup(track,c.SegmentTrack);
         for(int i=0;i<names.Length;i++){
             var cell=SegmentRect(track,i,names.Length);int index=i;
-            Button(id+"-"+index,cell,T(names[i]),()=>onClick(index),current==i?c.active:(Color?)null,current==i?c.line:(Color?)null,track:track);
-            Label(T(names[i]),Inside(cell,2),13,current==i?c.ink:c.sub,current==i,1,"action");
+            Button(id+"-"+index,cell,T(names[i]),()=>onClick(index),current==i?c.SegmentChoice:(Color?)null,current==i?c.line:(Color?)null,track:track);
+            Label(T(names[i]),Inside(cell,2),13,current==i?c.ink:c.sub,current==i,1,"action",rowSize:names.Length>1?13:0,rowCase:id=="codec"?RowCase.Acronyms:RowCase.Normal);
         }
         return track.Bottom+12;
     }

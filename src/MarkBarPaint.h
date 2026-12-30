@@ -4,16 +4,21 @@ static HFONT mbFont(int height,LPCWSTR face,int weight){
     return CreateFontW(-max(8,mbPx(height)),0,0,0,weight,0,0,0,DEFAULT_CHARSET,
         OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,face);
 }
-static void mbStr(HDC dc,RECT r,LPCWSTR text,HFONT f,COLORREF fg,UINT align){
+static void mbLine(HDC dc,RECT r,LPCWSTR text,HFONT f,COLORREF fg,UINT align,int baseline){
     HGDIOBJ prior=SelectObject(dc,f);SetTextColor(dc,fg);
-    r=captionAxis(dc,r,text);
-    // A leading glyph can extend a pixel into the left padding. Keep the
-    // measured alignment and the right edge used for ellipsis unchanged.
-    int saved=align==DT_LEFT&&r.left>mbp.pop.left?SaveDC(dc):0;
-    if(saved&&IntersectClipRect(dc,r.left-1,r.top,r.right,r.bottom)!=ERROR)align|=DT_NOCLIP;
-    DrawTextW(dc,text,-1,&r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX|align);
-    if(saved)RestoreDC(dc,saved);
+    captionDraw(dc,r,text,align,baseline);
     SelectObject(dc,prior);
+}
+static void mbStr(HDC dc,RECT r,LPCWSTR text,HFONT f,COLORREF fg,UINT align){
+    mbLine(dc,r,text,f,fg,align,0);
+}
+static int mbDigitBaseline(HDC dc,RECT r){
+    if(!mbp.digitMid&&mbp.body){
+        HGDIOBJ prior=SelectObject(dc,mbp.body);
+        mbp.digitMid=captionMid(dc,L'0');
+        SelectObject(dc,prior);
+    }
+    return mbp.digitMid>0?(r.bottom-r.top+mbp.digitMid)/2:0;
 }
 static void mbTextAt(HDC dc,int x,int y,int width,int height,LPCWSTR label,COLORREF color,UINT align){
     int l=mbp.pop.left,t=mbp.pop.top;
@@ -80,7 +85,7 @@ static void mbChannel(HDC dc,int key,COLORREF color,int alpha){
     int shift=(key-MBP_R)*8,channel=key==MBP_A?alpha:(color>>shift)&255;
     WCHAR value[16];
     StringCchPrintfW(value,16,L"%c   %d",L"RGBA"[key-MBP_R],channel);
-    mbStr(dc,(RECT){mbp.pop.left+mbPx(12),r.top,r.left-mbPx(4),r.bottom},value,mbp.body,shot.ink,DT_LEFT);
+    mbLine(dc,(RECT){mbp.pop.left+mbPx(12),r.top,r.left-mbPx(4),r.bottom},value,mbp.body,shot.ink,DT_LEFT,mbDigitBaseline(dc,r));
     int x=r.left+mbPx(5),y=(r.top+r.bottom)/2,width=r.right-x-mbPx(5),h=max(2,mbPx(6));
     for(int i=0;i<width;i++){
         DWORD v=MulDiv(i,255,width-1);
@@ -97,10 +102,15 @@ static void mbChannel(HDC dc,int key,COLORREF color,int alpha){
 static void mbDrawColors(HDC dc,MarkStyle *s,COLORREF bg,COLORREF fg,COLORREF accent){
     int c=mbp.menu,alpha=*mbInteger(s,c);
     COLORREF rgb=*mbColor(s,c),muted=mix(bg,fg,75),edge=mix(bg,fg,20);
+    LPCWSTR words[]={mbLabel(MBP_SPECTRUM),mbLabel(MBP_PALETTE),mbLabel(MBP_CHANNELS)};
+    RECT tab=mbp.key[MBP_SPECTRUM];
+    HGDIOBJ old=SelectObject(dc,mbp.body);
+    int baseline=captionGroup(dc,tab.bottom-tab.top,words,3);
+    SelectObject(dc,old);
     for(int i=MBP_SPECTRUM;i<=MBP_CHANNELS;i++){
         RECT r=mbp.key[i];
         if(i==mbp.hover)mbPill(dc,r,mix(bg,fg,8),mix(bg,fg,8));
-        mbStr(dc,r,mbLabel(i),mbp.body,i==mbp.tab?fg:muted,DT_CENTER);
+        mbLine(dc,r,mbLabel(i),mbp.body,i==mbp.tab?fg:muted,DT_CENTER,baseline);
         if(i==mbp.tab)mbMark(dc,accent,r.left+mbPx(3),r.bottom,r.right-r.left-mbPx(6),max(1,mbPx(2)));
     }
     if(mbp.tab==MBP_PALETTE){
@@ -167,7 +177,7 @@ static void mbNumeric(HDC dc,MarkStyle *s,COLORREF bg,COLORREF ink,COLORREF acce
     }
     WCHAR txt[32];mbValueLabel(txt,m,v,TRUE);
     if(mbp.focus==MBP_VALUE)StringCchPrintfW(txt,32,L"%s|",mbp.input);
-    mbStr(dc,mbp.key[MBP_VALUE],txt,mbp.body,ink,DT_CENTER);
+    mbLine(dc,mbp.key[MBP_VALUE],txt,mbp.body,ink,DT_CENTER,mbDigitBaseline(dc,mbp.key[MBP_VALUE]));
     mbStr(dc,mbp.key[MBP_LESS],L"−",mbp.body,ink,DT_CENTER);
     mbStr(dc,mbp.key[MBP_MORE],L"+",mbp.body,ink,DT_CENTER);
     RECT r=mbp.key[MBP_SLIDER];

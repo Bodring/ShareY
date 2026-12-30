@@ -49,12 +49,12 @@ namespace ShareYPreview {
         Label(T("Цветовая тема"),R(left,head,stack?inside:inside-total-8,stack?24:bh),15,c.ink,true);
         int start=right-total;
         var track=R(start,row,total,bh);
-        SegmentGroup(track,c.frame);start+=SegmentInset;
+        SegmentGroup(track,c.SegmentTrack);start+=SegmentInset;
         for(int j=0;j<3;j++){
             int mode=modes[j];bool active=Value("Mode")==mode;
             var cell=R(start,row+SegmentInset,widths[j],bh-2*SegmentInset);
-            Button("day-"+mode,cell,T(titles[j]),()=>ChangeLook("Mode",mode),active?c.active:(Color?)null,active?c.line:(Color?)null,track:track);
-            Label(T(titles[j]),cell,14,active?c.ink:c.sub,active,1,"action");
+            Button("day-"+mode,cell,T(titles[j]),()=>ChangeLook("Mode",mode),active?c.SegmentChoice:(Color?)null,active?c.line:(Color?)null,track:track);
+            Label(T(titles[j]),cell,14,active?c.ink:c.sub,active,1,"action",rowSize:14);
             start+=cell.Width+SegmentGap;
         }
         for(int i=0;i<count;i++){
@@ -75,7 +75,7 @@ namespace ShareYPreview {
             int middle=(cell.Left+cell.Right)/2,cy=top+height/2-11;
             Dot(middle-10,cy-10,20,accent);
             if(pick)Tick(middle-6,cy,Contrast(accent,Color.White)>Contrast(accent,Color.Black)?Color.White:RGB(0x101122));
-            Label(family[0],R(a+4,cy+10,cell.Width-8,cell.Bottom-cy-14),13,ink,pick,1,"action");
+            Label(family[0],R(a+4,cy+10,cell.Width-8,cell.Bottom-cy-14),13,ink,pick,1,"action",rowSize:13);
         }
         Line(left,savedTop+gap/2,right,savedTop+gap/2,c.line);
         Label(T("Мои темы"),R(left,savedTop+gap,inside,30),15,c.ink,true);
@@ -88,7 +88,7 @@ namespace ShareYPreview {
                 Button("new-theme",cell,T("Создать тему"),SaveTheme,c.button,c.line);
                 Line(mx-6,cy,mx+6,cy,c.accent,1.5f);Line(mx,cy-6,mx,cy+6,c.accent,1.5f);
                 string label=Measure(T("Создать тему"),13,false,"action")>cell.Width-10?T("Создать"):T("Создать тему");
-                Label(label,R(a+4,cy+10,cell.Width-8,cell.Bottom-cy-14),13,c.ink,false,1,"action");
+                Label(label,R(a+4,cy+10,cell.Width-8,cell.Bottom-cy-14),13,c.ink,false,1,"action",rowSize:i%cols==0?0:13);
                 break;
             }
             var item=look.saved[i];string id="saved-theme-"+i;
@@ -105,7 +105,7 @@ namespace ShareYPreview {
             Dot(mx-10,cy-10,20,accent);
             if(selectedFile)Tick(mx-6,cy,Contrast(accent,Color.White)>Contrast(accent,Color.Black)?Color.White:RGB(0x101122));
             var text=R(a+5,cy+10,cell.Width-10,cell.Bottom-cy-14);
-            if(Painting(text))desktopText.Print(canvas,item.title,Face(13,selectedFile,"action"),D(text),ink,1,true);
+            if(Painting(text))desktopText.Print(canvas,item.title,Face(13,selectedFile,"action"),D(text),ink,1,true,Face(13,false,"action"),language==5,MainRowCase);
             var options=R(b-28,top+2,26,26);
             string menu=id+"-options";
             Register(menu,options,T("Ещё")+" · "+item.title,()=>SavedPaletteMenu(menu,item));
@@ -131,7 +131,7 @@ namespace ShareYPreview {
         var r=R(start,middle-h/2,autoW,h);
         Button("auto-accent",r,T("По теме"),()=>ChangeLook("Accent",ThemeDocument.Automatic),auto?c.active:c.button,auto?c.accent:c.line);
         Dot(start+9,middle-7,15,ColorTranslator.FromHtml(themes[Value("Theme")][c.light?6:3]));
-        Label(T("По теме"),R(start+31,r.Y,r.Width-36,r.Height),14,c.ink,false,0,"action");
+        Label(T("По теме"),R(start+31,r.Y,r.Width-36,r.Height),14,c.ink,false,0,"action",rowSize:lower?0:14);
         int strip=r.Right+8;
         if(stacked)step=(right-strip-(lower?0:paletteW+8))/7;
         for(int j=0;j<accents.Length;j++){
@@ -143,7 +143,7 @@ namespace ShareYPreview {
             if(value==win)Tick(center-6,middle,c.onAccent);
         }
         Command("custom-colors",R(lower?left:right-paletteW,middle-h/2+(lower?h+8:0),lower?inner:paletteW,h),
-            "appearance",T("Своя палитра")+"…",ColorDialog);
+            "appearance",T("Своя палитра")+"…",ColorDialog,rowSize:!lower?14:0);
         return y+full+RowSpace();
     }
 
@@ -224,18 +224,18 @@ namespace ShareYPreview {
         var cancel=R(save.X-gap-actionWidth,line,actionWidth,h);
         bool busy=lookPending||lookSaving;
         if(live){
-            Command("demo-back",R(x,line,Math.Min(174,cancel.X-x-76-2*gap),h),"back","К настройкам",ToggleDemo,!busy);
-            Command("demo-before",R(cancel.X-gap-76,line,76,h),null,"До",()=>SetBefore(!look.before),!busy,look.before);
+            Command("demo-back",R(x,line,Math.Min(174,cancel.X-x-76-2*gap),h),"back","К настройкам",ToggleDemo,!busy,rowSize:14);
+            Command("demo-before",R(cancel.X-gap-76,line,76,h),null,"До",()=>SetBefore(!look.before),!busy,look.before,rowSize:14);
         }else{
             string text=T("Сбросить оформление");
             int available=cancel.X-x-gap;
             var label=Measure(text,14,false,"action")+38<=available?text:T("Сбросить");
             var reset=R(x-6,line,Math.Min(available+6,Measure(label,14,false,"action")+44),h);
             Button("reset-look",reset,text,DefaultLook,enabled:!busy);
-            IconAt("refresh",x+2,line+(h-16)/2);Label(label,R(x+26,line,reset.Width-37,h),14,c.sub,role:"action");
+            IconAt("refresh",x+2,line+(h-16)/2);Label(label,R(x+26,line,reset.Width-37,h),14,c.sub,role:"action",rowSize:14);
         }
-        Command("cancel-look",cancel,null,"Отмена",()=>Navigate("settings"),!lookSaving);
-        Command("save-look",save,null,"Готово",()=>LookAction(SaveLook),!busy&&!look.before,true);
+        Command("cancel-look",cancel,null,"Отмена",()=>Navigate("settings"),!lookSaving,rowSize:14);
+        Command("save-look",save,null,"Готово",()=>LookAction(SaveLook),!busy&&!look.before,true,rowSize:14);
         body=true;
         return bottom+LookFooter;
     }

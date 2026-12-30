@@ -124,9 +124,9 @@ namespace ShareYPreview {
         int bottom=CodecCompare(right,split?y:end+5,left,photoHeight);
         y=SizePanel(x,Math.Max(bottom,end)+13,w);
         int actionWidth=PageActionWidth(w,138),step=actionWidth+RowSpace();
-        Command("format-reset",R(x,y+8,Math.Min(192,w-step*2),FieldHeight),"refresh","По умолчанию",DefaultsFormat);
-        Command("format-cancel",R(x+w-actionWidth-step,y+8,actionWidth,FieldHeight),null,"Отмена",()=>FinishFormat(false));
-        Command("format-save",R(x+w-actionWidth,y+8,actionWidth,FieldHeight),null,"Готово",()=>FinishFormat(true),primary:true);
+        Command("format-reset",R(x,y+8,Math.Min(192,w-step*2),FieldHeight),"refresh","По умолчанию",DefaultsFormat,rowSize:14);
+        Command("format-cancel",R(x+w-actionWidth-step,y+8,actionWidth,FieldHeight),null,"Отмена",()=>FinishFormat(false),rowSize:14);
+        Command("format-save",R(x+w-actionWidth,y+8,actionWidth,FieldHeight),null,"Готово",()=>FinishFormat(true),primary:true,rowSize:14);
         return y+FieldHeight+33;
     }
  }

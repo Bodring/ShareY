@@ -17,6 +17,32 @@ namespace ShareYPreview {
     private string SaveLabel=>T(Value("Save")==0?"Только буфер":Value("Copy")==0?"Только файл":"Файл и буфер");
     private string FormatLabel=>Value("Save")==0?T("Без файла"):Value("Format")==2?T("Авто")+" · PNG / JPEG":Value("Format")==1?"JPEG · "+Value("Quality")+"%":"PNG";
     private string DelayLabel=>Value("CaptureDelay")==0?T("Без задержки"):Value("CaptureDelay")+" "+T("с");
+    // Use one device-pixel centre for the clock, label and chevron on both
+    // capture pages. The clock stays put when the delay changes.
+    private int DelayExtra=>Math.Max(0,(IconSize(16)-16)/2);
+    private int DelayShift(bool recording)=>Math.Max(0,DelayExtra-(recording?2:4));
+    private int DelayWidth(int size,bool recording){
+        int inset=26+DelayExtra+DelayShift(recording);
+        return Math.Max(recording?157:144,Measure(T("Без задержки"),size)+inset+(recording?21:19)+2);
+    }
+    // Wrap only the header controls. The capture grid below keeps its own
+    // breakpoint and the timer does not move when a different delay is set.
+    private int DelayHeader(int x,int y,int w,int available,string title){
+        int size=wide?27:24;
+        bool wrap=available<Measure(T(title),size,true)+2;
+        int height=Math.Max(36,(int)Math.Ceiling(Face(size,true).Height/scale));
+        Label(T(title),R(x,y-3,wrap?w:available,height),size,c.ink,true);
+        return wrap?height+13:0;
+    }
+    private void DelayContent(Rectangle timer,string text,int size,bool recording){
+        if(!Painting(timer))return;
+        float axis=RowAxis(timer);
+        int shift=DelayShift(recording),inset=26+DelayExtra+shift;
+        IconAt("time",timer.Left+(recording?4:6)+shift,timer.Top,axis:axis);
+        Label(text,R(timer.Left+inset,timer.Top,timer.Width-inset-(recording?21:19),timer.Height),
+            size,c.ink,align:recording?0:1,optical:true);
+        RowArrow(timer.Right-(recording?16:10),axis,popup?.Visible==true&&focusId==(recording?"RecordDelay":"delay"));
+    }
     private string ProfileLabel{
         get{
             if(profileSlot>=0&&SlotMatches(profileSlot))return ProfileName(profileSlot);
@@ -99,26 +125,35 @@ namespace ShareYPreview {
     private int CapturePage(int x,int top,int w){
         bool stacked=w<588,medium=!wide&&!stacked;
         int header=top+(wide?25:stacked?12:17),pw=wide?226:stacked?183:192;
-        int dw=Math.Min(w-pw-122,Math.Max(144,Measure(DelayLabel,stacked?13:14)+47));
-        Heading(x,header,w-pw-dw-4,"Захват");
-        var timer=R(x+w-pw-dw-10,header,dw,35);
+        int delaySize=stacked?13:14,profileSize=wide?13:12;
+        int dw=Math.Min(w,DelayWidth(delaySize,false));
+        int offset=wide?Math.Max(36,32+DelayExtra):10;
+        string profileName=ProfileLabel;
+        // Move the separator first, widening the profile only if needed.
+        int valueWidth=Measure(profileName,profileSize,true)+26;
+        int captionWidth=Math.Max(Measure(T("Профиль"),profileSize)+3,Math.Min(wide?65:62,pw-offset-valueWidth));
+        pw=Math.Max(pw,Math.Min(offset+captionWidth+valueWidth,w-dw-10));
+        int move=DelayHeader(x,header,w,w-pw-dw-16,"Захват");
+        header+=move;
+        bool split=dw+pw+10>w;
+        var timer=R(move>0?x:x+w-pw-dw-10,header,dw,35);
         Button("delay",timer,DelayLabel,()=>SelectValue("delay","CaptureDelay",Enumerable.Range(0,11).ToArray(),
           Enumerable.Range(0,11).Select(i=>i==0?"Без задержки":i+" "+T("с")).ToArray()));
-        IconAt("time",timer.Left+6,header+10);
-        Label(DelayLabel,R(timer.Left+26,header,dw-45,35),stacked?13:14,c.ink,false,1);Arrow(timer.Right-10,header+18);
+        DelayContent(timer,DelayLabel,delaySize,false);
+        if(split){header+=49;move+=49;pw=w;}
         var profile=R(x+w-pw,header,pw,35);
-        Button("profile",profile,T("Профиль")+" · "+ProfileLabel,ProfileMenu,Blend(c.paper,c.accent,.08),Blend(c.line,c.accent,.08));
-        int offset=wide?36:10;
+        Button("profile",profile,T("Профиль")+" · "+profileName,ProfileMenu,
+            c.LightPaper?c.button:Blend(c.paper,c.accent,.08),c.LightPaper?c.line:Blend(c.line,c.accent,.08));
         if(wide){
             int current=CurrentBuiltin();
-            IconAt(current>=0?builtins[current].icon:profileSlot>=0?"star":"settings",profile.X+12,header+10);
+            IconAt(current>=0?builtins[current].icon:profileSlot>=0?"star":"settings",profile.X+12,header,axis:RowAxis(profile));
         }
-        int section=profile.X+offset+(wide?65:62);
-        Label(T("Профиль"),R(profile.X+offset,header,section-profile.X-offset-1,35),wide?13:12,c.ink);
-        Line(section,header+10,section,header+24,Blend(c.card,c.accent,.24));
-        Label(ProfileLabel,R(section+7,header,profile.Right-section-25,35),wide?13:12,c.light?c.ink:Blend(c.accent,c.ink,.34),true);
-        Arrow(profile.Right-15,header+17,popup?.Visible==true&&focusId=="profile");
-        int y=top+(wide?79:stacked?59:66),rh=wide?184:164;
+        int section=profile.X+offset+captionWidth;
+        Label(T("Профиль"),R(profile.X+offset,header,section-profile.X-offset-1,35),profileSize,c.ink,rowSize:profileSize);
+        Line(section,header+10,section,header+24,c.LightPaper?c.line:Blend(c.card,c.accent,.24));
+        Label(profileName,R(section+7,header,profile.Right-section-25,35),profileSize,c.light?c.ink:Blend(c.accent,c.ink,.34),true,rowSize:profileSize);
+        if(Painting(profile))RowArrow(profile.Right-15,RowAxis(profile),popup?.Visible==true&&focusId=="profile");
+        int y=top+move+(wide?79:stacked?59:66),rh=wide?184:164;
         int targetHeight=PairHeight(stacked?74:rh/2,wide?15:14,12);
         int targets=stacked?targetHeight:0;
         if(!stacked)rh=targetHeight*2;
@@ -138,7 +173,7 @@ namespace ShareYPreview {
         Register("area",area,T("Выделить область")+" · "+instruction,()=>Run(109));
         bool hot=hoverId=="area"||keyFocus&&focusId=="area"||look?.preview==true;
         PaintStage("title");
-        if(hot)Fill(area,Blend(c.card,TintArea?c.accent:c.ink,TintArea?.13:.025));
+        if(hot)Fill(area,c.AreaHighlight(TintArea));
         int inset=wide?24:17,left=x+inset,aw=hero-2*inset;
         int fs=medium?13:14,help=ExplanationHeight(instruction,aw,fs);
         int startY=y+(rh-28-7-help-18-41)/2;
@@ -150,7 +185,7 @@ namespace ShareYPreview {
             int chipWidth=Math.Max(66,Measure(value,13)+35);
             var chip=R(left+aw-chipWidth,startY,chipWidth,28);
             Button("clear-ratio",chip,value+" · "+T("Свободное выделение"),()=>Apply(("FrameRatio",0)),c.active);
-            Label(value,R(chip.X+4,chip.Y,chip.Width-25,chip.Height),13,c.accent,false,1);
+            Label(value,R(chip.X+4,chip.Y,chip.Width-25,chip.Height),13,c.accentText,false,1);
             int cross=chip.Right-14,mid=chip.Y+14;
             Line(cross-3,mid-3,cross+3,mid+3,c.accent);
             Line(cross-3,mid+3,cross+3,mid-3,c.accent);
@@ -162,7 +197,7 @@ namespace ShareYPreview {
         Label(areaName,R(left+28,startY,titleWidth,28),titleSize,c.ink,true);
         ExplanationText(instruction,left,startY+35,aw,fs);
         var start=R(left,startY+53+help+(pressed=="area"?1:0),aw,41);
-        Box(start,9,hot?Blend(c.accent,c.onAccent,.08):c.accent);
+        Box(start,9,hot?c.HoverFill(c.accent,c.onAccent,.08):c.accent);
         Label(T("Выделить область"),Inside(start,4),fs,c.onAccent,true,1,"action");
         PaintStage("art");
         var window=ActiveWindow;var display=ActiveScreen;
@@ -215,9 +250,9 @@ namespace ShareYPreview {
             var r=stacked?R(x+(size+gap)*idx,quick+(i>=3?qh+gap:0),size,qh):R(position,quick,size,qh);
             if(i<4){
                 var command=features.All[features.Quick[i]];
-                Command(command.Id,r,command.Icon,command.Caption,command.Invoke,command.Enabled,size:wide?14:13);
+                Command(command.Id,r,command.Icon,command.Caption,command.Invoke,command.Enabled,rowSize:wide?14:13);
                 if(command.Id=="repeat"&&!command.Enabled)spots[spots.Count-1].name+=" · "+T("Нет предыдущей области");
-            }else Command("extra",r,null,"Ещё",Extra,dropdown:true,size:wide?14:13);
+            }else Command("extra",r,null,"Ещё",Extra,dropdown:true,rowSize:wide?14:13);
             position+=size+gap;
         }
         PaintStage("quick");
@@ -226,10 +261,10 @@ namespace ShareYPreview {
         return Recent(x,bottom+(wide?35:21),w);
     }
     private void Target(Rectangle r,bool window,string title,string detail,bool enabled){
-        Fill(r,c.button);
+        Fill(r,c.TargetSurface);
         int cy=r.Y+r.Height/2,dx=wide?22:16;
         string id=window?"window":"monitor",drop=window?"windows":"displays";
-        Button(id,R(r.X,r.Y,r.Width-50,r.Height),title+" · "+detail,()=>Run(window?111:110),c.button,null,enabled);
+        Button(id,R(r.X,r.Y,r.Width-50,r.Height),title+" · "+detail,()=>Run(window?111:110),c.TargetSurface,null,enabled);
         IconAt(window?"capture-window":"capture-monitor",r.X+dx,cy-8);
         int tx=r.X+dx+ (wide?30:26);
         int space=r.Right-tx-49;
@@ -238,7 +273,8 @@ namespace ShareYPreview {
         if(string.IsNullOrEmpty(detail))Label(title,text,wide?15:14,enabled?c.ink:c.muted,true);
         else TextPair(text,title,detail,wide?15:14,12,titleInk:enabled?c.ink:c.muted);
         var a=R(r.Right-(wide?44:36),cy-(wide?15:14),wide?30:28,wide?30:28);
-        Button(drop,a,T(window?"Выбрать другое окно":"Выбрать один монитор"),window?ChooseWindow:ChooseDisplay,Blend(c.button,c.ink,.04));
+        Button(drop,a,T(window?"Выбрать другое окно":"Выбрать один монитор"),window?ChooseWindow:ChooseDisplay,
+            c.LightPaper?c.field:Blend(c.button,c.ink,.04));
         Arrow(a.X+a.Width/2,cy);
     }
     private int Recent(int x,int y,int w){
@@ -257,9 +293,9 @@ namespace ShareYPreview {
                 ("Считать QR-код",()=>Codes(current)),("Линейка на снимке",()=>Edit(current,false,ImageTool.Measure)),
                 ("Найти личные данные",()=>Edit(current,false,ImageTool.Redact))));
             int a=(w-20)/3;
-            Command("clip-ocr",R(x,y+46,a,38),thin?null:"copy-text","Скопировать текст",()=>Guard(()=>ReadMemory(id)),!readingMemory,size:thin?13:14);
-            Command("clip-edit",R(x+a+10,y+46,a,38),thin?null:"tool-freehand","Разметить",()=>Guard(()=>EditMemory(id)),!editingMemory,size:thin?13:14);
-            Command("clip",R(x+2*a+20,y+46,w-2*a-20,38),thin?null:"save","Сохранить как…",()=>Guard(()=>ExportMemory(id,this)),!savingClip,size:thin?13:14);
+            Command("clip-ocr",R(x,y+46,a,38),thin?null:"copy-text","Скопировать текст",()=>Guard(()=>ReadMemory(id)),!readingMemory,rowSize:thin?13:14);
+            Command("clip-edit",R(x+a+10,y+46,a,38),thin?null:"tool-freehand","Разметить",()=>Guard(()=>EditMemory(id)),!editingMemory,rowSize:thin?13:14);
+            Command("clip",R(x+2*a+20,y+46,w-2*a-20,38),thin?null:"save","Сохранить как…",()=>Guard(()=>ExportMemory(id,this)),!savingClip,rowSize:thin?13:14);
             return y+118;
         }
         var file=latest;
@@ -293,8 +329,8 @@ namespace ShareYPreview {
         TextPair(R(tx,y,item.Right-tx,item.Height),Path.GetFileName(file.Path),info);
         int ty=wrap?item.Bottom+12:y+(item.Height-36)/2,bw=(tools-50)/2;
         int start=wrap?x:x+w-tools;
-        Command("copy",R(start,ty,bw,36),"copy","Копировать",()=>Guard(()=>CopyFile(file)),size:wide?14:13);
-        Command("edit",R(start+bw+7,ty,bw,36),"tool-freehand","Разметить",()=>Edit(file),file.Type==null,size:wide?14:13);
+        Command("copy",R(start,ty,bw,36),"copy","Копировать",()=>Guard(()=>CopyFile(file)),rowSize:wide?14:13);
+        Command("edit",R(start+bw+7,ty,bw,36),"tool-freehand","Разметить",()=>Edit(file),file.Type==null,rowSize:wide?14:13);
         Command("more",R(start+tools-36,ty,36,36),null,"•••",()=>FileMenu("more",file));
         return ty+90;
     }

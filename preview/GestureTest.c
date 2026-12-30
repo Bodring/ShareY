@@ -199,6 +199,11 @@ static void propertyMenus(void){
                     RECT r=mbp.pop,tmp;
                     CHECK(r.left>=0&&r.top>=0&&r.right<=work.right&&r.bottom<=work.bottom);
                     CHECK(!IntersectRect(&tmp,&r,&mbp.box)&&!IntersectRect(&tmp,&r,&lb.box));
+                    if(mbIsNumber(key)&&mbp.digitMid>0){
+                        RECT field=mbp.key[MBP_VALUE];
+                        CHECK(!((field.bottom-field.top+mbp.digitMid)&1));
+                        CHECK(field.bottom<mbp.key[MBP_SLIDER].top);
+                    }
                     for(int i=MBP_LAST;i<MBP_LIMIT;i++){
                         RECT k=mbp.key[i];if(IsRectEmpty(&k))continue;
                         CHECK(k.left>=r.left&&k.top>=r.top&&k.right<=r.right&&k.bottom<=r.bottom);
@@ -365,17 +370,40 @@ static void panCanvas(void){
     projectView=(RECT){0};
     puts("S21-07: Space+drag at 3x, edge clamping, Esc undo, F1, 1x frame OCR and project panning preserve crop, history and export size OK");
 }
+static void checkCaptionGroup(HDC dc,RECT box,TEXTMETRICW tm,LPCWSTR const *words,int count){
+    int axis=captionGroup(dc,box.bottom-box.top,words,count);
+    CHECK(axis>0&&axis<box.bottom-box.top);
+    int high=INT_MAX,low=INT_MIN;
+    for(int i=0;i<count;i++){
+        RECT a=captionInkRect(dc,box,words[i],TRUE,axis);
+        int top=a.top+(a.bottom-a.top-tm.tmHeight)/2;
+        CHECK(top+tm.tmAscent==box.top+axis);
+        const CaptionMetric *m=captionMeasure(dc,words[i]);
+        CHECK(m&&top+m->blank>=box.top&&a.bottom<=box.bottom);
+        int offset=top*64+m->centre-(box.top+box.bottom)*32;
+        high=min(high,offset);low=max(low,offset);
+    }
+    CHECK(high<=64&&low>=-64);
+}
 static void captionAlignment(void){
     HDC dc=CreateCompatibleDC(NULL);CHECK(dc);
     PreviewMetrics saved=pvStyle;int lang=currentLanguage;
     pvStyle=pvInitialMetrics();
-    for(int scale=75;scale<=200;scale+=25){
+    const int textSizes[]={8000,9500,12500};
+    for(unsigned size=0;size<ARRAYSIZE(textSizes);size++)for(int scale=75;scale<=200;scale+=25){
+        pvStyle.values[pvUI_text]=textSizes[size];
         HFONT font=captureFont(MulDiv(14,scale,100),CAP_ACTION);CHECK(font);
         HGDIOBJ old=SelectObject(dc,font);TEXTMETRICW tm;CHECK(GetTextMetricsW(dc,&tm));
         for(currentLanguage=0;currentLanguage<LANG_COUNT;currentLanguage++){
             LPCWSTR text=boLabel(BO_APPLY);
             RECT outer={17,11,360,11+tm.tmHeight+24},a=captionAxis(dc,outer,text);
-            int centre=captionSample(dc,font,text,lstrlenW(text),tm.tmHeight);
+            LPCWSTR tools[]={boLabel(BO_ALL),boLabel(BO_BASIC),boLabel(BO_RESET)};
+            LPCWSTR actions[]={boLabel(BO_CANCEL),text};
+            LPCWSTR tabs[]={mbLabel(MBP_SPECTRUM),mbLabel(MBP_PALETTE),mbLabel(MBP_CHANNELS)};
+            checkCaptionGroup(dc,outer,tm,tools,3);
+            checkCaptionGroup(dc,outer,tm,actions,2);
+            checkCaptionGroup(dc,outer,tm,tabs,3);
+            int centre=captionSample(dc,font,text,lstrlenW(text),tm.tmHeight,NULL);
             CHECK(centre>0&&a.top>=outer.top&&a.bottom<=outer.bottom);
             int top=a.top+(a.bottom-a.top-tm.tmHeight)/2;
             CHECK(abs(top*64+centre-(outer.top+outer.bottom)*32)<=32);
@@ -383,11 +411,30 @@ static void captionAlignment(void){
             CHECK(EqualRect(&b,&c));
             outer.bottom=outer.top+tm.tmHeight;
             a=captionAxis(dc,outer,text);CHECK(EqualRect(&outer,&a));
+            // The line box may overhang the top only where there is no ink.
+            LPCWSTR heading=scaleHeading();
+            const CaptionMetric *m=captionMeasure(dc,heading);
+            a=captionInkRect(dc,outer,heading,TRUE,0);
+            CHECK(m&&a.top+m->blank>=outer.top&&a.bottom<=outer.bottom);
+            if(m->centre>=tm.tmHeight*32&&m->blank>1)
+                CHECK(abs((a.top-outer.top)*64+m->centre-tm.tmHeight*32)<=32);
         }
         SelectObject(dc,old);DeleteObject(font);
     }
+    // A reflow may destroy and recreate the popup font many times. GDI
+    // sometimes returns an earlier handle with different metrics.
+    for(int i=0;i<1024;i++){
+        HFONT f=CreateFontW(-(12+(i/255)*3),0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+        CHECK(f);
+        HGDIOBJ prior=SelectObject(dc,f);
+        TEXTMETRICW tm;
+        const CaptionMetric *m=captionMeasure(dc,L"−");
+        CHECK(m&&GetTextMetricsW(dc,&tm)&&m->line==tm.tmHeight);
+        SelectObject(dc,prior);DeleteObject(f);
+    }
     DeleteDC(dc);pvStyle=saved;currentLanguage=lang;
-    puts("Caption centring, tight bounds and stable dimensions at 6 scales and 6 languages OK");
+    puts("Caption centring, shared baselines, tight bounds and stable digits at 3 text sizes, 6 scales and 6 languages OK");
 }
 static void captureStyles(void){
     scene();
@@ -439,11 +486,27 @@ static void captureStyles(void){
     endLaunchBar();editorBarReset();shot.down=shot.review=FALSE;
     printf("M1: %d scale, density, icon and radius combinations; crop and export unchanged OK\n",total);
 }
+static void paletteSurfaces(void){
+    COLORREF bg=RGB(250,250,251),ink=RGB(38,39,43),accent=RGB(87,91,198);
+    COLORREF automatic=RGB(239,239,240);
+    PvPanelColors p=pvPanelTheme(bg,ink,automatic,accent,10000,TRUE,FALSE);
+    CHECK(p.resolved&&p.paper==bg&&p.card==RGB(253,253,254)&&p.ink==ink);
+    p=pvPanelTheme(bg,ink,automatic,accent,10000,TRUE,TRUE);
+    CHECK(!p.resolved&&p.card==automatic);
+    p=pvPanelTheme(RGB(255,255,255),ink,automatic,accent,14500,TRUE,FALSE);
+    CHECK(p.resolved&&p.paper==RGB(251,251,251)&&p.card==RGB(255,255,255));
+    p=pvPanelTheme(bg,ink,bg,accent,10000,TRUE,FALSE);
+    CHECK(!p.resolved&&p.card==bg);
+    p=pvPanelTheme(bg,ink,automatic,accent,10000,FALSE,FALSE);
+    CHECK(!p.resolved&&p.card==automatic);
+    p=pvPanelTheme(RGB(16,17,20),RGB(242,242,243),RGB(29,30,33),RGB(156,159,255),10000,FALSE,FALSE);
+    CHECK(p.resolved&&p.paper==RGB(25,26,34)&&p.card==RGB(32,33,43)&&p.ink==RGB(242,242,248));
+}
 int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
     releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();selectionPlates();captureStyles();
-    captionAlignment();
+    captionAlignment();paletteSurfaces();
     studioEnd();dropScratch(&result);dropScratch(&other);
     return 0;
 }

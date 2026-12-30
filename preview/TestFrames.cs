@@ -20,8 +20,35 @@ namespace ShareYPreview {
         var bounds=Bounds;
         var displays=Screen.AllScreens.OrderBy(v=>v.Bounds.Width);
         var display=parts[0]=="Widest"?displays.Last():displays.First();
+        string nameFilter=Environment.GetEnvironmentVariable("SHAREY_QA_PALETTE");
+        string family=Environment.GetEnvironmentVariable("SHAREY_QA_FAMILY");
+        string original=null;
         int total=0;
         try{
+            if(!string.IsNullOrEmpty(family)){
+                int id=themeChoices.Single(i=>string.Equals(themes[i][0],family,StringComparison.OrdinalIgnoreCase));
+                original=await LookRequest(0);
+                Navigate("look");await until(()=>look!=null&&!lookPending);Refresh();
+                spots.Single(s=>s.id=="theme-"+id).action();
+                await SaveLook(look);Navigate("label");Refresh();
+                check(Value("Theme")==id&&Value("Accent")==ThemeDocument.Automatic&&
+                    Value("Background")==ThemeDocument.Automatic&&Value("Foreground")==ThemeDocument.Automatic,
+                    "built-in family "+family);
+            }else if(!string.IsNullOrEmpty(nameFilter)){
+                // Accept only an existing named tile of this disposable QA profile.
+                original=await LookRequest(0);
+                Navigate("look");
+                await until(()=>look!=null&&!lookPending&&look.saved.Any(p=>p.title==nameFilter));
+                Refresh();
+                var tile=look.saved.Single(p=>p.title==nameFilter);
+                int zoom=Value("Scale"),face=Value("FontIndex"),mode=Value("Mode");
+                spots.Single(s=>s.id=="saved-theme-"+Array.IndexOf(look.saved,tile)).action();
+                await until(()=>!lookPending&&tile.Matches(look.work));
+                check(tile.Matches(look.work)&&Value("Scale")==zoom&&Value("FontIndex")==face&&Value("Mode")==mode,
+                    "named palette preserves type, scale and mode "+nameFilter);
+                await SaveLook(look);Navigate("label");Refresh();
+                check(tile.Matches(ThemeDocument.Parse(await LookRequest(0))),"saved colour pair "+nameFilter);
+            }
             Location=new Point(display.WorkingArea.Left+10,display.WorkingArea.Top+10);
             await Task.Delay(220);
             SetMinimum();Refresh();
@@ -57,7 +84,8 @@ namespace ShareYPreview {
                 }
                 foreach(string target in new[]{"label","record","gallery","settings","video","look"}){
                     Navigate(target);Refresh();
-                    if(target=="look")await until(()=>look!=null&&!lookPending);
+                    if(target=="look")await until(()=>look!=null&&!lookPending&&
+                        (string.IsNullOrEmpty(nameFilter)||look.saved.Any(p=>p.title==nameFilter&&p.Matches(look.work))));
                     if(target=="settings")await until(()=>!systemWaiting);
                     await until(()=>!refreshActive&&pendingPictures.Count==0);
                     ScrollTo(0);Refresh();
@@ -71,7 +99,9 @@ namespace ShareYPreview {
             }
             check(total==18,"six pages at three widths, "+parts[1]);
         }finally{
-            Navigate("label");Bounds=bounds;LayoutSearch();Refresh();
+            Navigate("label");
+            if(original!=null){await LookRequest(2,original);LoadOptions();Configure();}
+            Bounds=bounds;LayoutSearch();Refresh();
         }
     }
  }

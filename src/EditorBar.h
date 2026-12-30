@@ -223,14 +223,22 @@ static void editorBarUpdate(HWND w){
         barRedraw(w,footer.band.area);footer.band=next;editorObstruction=next.area;barRedraw(w,next.area);
     }
 }
-static void ebText(HDC dc,RECT r,LPCWSTR value,COLORREF color,HFONT font,UINT format){
+static void ebLine(HDC dc,RECT r,LPCWSTR value,COLORREF color,HFONT font,UINT format,int baseline){
     if(IsRectEmpty(&r))return;
     HGDIOBJ old=SelectObject(dc,font);
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);
-    barFitCaption(dc,r,value,format);
+    barFitLine(dc,r,value,format,baseline);
     SelectObject(dc,old);
 }
-static COLORREF ebSurface(void){return surfaceStyle(&cfg).fill;}
+static void ebText(HDC dc,RECT r,LPCWSTR value,COLORREF color,HFONT font,UINT format){
+    ebLine(dc,r,value,color,font,format,0);
+}
+static COLORREF ebSurface(void){
+#ifdef SY_M1_METRICS
+    if(captureLightSide()&&pvLightSurface(shot.paper,shot.ink))return captureSurface(TRUE);
+#endif
+    return surfaceStyle(&cfg).fill;
+}
 static void paintEditorBar(HDC dc){
     EditorBand *b=&footer.band;
     if(IsRectEmpty(&b->area)||!RectVisible(dc,&b->area)||footer.help)return;

@@ -15,16 +15,17 @@ namespace ShareYPreview {
         int half=Math.Min(11,(int)Math.Round(size*9d/32));
         int h=S(2*half),dot=S(2*half-8);
         var r=R(cx-width/2,cy-h/2,width,h);
-        Color fill=on?colors.accent:colors.light?RGB(0xd2d3db):RGB(0x232426);
-        if(locked)fill=Blend(colors.card,fill,.38);
-        else if(hot)fill=Blend(fill,colors.ink,.15);
+        Color fill=on?colors.accent:hot?colors.offHover:colors.offTrack;
+        if(locked)fill=on?colors.offEdge:colors.disabledTrack;
+        else if(hot&&on)fill=colors.HoverFill(fill,colors.ink,.15);
+        Color thumb=locked?(on?colors.paper:colors.disabledFill):on?colors.onThumb:colors.offThumb;
         using(var path=Rounded(r,h/2))
         using(var brush=new SolidBrush(fill))
-        using(var pen=colors.OutlinePen(on?fill:Blend(colors.ink,colors.frame,.66),colors.Zoom)){
+        using(var pen=colors.OutlinePen(on||locked?fill:colors.offEdge,colors.Zoom)){
             g.FillPath(brush,path);
             if(pen!=null)g.DrawPath(pen,path);
         }
-        using(var brush=new SolidBrush(locked?colors.sub:on?colors.onAccent:Blend(colors.ink,colors.frame,.3)))
+        using(var brush=new SolidBrush(thumb))
             g.FillEllipse(brush,R((on?r.Right-h:r.Left)+(h-dot)/2,r.Top+(h-dot)/2,dot,dot));
     }
     // Shared chrome and interactions. The two editors keep their own draft
@@ -66,7 +67,7 @@ namespace ShareYPreview {
         private string warning;
         private bool arranging;
         private DesktopButton AddAction(string name,Action run,string glyph=""){
-            var button=new DesktopButton(colors){Text=glyph==""?L(name):"",Name=glyph,UseMnemonic=false,
+            var button=new DesktopButton(colors){Text=glyph==""?L(name):"",Name=glyph,UseMnemonic=false,ActionRow=true,
                 AccessibleName=L(name),TabIndex=Controls.Count};
             if(run!=null)button.Click+=(s,e)=>run();
             Controls.Add(button);return button;
@@ -113,8 +114,8 @@ namespace ShareYPreview {
             bool resize=list.rows.Length!=rows.Length;
             option.Checked=optionOn;accept.Enabled=CanApply;warning=null;
             if(!tools){
-                first.BackColor=SecondGroup?colors.frame:colors.active;
-                second.BackColor=SecondGroup?colors.active:colors.frame;
+                first.BackColor=SecondGroup?colors.SegmentTrack:colors.SegmentChoice;
+                second.BackColor=SecondGroup?colors.SegmentChoice:colors.SegmentTrack;
                 first.ForeColor=SecondGroup?colors.sub:colors.ink;
                 second.ForeColor=SecondGroup?colors.ink:colors.sub;
             }

@@ -71,6 +71,7 @@ namespace ShareYPreview {
             copy=CommandAt(this,"Скопировать параметры",Rectangle.Empty,Copy,"tune-copy");
             cancel=CommandAt(this,"Отмена",Rectangle.Empty,Close,"tune-cancel");
             save=CommandAt(this,"Сохранить",Rectangle.Empty,Save,"tune-save");
+            groups.ActionRow=compare.ActionRow=paste.ActionRow=copy.ActionRow=cancel.ActionRow=save.ActionRow=true;
             save.BackColor=palette.accent;save.ForeColor=palette.onAccent;
             CancelButton=cancel;
             Deactivate+=(s,e)=>Hold(false);
@@ -238,7 +239,7 @@ namespace ShareYPreview {
             foreach(var slider in list.Rows.Controls.OfType<InterfaceSlider>())slider.Sync();
             if(presetButtons!=null)for(int n=0;n<presetButtons.Length;n++){
                 bool selected=current.Same(presets[n]);
-                presetButtons[n].BackColor=selected?palette.active:palette.frame;
+                presetButtons[n].BackColor=selected?palette.SegmentChoice:palette.SegmentTrack;
                 presetButtons[n].ForeColor=selected?palette.ink:palette.sub;
             }
             message.Text=Hint;
@@ -446,17 +447,17 @@ namespace ShareYPreview {
                     weight.AccessibleName=panel.L("Начертание")+" · "+Text+" · "+weight.Text;
                     weight.BackColor=strong?panel.palette.active:panel.palette.button;
                 }
-                number.ForeColor=changed?panel.palette.accent:panel.palette.sub;
+                number.ForeColor=changed?panel.palette.accentText:panel.palette.sub;
                 Invalidate();
             }
             private void ResetField(){
                 var data=panel.current.Copy();data.Set(field.Key,InterfaceValues.Default[field.Key]);
-                if(field.Type)data.Set(field.Key+"Weight",InterfaceValues.Default.Weight(field.Key,field.Weight==600)?600:400);
+                if(field.Type)data.Set(field.WeightKey,InterfaceValues.Default.Weight(field.Key,field.Weight==600)?600:400);
                 panel.Change(data);Focus();
             }
             private void ToggleWeight(){
                 var data=panel.current.Copy();
-                data.Set(field.Key+"Weight",data.Weight(field.Key,field.Weight==600)?400:600);
+                data.Set(field.WeightKey,data.Weight(field.Key,field.Weight==600)?400:600);
                 panel.Change(data);Focus();
             }
             private void MoveTo(double value){
@@ -510,10 +511,10 @@ namespace ShareYPreview {
                 panel.painter.Print(g,Text,font,new Rectangle(0,0,width,S(28)),p.ink,0,true);
                 int Position(double v)=>TrackLeft+(int)Math.Round(TrackSize*(v-Minimum)/(field.Maximum-Minimum));
                 int home=Position(ValueOf(InterfaceValues.Default)),x=Position(ValueOf(panel.current)),y=S(44),radius=S(7);
-                using(var a=new Pen(p.accent,S(3)))
-                using(var b=new Pen(Blend(p.paper,p.ink,.23),S(3)))
+                using(var a=new Pen(p.rangeAccent,S(3)))
+                using(var b=new Pen(p.rangeTrack,S(3)))
                 using(var tick=new Pen(p.sub,1))
-                using(var brush=new SolidBrush(p.accent))
+                using(var brush=new SolidBrush(p.rangeAccent))
                 using(var core=new SolidBrush(p.paper)){
                     a.StartCap=a.EndCap=b.StartCap=b.EndCap=LineCap.Round;
                     g.DrawLine(b,TrackLeft,y,TrackLeft+TrackSize,y);

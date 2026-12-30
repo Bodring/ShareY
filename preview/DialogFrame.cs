@@ -63,6 +63,8 @@ namespace ShareYPreview {
         // Anchor from the right using one physical width and height, so
         // rounding at fractional DPI cannot make paired buttons unequal.
         internal void PlaceActions(Control dismiss,Control accept,int right,int top,int buttonWidth,int buttonHeight,int gap){
+            if(dismiss is DesktopButton left)left.ActionRow=true;
+            if(accept is DesktopButton rightButton)rightButton.ActionRow=true;
             accept.Bounds=R(right-buttonWidth,top,buttonWidth,buttonHeight);
             dismiss.Bounds=R(accept.Left-gap-buttonWidth,top,buttonWidth,buttonHeight);
         }

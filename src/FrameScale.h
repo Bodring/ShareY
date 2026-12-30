@@ -157,7 +157,7 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     // The toolbar label already has a stable axis from scaleInkOffset.
     SelectObject(dc,zoomPick.font?zoomPick.font:GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);
-    barFitLine(dc,label,value,DT_CENTER,NULL);
+    barFitLine(dc,label,value,DT_CENTER,-1);
     SelectObject(dc,old);
     if(arrow){
         int x=k.left+(width-extent.cx-gap-side)/2+extent.cx+gap+dx;
@@ -356,9 +356,11 @@ static void scalePaint(HDC dc,RECT clip){
         BOOL active=scaleOption(i)==currentPercent(),hot=focus==i+1;
         COLORREF bg=active?(lb.raised?mix(paper,shot.accent,19):shot.accent):mix(paper,fg,hot?14:6);
         COLORREF ink=active&&!lb.raised?cdInk(bg):fg;
+        if(active&&hot)bg=mix(bg,ink,8);
         barButton(dc,r,barControlRadius(zoomPick.unit,(r.bottom-r.top)/2),bg,hot||(active&&lb.raised)?shot.accent:active?bg:mix(bg,fg,10),zoomPick.pressed==i+1);
         WCHAR name[16];scaleName(name,scaleOption(i));
         scaleText(dc,r,zoomPick.unit<lb.tipScale?zoomPick.small:zoomPick.font,ink,name,DT_CENTER);
+        if(zoomPick.focus==i+1)captureFocusMark(dc,r,zoomPick.unit,ink);
     }
     line.top=b.top+scalePixel(133);line.bottom=b.top+scalePixel(159);
     if(tight){line.bottom=b.bottom-(renderSource||windowArea()||inProject()?2:13);line.top=line.bottom-11;}

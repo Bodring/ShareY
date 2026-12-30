@@ -80,10 +80,14 @@ namespace ShareYPreview {
         }
         private sealed class Timeline : Control {
             private readonly MovieWindow owner;
+            private readonly Color trimFill,trimHandle;
             private bool held,resume;
             internal bool Held=>held;
             internal Timeline(MovieWindow window){
                 owner=window;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.Slider;AccessibleName=owner.T("Позиция");
+                var palette=owner.colors;
+                trimFill=Blend(palette.paper,palette.accent,48d/255);
+                trimHandle=ReadableInk(trimFill,palette.rangeAccent,3,palette.paper);
                 SetStyle(ControlStyles.UserPaint|ControlStyles.ResizeRedraw|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
                 TabStop=true;
             }
@@ -95,22 +99,27 @@ namespace ShareYPreview {
                 g.Clear(owner.colors.paper);
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 int at=X(owner.position),size=owner.S(held?7:6);
-                using(var edge=new Pen(Blend(owner.colors.paper,owner.colors.ink,.2),h)){
+                Color played=Enabled?owner.colors.rangeAccent:owner.colors.disabledFill;
+                bool trim=owner.movie&&(owner.InTime!=0||owner.OutTime!=owner.duration)&&owner.InTime<owner.OutTime;
+                int a=0,b=0,d=owner.S(7);
+                if(trim){
+                    a=X(owner.InTime);b=X(owner.OutTime);
+                    // Keep the progress line readable inside the selected fragment.
+                    using(var active=new SolidBrush(trimFill))g.FillRectangle(active,a,y-d,b-a,d*2);
+                }
+                using(var edge=new Pen(Enabled?owner.colors.rangeTrack:owner.colors.disabledTrack,h)){
                     edge.StartCap=edge.EndCap=LineCap.Round;g.DrawLine(edge,inset,y,Width-inset,y);
                 }
-                using(var pen=new Pen(owner.colors.accent,h)){
+                using(var pen=new Pen(played,h)){
                     pen.StartCap=pen.EndCap=LineCap.Round;g.DrawLine(pen,inset,y,at,y);
                 }
-                if(owner.movie&&(owner.InTime!=0||owner.OutTime!=owner.duration)&&owner.InTime<owner.OutTime){
-                    int a=X(owner.InTime),b=X(owner.OutTime);
-                    int d=owner.S(7);
-                    using(var active=new SolidBrush(Color.FromArgb(48,owner.colors.accent)))g.FillRectangle(active,a,y-d,b-a,d*2);
-                    using(var handle=new Pen(owner.colors.accent,Math.Max(1,owner.S(2)))){
+                if(trim){
+                    using(var handle=new Pen(trimHandle,Math.Max(1,owner.S(2)))){
                         handle.StartCap=handle.EndCap=LineCap.Round;
                         g.DrawLine(handle,a,y-d,a,y+d);g.DrawLine(handle,b,y-d,b,y+d);
                     }
                 }
-                using(var knob=new SolidBrush(Enabled?owner.colors.accent:owner.colors.muted))g.FillEllipse(knob,at-size,y-size,2*size,2*size);
+                using(var knob=new SolidBrush(played))g.FillEllipse(knob,at-size,y-size,2*size,2*size);
                 using(var fill=new SolidBrush(owner.colors.paper))g.FillEllipse(fill,at-size/2,y-size/2,size,size);
                 if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle,owner.colors.accent,owner.colors.paper);
             }
@@ -171,7 +180,7 @@ namespace ShareYPreview {
             picture=new MediaPanel(this){BackColor=Matte};slider=new Timeline(this);
             Controls.AddRange(new Control[]{picture,slider});
             DesktopButton Add(string name,string text,Action click,bool primary=false){
-                var b=new DesktopButton(colors){Name=name,Text=T(text),AccessibleName=T(text),Font=action,
+                var b=new DesktopButton(colors){Name=name,Text=T(text),AccessibleName=T(text),Font=action,ActionRow=movie,
                     BackColor=primary?colors.accent:colors.button,ForeColor=primary?colors.onAccent:colors.ink};
                 b.Click+=(s,e)=>click();b.TextChanged+=(s,e)=>b.AccessibleName=b.Text;
                 Controls.Add(b);return b;
@@ -200,9 +209,25 @@ namespace ShareYPreview {
         private NumericUpDown TimeField(string label){
             var f=new NumericUpDown{Minimum=0,Maximum=604800,DecimalPlaces=2,Increment=.1m,AccessibleName=T(label),
                  BackColor=colors.field,ForeColor=colors.ink,Font=body,BorderStyle=BorderStyle.FixedSingle};
-            Controls.Add(new DesktopField(colors,f));return f;
+            Controls.Add(new DesktopField(colors,f,actionRow:true));return f;
         }
-        private void ApplyMetrics()=>ApplyMetrics(GetDpiForWindow(Handle)/96d*userZoom/100d);
+        // When even the minimum player would exceed the monitor, fit just
+        // this window. Moving it to a larger display restores the user zoom.
+        private static double PlayerZoom(double requested,Size work,double density)=>
+            Math.Min(requested,Math.Min(work.Width/590d,work.Height/410d)/density);
+        private void ApplyMetrics(){
+            var work=Screen.FromHandle(Handle).WorkingArea.Size;
+            double zoom=PlayerZoom(GetDpiForWindow(Handle)/96d*userZoom/100d,work,colors.Metrics.Density);
+            if(body==null||colors.Zoom!=zoom)ApplyMetrics(zoom);
+        }
+        protected override void OnResizeEnd(EventArgs e){
+            base.OnResizeEnd(e);
+            if(start==null||finished)return;
+            // Two monitors can share DPI while having different work areas.
+            double previous=colors.Zoom;
+            ApplyMetrics();
+            if(previous!=colors.Zoom){Arrange();Invalidate(true);}
+        }
         private void ApplyMetrics(double zoom){
             var design=colors.Metrics;
             colors.Zoom=zoom;factor=zoom*design.Density;
@@ -321,10 +346,17 @@ namespace ShareYPreview {
             int Need(params string[] names)=>names.Max(n=>measure.Width(g,T(n),action))+S(24);
             int control=Math.Max(S(96),Need("Пуск","Пауза","Звук","Без звука","Фрагмент","Начало","Конец"));
             int saveWidth=Math.Max(S(158),Need("Сохранить копию","Отмена"));
-            int timeWidth=Math.Max(S(108),measure.Width(g,"604800,00",body)+S(43));
+            // The Windows stepper does not shrink with M1 density.
+            int timeInset=Math.Max(S(43),2*S(10)+SystemInformation.VerticalScrollBarWidth+5);
+            int timeWidth=Math.Max(S(108),measure.Width(g,"604800,00",body)+timeInset);
             bool inline=movie&&3*control+2*timeWidth+saveWidth+6*space<=w;
             bool wrap=movie&&control*3+saveWidth+space*3>w;
             int lines=movie?(wrap?3:2):1;
+            int half=(w-space)/2;
+            int pointWidth=Need("Начало","Конец");
+            bool split=movie&&!inline&&half<timeWidth+pointWidth+space&&
+                h-margin-(lines+1)*(field+space)>header+S(34);
+            if(split)lines++;
             int row=h-margin-lines*field-(lines-1)*space;
             int track=movie&&!inline?S(34):space;
             viewport=R(0,header,ClientSize.Width,Math.Max(1,row-track-header));
@@ -334,7 +366,6 @@ namespace ShareYPreview {
             slider.Bounds=R(margin,row-track,w,track);slider.Visible=movie;
             sound.Visible=inPoint.Visible=outPoint.Visible=start.Parent.Visible=end.Parent.Visible=preview.Visible=save.Visible=movie;
             if(!movie){play.Bounds=R(margin+(w-control)/2,row,control,field);return;}
-            int half=(w-space)/2;
             int command=wrap?half:control;
             play.Bounds=R(margin,row,command,field);sound.Bounds=R(margin+command+space,row,command,field);
             if(inline){
@@ -344,14 +375,41 @@ namespace ShareYPreview {
             if(wrap){row+=space+field;saveWidth=half;}
             preview.Bounds=R(margin+w-saveWidth-space-command,row,command,field);
             save.Bounds=R(margin+w-saveWidth,row,saveWidth,field);
+            save.FitCaption(g,T("Сохранить копию"),saveWidth-6);
+            preview.NumericRow=save.NumericRow=inline;
             if(!inline)row+=field+space;
-            int point=Math.Min(control,(half-space)/2);
+            if(split)half=w;
+            // A short screen may prevent stacking. Reserve the full clock
+            // where possible, otherwise keep at least two thirds for editing.
+            int room=half-space;
+            int point=inline?control:Math.Min(control,Math.Max(1,Math.Max(Math.Min(pointWidth,room/3),room-timeWidth)));
             if(inline)half=point+space+timeWidth;
             int second=inline?margin+half+space:margin+w-half;
+            inPoint.NumericRow=outPoint.NumericRow=true;
             inPoint.Bounds=R(margin,row,point,field);
             start.Parent.Bounds=R(margin+point+space,row,half-point-space,field);
+            if(split)row+=field+space;
             outPoint.Bounds=R(second,row,point,field);
             end.Parent.Bounds=R(second+point+space,row,half-point-space,field);
+            inPoint.FitCaption(g,inPoint.Text,point-6);
+            outPoint.FitCaption(g,outPoint.Text,point-6);
+            // Fixed samples keep scrubbing and export status changes from
+            // moving the line under the pointer.
+            double first=inPoint.RowOffset(g),last=outPoint.RowOffset(g);
+            int baseline=measure.Baseline(g,action,field,rowCase:RowCase.Mixed);
+            int digits=measure.Baseline(g,body,field,rowCase:RowCase.Capitals);
+            // Very different user font sizes cannot share a baseline
+            // without visibly displacing one of the two lines.
+            bool separate=body.Size!=action.Size&&digits>0&&baseline>0&&Math.Abs(digits-baseline)>2;
+            double clock=separate?first:measure.RowOffset(g,body,"604800.00",field,RowCase.Mixed,false,action);
+            int shift=inline?DesktopButton.BalanceRow(first,last,clock,preview.RowOffset(g),
+                save.RowOffset(g,T("Сохранить копию")),save.RowOffset(g,T("Отмена"))):
+                DesktopButton.BalanceRow(first,last,clock);
+            // Keep one pixel clear for the native field border.
+            if(!separate&&baseline>0&&baseline==measure.Ascent(g,body))shift=1;
+            inPoint.RowShift=outPoint.RowShift=shift;
+            ((DesktopField)start.Parent).RowShift=((DesktopField)end.Parent).RowShift=separate?digits-baseline:shift;
+            preview.RowShift=save.RowShift=inline?shift:0;
             slider.Invalidate();
         }
         private static string Timecode(long value){
@@ -386,6 +444,7 @@ namespace ShareYPreview {
                 }else OpenGif();
             }catch(Exception ex){
                 openFailed=true;SetStatus(T("Не удалось открыть запись."));play.Enabled=false;
+                if(movie&&!ready)slider.Enabled=false;
 #if PREVIEW_TEST
                 if(Program.Quiet)Console.WriteLine(ex.ToString());
 #else

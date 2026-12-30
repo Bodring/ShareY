@@ -125,10 +125,10 @@ namespace ShareYPreview {
         }else TextPair(text,title,detail,16,13);
         int left=stacked?x+pad:right-pad-controls,at=stacked?text.Bottom+gap:y+outer+(block-field)/2;
         if(has){
-            Command("connection",R(left,at,bw,field),null,"Изменить",()=>Connection(),!busy);
+            Command("connection",R(left,at,bw,field),null,"Изменить",()=>Connection(),!busy,rowSize:!buttonsStack?14:0);
             if(buttonsStack)at+=field+gap;else left+=bw+gap;
         }
-        Command("disconnect",R(left,at,bw,field),null,"Удалить подключение",()=>ChangeDelivery(4),!busy);
+        Command("disconnect",R(left,at,bw,field),null,"Удалить подключение",()=>ChangeDelivery(4),!busy,rowSize:has&&!buttonsStack?14:0);
         y=card.Bottom+gap;
         if(has){
             Section("Сохранять снимки");
@@ -162,10 +162,10 @@ namespace ShareYPreview {
             int button=Math.Min(w,Math.Max(Preferred("Обновить"),Preferred("Повторить отправку"))+IconSize(16)+IconDistance);
             int next=x;
             if(retry){
-                Command("retry-delivery",R(x,y,button,field),"refresh","Повторить отправку",()=>ChangeDelivery(5),!busy&&s.mode!=0);
+                Command("retry-delivery",R(x,y,button,field),"refresh","Повторить отправку",()=>ChangeDelivery(5),!busy&&s.mode!=0,rowSize:button*2+gap<=w?14:0);
                 if(button*2+gap>w)y+=field+gap;else next+=button+gap;
             }
-            Command("cloud-refresh",R(next,y,button,field),retry?null:"refresh","Обновить",()=>RefreshDelivery(true),!busy);
+            Command("cloud-refresh",R(next,y,button,field),retry?null:"refresh","Обновить",()=>RefreshDelivery(true),!busy,rowSize:retry&&button*2+gap<=w?14:0);
             y+=field+gap;
         }
         return y+ui.Int("group");
