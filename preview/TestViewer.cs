@@ -141,6 +141,24 @@ namespace ShareYPreview {
         check(EncodedCopy.Length(EncodedCopy.Limit,0)==33554432&&rejected,"24 MiB exact boundary and +1 rejected before allocation");
         string md=EncodedCopy.Markdown(@"C:\Gallery space\A [abc] (2) #1.png");
         check(md.StartsWith(@"![A \[abc\] (2) #1.png](file:///C:/")&&md.Contains("%20")&&md.Contains("%28")&&md.Contains("%29")&&md.Contains("%23"),"Markdown path escaping");
+        using(var pan=new PhotoViewer(this,items[0],null,files)){
+            pan.Show(this);await until(()=>pan.Loaded);
+            pan.TestScale(1);
+            pan.ClientSize=new Size(690,500);
+            pan.HandleKey(Keys.D1);await until(()=>pan.Loaded);
+            var cached=pan.Decoded;
+            if(cached.Region.Width+128<pan.Current.DisplayWidth&&cached.Region.Width>100){
+                pan.TestPan(4,0);await until(()=>pan.Loaded);
+                check(pan.Decoded==cached,"1:1 small pan reuses WIC overscan");
+                var pixels=pan.TestPanPixels();
+                pan.TestPan(0,0,true);await until(()=>pan.Loaded);
+                check(pan.Decoded!=cached&&pixels.SequenceEqual(pan.TestPanPixels()),"1:1 reuse and fresh decode paint identical pixels");
+                var prior=pan.Decoded;
+                pan.TestPan(100,0);await until(()=>pan.Loaded);
+                check(pan.Decoded!=prior,"1:1 pan beyond overscan decodes a new region");
+            }
+            pan.Close();
+        }
         using(var v=new PhotoViewer(this,items[0],null,files)){
             v.Show(this);await until(()=>v.Loaded);
             check(v.Decoded.Pixels>0&&v.Decoded.Pixels<=ViewerFrame.MaxSingle,"viewer fit budget");
@@ -236,12 +254,19 @@ namespace ShareYPreview {
             v.Close();
         }
         using(var f=new ViewerFrame{
-            A=new Bitmap(3,1,PixelFormat.Format32bppPArgb),
-            B=new Bitmap(3,1,PixelFormat.Format32bppPArgb)}){
+            A=new Bitmap(7,1,PixelFormat.Format32bppPArgb),
+            B=new Bitmap(7,1,PixelFormat.Format32bppPArgb)}){
             f.A.SetPixel(0,0,Color.FromArgb(0,252,200,10));f.B.SetPixel(0,0,Color.FromArgb(0,5,3,255));
             f.A.SetPixel(1,0,Color.FromArgb(255,10,15,150));f.B.SetPixel(1,0,Color.FromArgb(255,10,15,161));
             f.A.SetPixel(2,0,Color.FromArgb(64,0,0,0));f.B.SetPixel(2,0,Color.FromArgb(102,0,0,0));
+            // One SSE2 group plus three scalar pixels. Compare both BGRA paths.
+            for(int i=3;i<=6;i+=3){
+                f.A.SetPixel(i,0,Color.White);f.B.SetPixel(i,0,Color.White);
+            }
             f.Difference(0);check(f.Changed==2,"invisible RGB ignored, opacity counted");
+            check(f.Delta.GetPixel(1,0).ToArgb()==Color.FromArgb(255,66,104).ToArgb()&&
+                  f.Delta.GetPixel(3,0).ToArgb()==Color.FromArgb(87,87,95).ToArgb()&&
+                  f.Delta.GetPixel(3,0)==f.Delta.GetPixel(6,0),"exact BGRA highlight and grayscale across SIMD tail");
             f.Difference(11);check(f.Changed==1,"strict delta boundary");
             f.Difference(38);check(f.Changed==0,"all deltas at or below threshold");
         }

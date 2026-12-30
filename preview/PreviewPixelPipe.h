@@ -85,13 +85,17 @@ static int previewScan(HANDLE input,HANDLE output,LPCWSTR tag){
     ScanRequest request={};
     request.width=header[0];request.height=header[1];request.kind=header[2];
     auto pixels=UINT64(request.width)*request.height;
-    const bool qr=request.kind==SCAN_QR;
+    // QR1 is already composited and sampled 1:1 by the desktop shell.
+    // The original BGRA format still supports larger, subsampled sources.
+    const bool luma=request.kind==0x315251;
+    const bool qr=luma||request.kind==SCAN_QR;
+    if(luma&&(request.width>4096||request.height>4096||pixels>4194304))return OCR_FAILED;
     if((!qr&&request.kind!=SCAN_REDACT)||!pixels||pixels>SCAN_LIMIT||
-       request.width>32768||request.height>32768||bytes!=pixels*4+sizeof(header))return OCR_FAILED;
+       request.width>32768||request.height>32768||bytes!=pixels*(luma?1:4)+sizeof(header))return OCR_FAILED;
     const QrGrid grid(int(request.width),int(request.height));
     const DWORD raster=bytes-DWORD(sizeof(header));
     ScanPlane plane(qr?DWORD(grid.width)*grid.height:raster);
-    if(qr){
+    if(qr&&!luma){
         if(!readQrSamples(input,grid,plane))return OCR_FAILED;
     }else{
         for(DWORD at=0;at<raster;){

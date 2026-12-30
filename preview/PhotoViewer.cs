@@ -429,6 +429,22 @@ namespace ShareYPreview {
             return Rectangle.FromLTRB(Math.Max(0,(int)Math.Floor(cx-dx)),Math.Max(0,(int)Math.Floor(cy-dy)),
                 Math.Min(documentSize.Width,(int)Math.Ceiling(cx+dx)),Math.Min(documentSize.Height,(int)Math.Ceiling(cy+dy)));
         }
+        // At 1:1 the existing WIC crop includes overscan on all four sides.
+        // Only reuse it when DrawImageUnscaled places the very same pixels
+        // on screen. Round-to-even can move an odd-origin crop by one pixel.
+        private bool CanPan(Rectangle area,Size raster){
+            if(fit||zoom!=1||pair!=null||FromClip||frame==null||frame.File!=Current||
+               frame.A.Size!=frame.Region.Size||raster!=area.Size||frame.Region.Size!=area.Size)return false;
+            bool Covers(int start,int size,int doc,double pan,int old,int length,int next){
+                double origin=start+(size-doc)/2d;
+                int at=(int)Math.Round(origin+old+pan)-old;
+                if(at!=(int)Math.Round(origin+next+pan)-next)return false;
+                return at+old<=Math.Max(start,at)&&at+old+length>=Math.Min(start+size,at+doc);
+            }
+            var crop=frame.Region;
+            return Covers(viewport.X,viewport.Width,documentSize.Width,panX,crop.X,crop.Width,area.X)&&
+                   Covers(viewport.Y,viewport.Height,documentSize.Height,panY,crop.Y,crop.Height,area.Y);
+        }
         private void ScheduleFrame(){
             if(ended||!shown)return;
             settle.Stop();settle.Start();Invalidate();
@@ -446,6 +462,12 @@ namespace ShareYPreview {
             var file=Current;var sourceSize=documentSize;int level=mode==2?threshold:-1;
             ViewerFrame result=null;
             try{
+                if(CanPan(area,raster)){
+                    // Recheck the original file identity off the UI thread,
+                    // just as for a fresh decode. Do not lend the bitmap to it.
+                    await Task.Run(()=>{using(NativeImage.OpenImage(file)){}},token);
+                    return;
+                }
                 result=await Task.Run(()=>ViewerFrame.Load(file,pair,sourceSize,area,raster,level,token),token);
                 if(token.IsCancellationRequested||ended||file!=Current)return;
                 if(mode==2)result.Difference(threshold);
@@ -580,6 +602,18 @@ namespace ShareYPreview {
             LayoutViewer();ScheduleFrame();
         }
 #if PREVIEW_TEST
+        internal byte[] TestPanPixels(){
+            using(var image=new Bitmap(ClientSize.Width,ClientSize.Height))
+            using(var bytes=new MemoryStream()){
+                using(var g=Graphics.FromImage(image))DrawImage(g,frame.A,viewport,viewport);
+                image.Save(bytes,System.Drawing.Imaging.ImageFormat.Png);
+                return bytes.ToArray();
+            }
+        }
+        internal void TestPan(int dx,int dy,bool fresh=false){
+            if(fresh){frame?.Dispose();frame=null;}
+            panX+=dx;panY+=dy;LimitPan();RequestFrame();
+        }
         internal void TestDivider()=>OnMouseDown(new MouseEventArgs(MouseButtons.Left,2,Divider,Centre.Y,0));
         internal Rectangle TestDividerHandle=>DividerHandle;
         internal string TestMetadata=>metadata;

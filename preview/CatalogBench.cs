@@ -36,6 +36,29 @@ namespace ShareYPreview {
             if(i>=0)Console.WriteLine("{0} {1} files={2} bytes={3} ms={4} changed={5}",label,i,total,bytes,wall.ElapsedMilliseconds,changed);
         }
     }
+    // Keep the tail outside the bounded probe. Its names include both ASCII
+    // and non-ASCII case differences and share one timestamp, so ordinal path
+    // order is the only tie-breaker. A stale journal row must not add a file.
+    static void CheckJournal(Catalog c,string root,List<string> owned,int n){
+        var tail=owned.Skip(n-16).Take(16).OrderBy(p=>p,StringComparer.Ordinal).ToArray();
+        var stamp=new DateTime(2019,12,31,12,0,0,DateTimeKind.Utc);
+        foreach(string path in tail)File.SetLastWriteTimeUtc(path,stamp);
+        var selected=tail.Where((path,i)=>i%2==0).ToArray();
+        var journal=selected.Select(path=>path.ToUpperInvariant())
+            .Concat(new[]{owned[0],Path.Combine(root,"missing.png")}).ToArray();
+        c.ChangeFolder(root);
+        var recent=c.Scan(root,c.Revision,out _,null,journal);
+        if(!c.RecentOnly||recent==null||!recent.Select(f=>f.Path).SequenceEqual(
+            owned.Take(Catalog.RecentLimit).Concat(selected),StringComparer.Ordinal))
+            throw new Exception("Recent journal selection or order");
+        var expected=owned.Take(n-16).Concat(tail).ToArray();
+        for(int pass=0;pass<2;pass++){
+            var all=c.Scan(root,c.Revision,out _,null);
+            if(c.RecentOnly||all==null||!all.Select(f=>f.Path).SequenceEqual(expected,StringComparer.Ordinal)||
+                all.Any(f=>c.Find(f.Path)!=f||c.Find(f.Id)!=f))
+                throw new Exception("Tied paths lost or reordered");
+        }
+    }
     static void Main(string[] args){
         var n=int.Parse(args[0]);
         var folder=Path.Combine(Profile,"Media-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -47,7 +70,8 @@ namespace ShareYPreview {
             var start=new DateTime(2020,03,01,12,0,0,DateTimeKind.Utc);
             for(int i=0;i<n+n/2;i++){
                 bool hidden=i>=n;
-                string path=Path.Combine(folder,"Захват_窗口_🍂_"+i.ToString("D6")+(hidden?".other":i%8==7?".JpEG":".PnG"));
+                string prefix=i>=n-16&&i<n?(i%2==0?"z_Capture_":"я_Снимок_窗口_🍂_"):"Захват_窗口_🍂_";
+                string path=Path.Combine(folder,prefix+i.ToString("D6")+(hidden?".other":i%8==7?".JpEG":".PnG"));
                 using(var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                     owned.Add(path);
                     var b=i%8==7?jpg:png;stream.Write(b,0,b.Length);
@@ -59,6 +83,7 @@ namespace ShareYPreview {
                 Run("cold",c,folder,n,3,()=>c.ChangeFolder(folder,null,true));
                 Run("disk",c,folder,n,3,()=>c.ChangeFolder(folder));
                 Run("warm",c,folder,n,3,()=>{});
+                CheckJournal(c,folder,owned,n);
             }
         }finally{
             foreach(var file in owned)File.Delete(file);

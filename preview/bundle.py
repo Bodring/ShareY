@@ -49,6 +49,13 @@ with ZipFile(dest/'desktop.zip','w',ZIP_DEFLATED) as z:
         active={k:v for k,v in strings.items() if k in code and not any(re.search(r'[\n\t\r]',s) for s in [k]+v)}
         for i in range(5):
             z.writestr(prefix+str(i+1),'\n'.join(k+'\t'+v[i] for k,v in active.items() if k!=v[i]))
+    # Desktop.IconAt only draws original PNGs with width 16. DesktopMenu
+    # additionally requires height 16. All other sizes use Classic.syi.
     for f in (root/'src/IconSources/WindowsClassic').rglob('*.png'):
-        z.write(f,f.name)
+        with f.open('rb') as stream:
+            header=stream.read(24)
+        if len(header)!=24 or header[:16]!=b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR':
+            raise ValueError(f'Invalid PNG header: {f}')
+        if int.from_bytes(header[16:20],'big')==16:
+            z.write(f,f.name)
 print('Desktop resources:',len(colors),'palettes')

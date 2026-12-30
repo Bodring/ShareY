@@ -50,6 +50,10 @@ namespace ShareYPreview {
         private readonly string[] known;
         internal readonly List<Candidate> special;
         private Candidate movie;
+        internal bool Special(string path){
+            foreach(var row in special)if(row.path==path)return true;
+            return false;
+        }
         internal void IncludeSpecial(){
             if(movie.path!=null)special.Add(movie);
             rows.AddRange(special);
@@ -63,7 +67,7 @@ namespace ShareYPreview {
                 known=new string[saved.Count*2+1];
                 foreach(var file in saved.Values){
                     string path=file.Path;
-                    int at=Slot(file.Version,path.Length);
+                    int at=Slot(file.Version,path.Length,path,null);
                     for(int i=0;i<4;i++){
                         if(known[at]==null){known[at]=path;break;}
                         if(++at==known.Length)at=0;
@@ -79,10 +83,17 @@ namespace ShareYPreview {
             limit=maximum;
             rows=new List<Candidate>(Math.Min(limit,Math.Max(128,estimate)));
         }
-        private int Slot(long written,int length)=>(int)(((ulong)written/10000u^(ulong)written^(uint)length)%(uint)known.Length);
+        private int Slot(long written,int length,string path,char[] buffer){
+            // Batch imports can share one timestamp and length. Mix the
+            // suffix before the extension, then still compare the full path.
+            uint hash=(uint)length;
+            for(int i=length-5;i>=0&&i>=length-12;i--)
+                hash=unchecked(hash*16777619u^(path!=null?path[i]:buffer[i]));
+            return (int)(((ulong)written/10000u^(ulong)written^hash)%(uint)known.Length);
+        }
         internal string PathFor(char[] buffer,int length,long written){
             if(known!=null){
-                int at=Slot(written,length);
+                int at=Slot(written,length,null,buffer);
                 for(int i=0;i<4;i++){
                     string path=known[at];
                     if(path==null)break;
@@ -110,8 +121,20 @@ namespace ShareYPreview {
         // timestamp can only increase. Preserve ties for ordinal ordering,
         // the most recent movie, and every explicit entry in the journal.
         internal bool SkipOlder(char[] path,int prefix,int length,int kind,long written){
-            return requested!=null&&more&&written<rows[0].written&&kind!=2&&
-                (requestedNames.Count==0||!requestedNames.Contains(new string(path,prefix,length-prefix)));
+            if(requested==null||!more||written>=rows[0].written||kind==2)return false;
+            // At most ten journal names. Reject unambiguous ASCII differences
+            // on the reused path buffer. Leave all Unicode casing to the set.
+            foreach(string name in requestedNames){
+                if(name.Length!=length-prefix)continue;
+                int i=name.Length;
+                while(i>0){
+                    char a=name[i-1],b=path[prefix+i-1];
+                    if(a!=b&&a<128&&b<128&&(a|32)!=(b|32))break;
+                    i--;
+                }
+                if(i==0)return !requestedNames.Contains(new string(path,prefix,length-prefix));
+            }
+            return true;
         }
         internal void Add(Candidate value){
             if(requested!=null){
@@ -199,7 +222,7 @@ namespace ShareYPreview {
         foreach(var entry in page.rows){
             if(disposed||Revision!=generation)return null;
             if(next.ContainsKey(entry.path))continue;
-            if(result.Count>=RecentLimit&&!page.special.Any(e=>e.path==entry.path))continue;
+            if(result.Count>=RecentLimit&&!page.Special(entry.path))continue;
             try{
                 var f=Inspect(entry,hash,key);
                 if(f==null||map.ContainsKey(f.Id))continue;

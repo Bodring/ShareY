@@ -21,6 +21,8 @@ namespace ShareYPreview {
            !uri.Host.Contains(".")||uri.Host.EndsWith(".",StringComparison.Ordinal)||uri.Port<1)return null;
         return uri;
     }
+    [DllImport("ShareY.Core.dll",ExactSpelling=true)]
+    private static extern bool PV_QrLuma(IntPtr source,int count,[Out] byte[] output,int capacity);
     private static void QRInput(MediaFile image,Stream output,CancellationToken stop){
         // Bound the display bitmap to 16 MiB, then stream blocks straight to
         // the existing worker. No full-size managed copy, file or URL on disk.
@@ -31,23 +33,21 @@ namespace ShareYPreview {
         using(var bitmap=NativeImage.Read(image,w,h,stop)){
             w=bitmap.Width;h=bitmap.Height;
             var header=new byte[16];
-            Buffer.BlockCopy(new int[]{12+w*h*4,w,h,2},0,header,0,header.Length);
+            const int qrLuma=0x315251; // QR1, private pipe only, one byte per pixel
+            if(w>4096||h>4096||(long)w*h>4194304)throw new InvalidDataException();
+            Buffer.BlockCopy(new int[]{12+w*h,w,h,qrLuma},0,header,0,header.Length);
             output.Write(header,0,header.Length);
             var data=bitmap.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppPArgb);
             try{
                 if(data.Stride<w*4)throw new InvalidDataException();
-                int rows=data.Stride==w*4?Math.Max(1,65536/(w*4)):1;
-                var block=new byte[rows*w*4];
+                int rows=data.Stride==w*4?65536/w:1;
+                var block=new byte[Math.Min(rows,h)*w];
                 try{
                     for(int y=0;y<h;y+=rows){
                         stop.ThrowIfCancellationRequested();
-                        int length=Math.Min(rows,h-y)*w*4;
-                        Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),block,0,length);
-                        for(int i=0;i<length;i+=4){
-                            int white=255-block[i+3];if(white==0)continue;
-                            for(int n=0;n<3;n++)block[i+n]=(byte)Math.Min(255,block[i+n]+white);
-                            block[i+3]=255;
-                        }
+                        int length=Math.Min(rows,h-y)*w;
+                        if(!PV_QrLuma(IntPtr.Add(data.Scan0,checked(y*data.Stride)),length,block,block.Length))
+                            throw new InvalidDataException();
                         output.Write(block,0,length);
                     }
                 }finally{Array.Clear(block,0,block.Length);}

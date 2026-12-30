@@ -152,6 +152,7 @@ check(all(command.encode('utf-16-le') in gallery for command in
 check(b'imagePreviewPixels' in (run/'engine/ImageExport.dll').read_bytes() and b'imagePreviewPixels' in (run/'engine/GalleryWorker.exe').read_bytes(),'Missing native sample encoder')
 check(b'imagePngBuffer' in (run/'engine/ImageExport.dll').read_bytes() and b'imagePngBuffer' in worker,'Mismatch between PNG worker and allocator')
 core=(run/'ShareY.Core.dll').read_bytes()
+check(b'PV_QrLuma\0' in core,'Rebuild the QR luminance converter (-Core).')
 check(b'projectWritePng\0' in (run/'engine/MarkProject.dll').read_bytes() and b'projectWritePng\0' in core,'Missing PNG project support')
 check(all(entry+b'\0' in core for entry in (b'PV_DecodeRegion',b'PV_DecodePng',b'PV_EditPng',b'PV_EditFile',b'PV_StartPlayer',b'PV_Symbol',b'PV_BlurBackdrop',b'PV_CatalogStill',b'PV_CatalogNext',b'PV_WatchClip')),'Missing image, backdrop or playback code')
 check(b'\x0cShareYLayout\x012\x00\x00' in (run/'ShareY Preview.exe').read_bytes(),'Missing layout API 2')

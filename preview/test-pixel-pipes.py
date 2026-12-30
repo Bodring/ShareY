@@ -3,6 +3,7 @@ Only for a trusted local ShareY build. No GUI, clipboard, accounts, or test swit
 """
 import argparse
 import hashlib
+import ctypes as ct
 from pathlib import Path
 import random
 import re
@@ -61,7 +62,65 @@ def code_image(width, height, negative):
     return data
 
 
-def scan(worker):
+def differences(app):
+    compare = ct.WinDLL(str(app / "ShareY.Core.dll")).PV_Difference
+    compare.argtypes = (ct.c_void_p,)*3 + (ct.c_int,)*4
+    compare.restype = ct.c_int
+    rng = random.Random(735)
+    pixels = []
+    for total in range(766):
+        # All possible channel sums for the gray output.
+        pixel = bytes([min(255, max(0, total-255*i)) for i in range(3)]+[255])
+        pixels.append((pixel, pixel))
+    for i in range(1024):
+        a = rng.randbytes(4)
+        b = bytearray(a)
+        b[i%4] += (i//4%67)*(1 if b[i%4]<128 else -1)
+        pixels.append((a, bytes(b)))
+    rng.shuffle(pixels)
+    a = ct.create_string_buffer(b'x'+b''.join(p[0] for p in pixels))
+    b = ct.create_string_buffer(b'xx'+b''.join(p[1] for p in pixels))
+    out = ct.create_string_buffer(4*len(pixels)+4)
+    for threshold in range(65):
+        expected = bytearray()
+        changed = 0
+        for x, y in pixels:
+            if max(abs(i-j) for i,j in zip(x,y))>threshold:
+                expected.extend((104,66,255,255))
+                changed += 1
+            else:
+                gray = 24+sum(x[:3])//12
+                expected.extend((gray+8,gray,gray,255))
+        for n in (1,2,3,4,5,6,7,len(pixels)-2,len(pixels)-1,len(pixels)):
+            out[3+n*4] = 99
+            got = compare(ct.byref(a,1), ct.byref(b,2), ct.byref(out,3), n, 1, n*4, threshold)
+            require(out[3:4+n*4] == expected[:n*4]+b'c', "incorrect pixels or overwrite")
+            require(got == expected[:n*4:4].count(104), "incorrect changed count")
+        require(got == changed, "incorrect total")
+    print("Difference pixels, counts, alignment, tails and all thresholds OK")
+
+
+def luminance(app):
+    convert = ct.WinDLL(str(app / "ShareY.Core.dll")).PV_QrLuma
+    convert.argtypes = (ct.c_void_p, ct.c_uint, ct.c_void_p, ct.c_uint)
+    convert.restype = ct.c_int
+    rng = random.Random(734)
+    for n in (1, 3, 4, 17, 65535, 65536):
+        raw = rng.randbytes(n*4)
+        target = (ct.c_ubyte * (n+1))()
+        target[n] = 99
+        require(not convert(raw, n, target, n-1), "short target accepted")
+        require(convert(raw, n, target, n) and target[n] == 99, "bad luma extent")
+        for i in range(n):
+            b,g,r,a = raw[i*4:i*4+4]
+            b,g,r = (min(255, v+255-a) for v in (b,g,r))
+            require(target[i] == (77*r+150*g+29*b+128)>>8, "alpha or rounding mismatch")
+    require(not convert(None, 1, target, 1) and not convert(raw, 1, None, 1)
+            and not convert(raw, 65537, target, 65537), "invalid block accepted")
+    return convert
+
+
+def scan(worker, convert):
     cmd = ("--preview-scan", "en-US")
     for width, height, negative in ((512, 400, False), (400, 4097, True), (8193, 400, False)):
         data = code_image(width, height, negative)
@@ -71,10 +130,20 @@ def scan(worker):
         require(56 <= left < right <= 56+37*8 and 48 <= top < bottom <= 48+37*8, "Invalid QR bounds")
         require(ref[24:].decode("utf-16-le").split("\0")[0] == "Привет, ShareY!\nLine 2 🙂", "Changed QR text")
         if width == 512:
+            raster = (ct.c_ubyte * (width*height))()
+            source = (ct.c_ubyte * (len(data)-16)).from_buffer(data, 16)
+            for start in range(0, len(raster), 65536):
+                size = min(65536, len(raster)-start)
+                require(convert(ct.byref(source, start*4), size, ct.byref(raster, start), size), "luma")
+            compact = struct.pack("<4I", 12+len(raster), width, height, 0x315251)+bytes(raster)
+            for split in (0, 3, 15, 65537):
+                require(ref == call(worker, cmd, compact, split=split), "QR1 reply changed")
+            call(worker, cmd, compact[:-1], reject=True)
             for split in (1, 2, 3, 4, 5, 8, 12, 15, 16, 17, 65537):
                 require(ref == call(worker, cmd, data, split=split), f"Split at {split} changed QR reply")
         call(worker, cmd, data[:-1], reject=True)
-    for header in ((12, 0, 1, 2), (16, 1, 1, 999), (16, 65536, 65536, 2),
+    for header in ((16, 1, 1, 0x315251), (4109, 4097, 1, 0x315251), (12+4096*1025, 4096, 1025, 0x315251),
+                   (12, 0, 1, 2), (16, 1, 1, 999), (16, 65536, 65536, 2),
                    (16, 1, 2, 2), (12+4*32769, 32769, 1, 2),
                    (12+4*8192*8193, 8192, 8193, 1)):
         call(worker, cmd, struct.pack("<4I", *header)+b"\xff"*4, reject=True)
@@ -125,7 +194,8 @@ def main():
         require(f"{sha}  portable/engine/GalleryWorker.exe" in manifest.read_text("utf-8-sig").splitlines(),
                 "Wrong worker for this manifest")
     print("GalleryWorker SHA256", sha)
-    scan(worker)
+    differences(app)
+    scan(worker, luminance(app))
     encode(worker)
     for data in (b"", b"\0\0", struct.pack("<I", 0), struct.pack("<I", 256*1024*1024+1),
                  struct.pack("<I", 33)+b"x"*33, struct.pack("<I", 65537)+b"\x89PNG\r\n\x1a\n"):
