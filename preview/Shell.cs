@@ -1,13 +1,10 @@
 using System;
 using System.IO;
-using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
-using System.Globalization;
 using System.Threading.Tasks;
 namespace ShareYPreview {
  internal sealed partial class Shell : Form {

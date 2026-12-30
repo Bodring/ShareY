@@ -171,11 +171,6 @@ static BOOL recPaintSurface(void){
     }
     return TRUE;
 }
-static inline BOOL recCompositePanel(HDC dc,int x,int y){
-    RecLayout *p=&rec.layout;
-    BLENDFUNCTION blend={AC_SRC_OVER,0,255,AC_SRC_ALPHA};
-    return recPaintSurface()&&AlphaBlend(dc,x,y,p->cx,p->cy,p->dc,0,0,p->cx,p->cy,blend);
-}
 static BOOL recPresentPanel(void){
     RecLayout *p=&rec.layout;
     SIZE size={p->cx,p->cy};POINT src={0};

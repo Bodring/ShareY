@@ -60,7 +60,6 @@ namespace ShareYPreview {
         return Math.Round(n,2,MidpointRounding.AwayFromZero);
     }
     internal bool Weight(string key,bool fallback)=>changes.TryGetValue(key+"Weight",out double x)?x==600:fallback;
-    internal bool Modified(Field f)=>changes.ContainsKey(f.Key)||f.Type&&changes.ContainsKey(f.Key+"Weight");
     internal void Set(string key,double n){
         if(double.IsNaN(n)||double.IsInfinity(n))throw new FormatException();
         double baseline;

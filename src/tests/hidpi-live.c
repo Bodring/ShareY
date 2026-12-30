@@ -13,7 +13,7 @@ typedef struct {
 typedef int (*Capture)(HWND, const Box *, int, const DWORD *, Frame *);
 static DWORD pid;
 static HWND app;
-static BOOL CALLBACK scan(HWND w, LPARAM data) {
+static BOOL CALLBACK findTestWindow(HWND w, LPARAM data) {
     (void)data;
     DWORD id = 0;
     GetWindowThreadProcessId(w, &id);
@@ -119,7 +119,7 @@ int wmain(void) {
         pid = pi.dwProcessId;
         for (int j = 0; j < 55 && !app; j++) {
             Sleep(80);
-            EnumDesktopWindows(desktop, scan, 0);
+            EnumDesktopWindows(desktop, findTestWindow, 0);
         }
         printf("%ls: ", apps[i]);
         if (app) {

@@ -1,12 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Security.Cryptography;
-using System.Windows.Forms;
 
 namespace ShareYPreview {
  // Stable identifiers are independent of translated labels and control order.

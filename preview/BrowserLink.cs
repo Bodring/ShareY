@@ -2,11 +2,9 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
-using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Win32;
 namespace ShareYPreview {

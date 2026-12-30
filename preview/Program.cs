@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
-using System.Text;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Diagnostics;
 using System.Linq;
 [assembly: System.Reflection.AssemblyVersion("1.0.0.4")]
 

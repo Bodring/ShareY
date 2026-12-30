@@ -28,7 +28,7 @@ static LPCWSTR scenarioWord(int id){
     return labels[id][currentLanguage];
 }
 
-enum { SCENARIO=4240,GENERAL_DETAILS=4243,GENERAL_TRANSFER,SMART_GUIDES,CLICK_RINGS };
+enum { SCENARIO=4240,GENERAL_DETAILS=4243,GENERAL_TRANSFER,SMART_GUIDES };
 static BOOL generalDetails,transferDetails,guidePreview;
 static BOOL isScenario(int id){return id>=SCENARIO&&id<SCENARIO+3;}
 static void scenarioApply(HWND w,int choice);

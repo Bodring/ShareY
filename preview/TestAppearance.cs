@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Drawing;
 using System.Windows.Forms;
-using System.Globalization;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace ShareYPreview {

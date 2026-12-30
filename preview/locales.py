@@ -1,6 +1,6 @@
 """Collect shipped multilingual labels for the desktop shell at build time."""
 from pathlib import Path
-import html,json,re
+import json,re
 here=Path(__file__).resolve().parent
 root=here.parent
 languages=("ru","en","de","es","fr","zh-Hans")
@@ -42,29 +42,3 @@ def rows():
             assert parts[0] not in manual or catalog[parts[0]]==parts[1:],('duplicate',parts[0])
             manual.add(parts[0]);add(parts)
     return catalog
-def ui_words():
-    bag={}
-    def store(s):
-        s=html.unescape(s).strip()
-        if re.search('[А-ЯЁа-яё]',s) and not any(k in s for k in ['${','>','<','\n','`']) and len(s)<440:
-            bag.setdefault(s,[]).append(p.stem)
-    for p in sorted((here/'ui').rglob("*.js")):
-        text=read(p)
-        for term in re.findall(r"(?<![\w])'([^'\r\n]{1,440})'",text):store(term)
-        for term in re.findall(r'(?:aria-label|title|placeholder|alt)="([^"]+)"',text):store(term)
-        for term in re.findall(r'>([^<>]+)<',text):store(term)
-        for term in re.findall(r'(?:>|`|})([А-ЯЁа-яё][^<>{}`$\r\n]{1,230})(?:\$|<|`)',text):store(term)
-    return bag
-def build():
-    dictionary=rows()
-    source='\n'.join(read(p) for mask in ('ui/**/*.js','*.cs','Preview*.h','languages/*.txt') for p in here.glob(mask) if not p.name.startswith("Check"))
-    return {k:v for k,v in dictionary.items() if k in source}
-if __name__=='__main__':
-    import sys
-    from collections import Counter
-    dictionary=rows()
-    missing={k:v for k,v in ui_words().items() if k not in dictionary}
-    print("dictionary",len(dictionary),"total",len(ui_words()),"unmatched",len(missing))
-    if len(sys.argv)>1:
-        Path(sys.argv[1]).write_text('\n'.join(v[0]+'|'+k for k,v in missing.items()),'utf8')
-        print(Counter(v[0] for v in missing.values()))

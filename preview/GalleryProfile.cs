@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Windows.Forms;
 
 namespace ShareYPreview {
  // Single canonical index consumed by history.h and CaptureLedger.h.

@@ -184,6 +184,3 @@ static HANDLE shareyOpenFontFileEx(LPCWSTR absolutePath,WCHAR family[LF_FACESIZE
     if(!result)hash[0]=0;
     HeapFree(GetProcessHeap(),0,data);return result;
 }
-static inline HANDLE shareyOpenFontFile(LPCWSTR absolutePath,WCHAR family[LF_FACESIZE],WCHAR hash[65]){
-    return shareyOpenFontFileEx(absolutePath,family,hash,NULL,NULL);
-}

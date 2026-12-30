@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
-using System.IO;
-using System.Linq;
 
 namespace ShareYPreview {
  // Pure catalogue projection. Filter, grouping and row offsets change only on
@@ -88,7 +85,6 @@ namespace ShareYPreview {
         int start=f.Path.LastIndexOf('\\')+1;
         return f.Path.IndexOf(term,start,StringComparison.CurrentCultureIgnoreCase)>=0;
     }
-    internal void Reset(){source=null;Results=new List<MediaFile>();Days.Clear();marks=null;lastWidth=0;}
     internal void Rebuild(List<MediaFile> files,GalleryFilter next,GalleryProfile profile,CultureInfo locale=null){
         if(source==files&&culture==locale&&filter.Bucket==next.Bucket&&filter.Type==next.Type&&filter.Source==next.Source&&
            filter.Start==next.Start&&filter.Until==next.Until&&filter.Oldest==next.Oldest&&filter.ByApp==next.ByApp&&filter.Query==next.Query&&filter.Hits==next.Hits&&

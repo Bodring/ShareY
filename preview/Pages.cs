@@ -1,11 +1,6 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ShareYPreview {
@@ -105,7 +100,6 @@ namespace ShareYPreview {
         }
         return y+25;
     }
-    private void SetNumber(string id,string key,params int[] values)=>SelectValue(id,key,values,values.Select(n=>n.ToString()).ToArray());
     private int Page(int x,int top,int w){
         if(draft.Length>0&&!GalleryScope)return Results(x,top,w);
         if(page=="label")return CapturePage(x,top,w);

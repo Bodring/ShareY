@@ -86,9 +86,6 @@ namespace ShareYPreview {
             if(action!=null)b.Click+=(s,e)=>action();
             Controls.Add(b);return b;
         }
-        // Existing prompts pass the top of a nominal 36-unit button row.
-        protected DesktopButton ActionButton(string name,int x,int y,int w,Action action=null,bool primary=false)=>
-            ButtonAt(name,x,y+(36-FieldH)/2,w,action,primary);
         internal const int MinimumActionWidth=124;
         internal int FooterWidth(params string[] names){
             int needed=MinimumActionWidth;
