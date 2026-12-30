@@ -101,7 +101,10 @@ static int scaleInkOffset(HDC dc,LPCWSTR caption,int height){
             int y=tm.tmAscent-glyph.gmptGlyphOrigin.y;
             top=min(top,y);bottom=max(bottom,y+(int)glyph.gmBlackBoxY);
         }
-        zoomPick.inkCenter=top<bottom?top+bottom:tm.tmHeight;
+        // A descender (e.g. р in Экран) occupies only a small part of the
+        // caption. Give it half weight so it cannot lift the entire line.
+        int descent=max(0,bottom-tm.tmAscent);
+        zoomPick.inkCenter=top<bottom?top+bottom-(descent+1)/2:tm.tmHeight;
         StringCchCopyW(zoomPick.sample,ARRAYSIZE(zoomPick.sample),sample);
     }
     int margin=(height-tm.tmHeight)/2;
