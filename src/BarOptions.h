@@ -401,7 +401,8 @@ static void optionsPaint(HDC dc,RECT clip){
             barButton(dc,b,radius,fill,apply?fill:line,bo.down==k);
             SelectObject(dc,bo.action?bo.action:GetStockObject(DEFAULT_GUI_FONT));
             SetTextColor(dc,apply?boInk():shot.ink);
-            barFitCaption(dc,b,boCaption(k),DT_CENTER);
+            // Adjacent actions share a baseline even with ascenders and descenders.
+            barFitLine(dc,b,boCaption(k),DT_CENTER,currentLanguage==5?L"中":L"H");
         }
     }
     barBox(dc,bo.thumb,boPx(3),bo.hover==BO_SCROLL?muted:mix(bg,shot.ink,32),mix(bg,shot.ink,32));

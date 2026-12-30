@@ -273,7 +273,7 @@ static LPCWSTR barLabel(int id){
 static void barBox(HDC,RECT,int,COLORREF,COLORREF);
 // Measure the realised face, including the M1 text scale. A fixed-size
 // control only needs a smaller font if its particular translation overflows.
-static void barFitLine(HDC dc,RECT r,LPCWSTR text,UINT align,BOOL optical){
+static void barFitLine(HDC dc,RECT r,LPCWSTR text,UINT align,LPCWSTR reference){
     RECT measure={0};
     UINT flags=DT_SINGLELINE|DT_NOPREFIX;
     DrawTextW(dc,text,-1,&measure,flags|DT_CALCRECT);
@@ -293,12 +293,12 @@ static void barFitLine(HDC dc,RECT r,LPCWSTR text,UINT align,BOOL optical){
             DrawTextW(dc,text,-1,&measure,flags|DT_CALCRECT);
         }
     }
-    if(optical)r=captionAxis(dc,r,text);
+    if(reference)r=captionAxis(dc,r,reference);
     DrawTextW(dc,text,-1,&r,flags|DT_VCENTER|DT_END_ELLIPSIS|align);
     if(fit){SelectObject(dc,original);DeleteObject(fit);}
 }
 static void barFitCaption(HDC dc,RECT r,LPCWSTR text,UINT align){
-    barFitLine(dc,r,text,align,TRUE);
+    barFitLine(dc,r,text,align,text);
 }
 static RECT barStack(void);
 #include "ToolExamples.h"

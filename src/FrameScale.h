@@ -157,7 +157,7 @@ static void scaleButtonPaint(HDC dc,RECT k,COLORREF bg){
     // The toolbar label already has a stable axis from scaleInkOffset.
     SelectObject(dc,zoomPick.font?zoomPick.font:GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);
-    barFitLine(dc,label,value,DT_CENTER,FALSE);
+    barFitLine(dc,label,value,DT_CENTER,NULL);
     SelectObject(dc,old);
     if(arrow){
         int x=k.left+(width-extent.cx-gap-side)/2+extent.cx+gap+dx;
