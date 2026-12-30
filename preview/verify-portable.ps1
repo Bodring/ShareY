@@ -213,10 +213,23 @@ try{
     if($ui -eq [IntPtr]::Zero){throw "Missing M1 for $arg"}
     Write-Output "Activation $arg visible in $($activation.ElapsedMilliseconds) ms including duplicate start and polling"
     if($probe.Modules.ModuleName -match 'WebView'){throw "Browser module after $arg"}
+    # Hide posts SC_CLOSE. On the first activation the form can be visible
+    # before its UI thread has finished painting and consumed this message.
+    $hideTimer=[Diagnostics.Stopwatch]::StartNew()
     if(![PreviewVerify]::Hide($probe.Id)){throw "Hide failed for $arg"}
+    do {
+       if($probe.HasExited){throw "Process exited while hiding $arg"}
+       $visible=[PreviewVerify]::MainUI($probe.Id) -ne [IntPtr]::Zero
+       if(!$visible){break}
+       Start-Sleep -Milliseconds 20
+    }while($hideTimer.ElapsedMilliseconds -lt 5000)
+    $hideMs=$hideTimer.ElapsedMilliseconds
+    if($visible){throw "M1 still visible after $hideMs ms for $arg"}
+    # Keep the previous observation interval as a separate stability check.
     Start-Sleep -Milliseconds 420
-    if([PreviewVerify]::MainUI($probe.Id) -ne [IntPtr]::Zero){throw 'Form still visible'}
-    Write-Output "$arg -> same PID, one M1 window, returned to tray"
+    if($probe.HasExited -or [PreviewVerify]::Tray($probe.Id) -ne $tray){throw "Tray lost after $arg"}
+    if([PreviewVerify]::MainUI($probe.Id) -ne [IntPtr]::Zero){throw "M1 reopened after $arg"}
+    Write-Output "$arg -> same PID, one M1 window, returned to tray in $hideMs ms including polling"
  }
  if((Test-Path -LiteralPath "$folder\Data\Preview.log") -or (Test-Path -LiteralPath "$folder\Data\WebView2")){throw 'Unexpected data after repeated launches'}
 }finally{
