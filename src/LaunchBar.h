@@ -35,11 +35,12 @@ static int barSurfaceRadius(int scale,int limit){
     if(lb.customRadius)return min(limit,MulDiv(lb.radius,scale,max(1,lb.tipScale)));
     return captureRadius(scale,limit);
 }
-// Selection, drawing, labels, inserts, effects, output/history, confirmation.
+// Selection, drawing, labels, inserts, effects, scale/settings, history, confirmation.
 static int barGroup(int id){
-    if(id==LB_MOVE||id==LB_SETTINGS)return 0;
+    if(id==LB_MOVE)return 0;
     if(id<=LB_TOOLS)return id<=4?1:id<=9?2:id<=12?3:id<=16?4:5;
-    return id==LB_OK||id==LB_CANCEL?7:6;
+    if(id==LB_SCALE||id==LB_SETTINGS)return 6;
+    return id==LB_OK||id==LB_CANCEL?8:7;
 }
 static void arrangeLaunchBar(RECT bounds,int scale){
     int compact=cfg.v[COMPACT],step,gap,extra,cols,rows,height;
@@ -51,8 +52,7 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     BOOL scaling=shot.decision!=NULL;
     int wanted=renderSource?(compact?76:88):(compact?88:100);
     BOOL history=scaling&&shot.ctl->cmd!=SCROLL_REGION;
-    int firstTool=history?2:1; // Move and customize stay outside the editable order.
-    int count=lb.count+firstTool+scaling+2*history+!!(actions&1)+!!(actions&2);
+    int count=lb.count+1+scaling+3*history+!!(actions&1)+!!(actions&2);
     // Keep the configured scale unless wrapped rows would crowd out the
     // property menus. Never persist the constrained size as a preference.
     int budget=scaling&&room>=220?min(room/3,room-170):room;
@@ -81,18 +81,18 @@ static void arrangeLaunchBar(RECT bounds,int scale){
         if(lb.font){DeleteObject(lb.font);lb.font=NULL;}
         if(lb.zoomFont){DeleteObject(lb.zoomFont);lb.zoomFont=NULL;}
     }
-    int slot=lb.count+firstTool,ids[LB_BODY],cuts[LB_BODY+1]={0},ends[LB_BODY+1]={0};
+    int slot=lb.count+1,ids[LB_BODY],cuts[LB_BODY+1]={0},ends[LB_BODY+1]={0};
     // Custom interleaved tools stay together instead of drawing a rule
     // between every pair. Fixed commands still form their own groups.
     BOOL grouped=TRUE;
     for(int j=1;j<lb.count;j++)
         if(barGroup(lb.order[j])<barGroup(lb.order[j-1]))grouped=FALSE;
     for(int j=0;j<count;j++){
-        int id=j==0?LB_MOVE:j<firstTool?LB_SETTINGS:j<slot?lb.order[j-firstTool]:scaling&&j==slot?LB_SCALE:
-               history&&j==slot+1?LB_UNDO:history&&j==slot+2?LB_REDO:
+        int id=j==0?LB_MOVE:j<slot?lb.order[j-1]:scaling&&j==slot?LB_SCALE:
+               history&&j==slot+1?LB_SETTINGS:history&&j==slot+2?LB_UNDO:history&&j==slot+3?LB_REDO:
                j==count-1&&(actions&2)?LB_CANCEL:LB_OK;
         ids[j]=id;
-        BOOL split=j>1&&(grouped||j==firstTool||id>LB_TOOLS)&&barGroup(ids[j-1])!=barGroup(id);
+        BOOL split=j>1&&(grouped||id>LB_TOOLS)&&barGroup(ids[j-1])!=barGroup(id);
         cuts[j+1]=cuts[j]+split;
     }
     for(int line=1;line<=rows;line++)ends[line]=min(count,line*cols);
@@ -452,7 +452,7 @@ static BOOL barKey(HWND w,WPARAM key){
     if(key==VK_TAB){
         int buttons[LB_BODY],count=0,pos=-1;
         for(int i=0;i<lb.count;i++)buttons[count++]=lb.order[i];
-        int extra[]={LB_SCALE,LB_UNDO,LB_REDO,LB_OK,LB_CANCEL,LB_SETTINGS};
+        int extra[]={LB_SCALE,LB_SETTINGS,LB_UNDO,LB_REDO,LB_OK,LB_CANCEL};
         for(unsigned i=0;i<ARRAYSIZE(extra);i++)if(!IsRectEmpty(&lb.key[extra[i]]))buttons[count++]=extra[i];
         if(!count)return FALSE;
         for(int i=0;i<count;i++)if(buttons[i]==lb.hover)pos=i;

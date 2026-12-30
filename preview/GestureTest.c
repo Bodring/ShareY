@@ -68,11 +68,16 @@ static void checkPanelGaps(void){
                 rules++;
                 CHECK(barHit((POINT){k.left-lb.dividerOffset[id],(k.top+k.bottom)/2})==LB_BODY);
                 CHECK(k.left-lb.dividerOffset[id]>lb.box.left+lb.gap);
-                if(custom==1)CHECK(id>LB_TOOLS||id==lb.order[0]);
+                if(custom==1)CHECK(id>LB_TOOLS);
             }
         }
         CHECK(hits==lb.count+7);
-        if(!custom&&scale==100&&widths[i]>=1302)CHECK(rules==7);
+        if(!custom&&scale==100&&widths[i]>=1302){
+            CHECK(rules==7&&lb.dividerOffset[LB_UNDO]&&!lb.dividerOffset[LB_SETTINGS]);
+            CHECK(lb.key[LB_SCALE].right<=lb.key[LB_SETTINGS].left);
+            CHECK(lb.key[LB_SETTINGS].right<=lb.key[LB_UNDO].left);
+            CHECK(lb.key[LB_MOVE].right<=lb.key[lb.order[0]].left);
+        }
         if(!custom&&scale==100&&widths[i]==1366){
             RECT gear=lb.key[LB_SETTINGS],anchor=lb.box;
             POINT p={(gear.left+gear.right)/2,(gear.top+gear.bottom)/2};
@@ -92,7 +97,7 @@ static void checkPanelGaps(void){
             scaleOpen(NULL);CHECK(scaleVisible());
             earlyMessage(NULL,WM_RBUTTONDOWN,0,MAKELPARAM(p.x,p.y));
             CHECK(optionsVisible()&&!scaleVisible());boClose(NULL);
-            hoverBar(NULL,LB_CANCEL);
+            hoverBar(NULL,LB_SCALE);
             CHECK(barKey(NULL,VK_TAB)&&lb.hover==LB_SETTINGS);
             CHECK(barKey(NULL,VK_RETURN)&&optionsVisible());boClose(NULL);
         }
