@@ -65,7 +65,13 @@ static int pvMarkToolbar(int sizes[],const int *ids,int count,int scale,int room
         }
         SelectObject(dc,old);
         int limit=min(room*100/max(wide,max(pvMark.colorWidth,pvMark.numericWidth)),
-            (lb.work.bottom-lb.work.top-2)*100/(pvMark.bar+pvMark.colorHeight+3));
+            (lb.work.bottom-lb.work.top-2)*100/(pvMark.bar+pvMark.colorHeight+4));
+        // Account for the actual number of rows in the parent toolbar.
+        // When dragged into a very tight space, keep a usable scale and
+        // let mbOpen place the picker to the side.
+        int above=lb.box.top-lb.work.top,below=lb.work.bottom-lb.box.bottom;
+        int fit=(max(above,below)-2)*100/(pvMark.bar+pvMark.colorHeight+8);
+        if(fit>=60)limit=min(limit,fit);
         if(limit>=scale)break;
         scale=limit;
         if(pass==3)wide=0;

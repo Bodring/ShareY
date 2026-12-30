@@ -37,8 +37,97 @@ static void releaseRules(void){
     fixture.left=fixture.top=0;
     puts("S09-02: free, 1:1, 4:3, 16:9, 9:16 in four directions and last pixel of negative-origin display OK");
 }
+static void checkPanelGaps(void){
+    HANDLE decision=shot.decision;shot.decision=(HANDLE)1;
+    cfg.v[FRAME_BUTTONS]=3;cfg.v[QUICK]=1;
+    int widths[]={610,798,855,856,857,1024,1191,1192,1193,1251,1252,1366,1920};
+    int layouts=0;
+    for(int compact=0;compact<=1;compact++)for(int scale=75;scale<=200;scale+=25)
+    for(int custom=0;custom<3;custom++)for(unsigned i=0;i<ARRAYSIZE(widths);i++){
+        endLaunchBar();cfg.v[COMPACT]=compact;
+        for(int id=1;id<=LB_TOOLS;id++)
+            if(custom!=2||id==1||(id>=4&&id<=10)||id==18||id==20)lb.order[lb.count++]=id;
+        if(custom==1){lb.order[6]=17;lb.order[16]=7;}
+        RECT bounds={0,0,widths[i],1080};
+        arrangeLaunchBar(bounds,scale);
+        CHECK(lb.visible&&lb.box.left>=0&&lb.box.right<=bounds.right);
+        if(!custom&&scale==100){
+            CHECK((lb.box.bottom==2*lb.gap+lb.step)==(widths[i]>=(compact?856:1192)));
+            if(widths[i]>=1252)CHECK(lb.box.right-lb.box.left==(compact?888:1248));
+        }
+        barMove(NULL,(POINT){0,40});
+        int hits=0,rules=0;
+        for(int id=1;id<LB_BODY;id++){
+            RECT k=lb.key[id],overlap;
+            if(IsRectEmpty(&k))continue;
+            hits++;
+            CHECK(k.left>=lb.box.left&&k.right<=lb.box.right&&k.top>=lb.box.top&&k.bottom<=lb.box.bottom);
+            CHECK(barHit((POINT){(k.left+k.right)/2,(k.top+k.bottom)/2})==id);
+            for(int prior=1;prior<id;prior++)CHECK(!IntersectRect(&overlap,&k,&lb.key[prior]));
+            if(lb.dividerOffset[id]){
+                rules++;
+                CHECK(barHit((POINT){k.left-lb.dividerOffset[id],(k.top+k.bottom)/2})==LB_BODY);
+                CHECK(k.left-lb.dividerOffset[id]>lb.box.left+lb.gap);
+                if(custom==1)CHECK(id>LB_TOOLS);
+            }
+        }
+        CHECK(hits==lb.count+6);
+        if(!custom&&scale==100&&widths[i]>=1252)CHECK(rules==6);
+        layouts++;
+    }
+    endLaunchBar();cfg.v[COMPACT]=0;cfg.v[FRAME_BUTTONS]=0;shot.review=FALSE;
+    for(int id=1;id<=LB_TOOLS;id++)lb.order[lb.count++]=id;
+    arrangeLaunchBar((RECT){0,0,1152,80},100);
+    RECT key=lb.key[1];CHECK(!IsRectEmpty(&key)&&IsRectEmpty(&lb.key[LB_OK]));
+    shot.review=TRUE;redrawBarConfirm(NULL);
+    // Automatic placement may move the toolbar away from the selection.
+    key=lb.key[1];CHECK(!IsRectEmpty(&key));
+    CHECK(barHit((POINT){(key.left+key.right)/2,(key.top+key.bottom)/2})==1);
+    endLaunchBar();shot.decision=decision;
+    printf("Panel: %d layouts, hit targets, dividers, custom order, drag and constrained review OK\n",layouts);
+}
+static void propertyMenus(void){
+    scene();fixture.cmd=SY_REGION;fixture.tool=1;cfg.v[FRAME_BUTTONS]=3;
+    int language=currentLanguage,total=0;
+    const int cases[][3]={{1366,768,200},{768,480,125},{1920,1080,100},{2560,1440,175}};
+    for(int lang=0;lang<LANG_COUNT;lang++)for(unsigned test=0;test<ARRAYSIZE(cases);test++){
+        currentLanguage=lang;endLaunchBar();
+        for(int id=1;id<=LB_TOOLS;id++)lb.order[lb.count++]=id;
+        RECT work={0,0,cases[test][0],cases[test][1]};
+        arrangeLaunchBar(work,cases[test][2]);
+        for(int tool=5;tool<=22;tool++){
+            if(tool==18)continue;
+            markBarLayout(NULL,tool,FALSE);CHECK(!IsRectEmpty(&mbp.box));
+            for(int key=1;key<MBP_LAST;key++){
+                if(IsRectEmpty(&mbp.key[key])||key==MBP_HEAD||key==MBP_BOLD)continue;
+                MarkStyle style={.alpha=255,.width=5,.size=22,.amount=24};
+                for(int tab=0;tab<(mbIsColor(key)?3:1);tab++){
+                    mbp.tab=MBP_SPECTRUM+tab;mbOpen(NULL,key,&style);
+                    RECT r=mbp.pop,tmp;
+                    CHECK(r.left>=0&&r.top>=0&&r.right<=work.right&&r.bottom<=work.bottom);
+                    CHECK(!IntersectRect(&tmp,&r,&mbp.box)&&!IntersectRect(&tmp,&r,&lb.box));
+                    for(int i=MBP_LAST;i<MBP_LIMIT;i++){
+                        RECT k=mbp.key[i];if(IsRectEmpty(&k))continue;
+                        CHECK(k.left>=r.left&&k.top>=r.top&&k.right<=r.right&&k.bottom<=r.bottom);
+                        CHECK(mbHit((POINT){(k.left+k.right)/2,(k.top+k.bottom)/2})==i);
+                    }
+                    if(key==MBP_STROKE){
+                        RECT a=mbp.key[MBP_A];
+                        CHECK(markBarMouse(NULL,WM_LBUTTONDOWN,(POINT){a.left,a.top},0,&style));
+                        CHECK(markBarMouse(NULL,WM_LBUTTONUP,(POINT){a.right-1,a.top},0,&style));
+                        CHECK(style.alpha==255);
+                    }
+                    mbClose(NULL);total++;
+                }
+            }
+        }
+    }
+    markBarReset();endLaunchBar();currentLanguage=language;
+    printf("Property popups: %d positions, bounds, hit targets and alpha release OK\n",total);
+}
 static void panels(void){
     scene();fixture.cmd=SY_REGION;fixture.tool=1;cfg.v[QUICK]=1;
+    checkPanelGaps();
     RECT work={0,0,1500,930};
     int layouts=0;
     for(int scale=75;scale<=200;scale+=25)for(int compact=0;compact<=1;compact++)
@@ -176,7 +265,7 @@ static void panCanvas(void){
 int wmain(void){
     testing=TRUE;inst=GetModuleHandleW(NULL);CHECK(paths()&&loadIcons());
     for(unsigned i=0;i<W*H;i++)source[i]=0xff457f98;
-    releaseRules();panels();richText();endpoints();panCanvas();
+    releaseRules();panels();richText();endpoints();panCanvas();propertyMenus();
     studioEnd();dropScratch(&result);dropScratch(&other);
     return 0;
 }

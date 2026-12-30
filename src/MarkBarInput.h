@@ -161,7 +161,11 @@ static BOOL markBarMouse(HWND w,UINT msg,POINT p,int wheel,MarkStyle *s){
     if(!s||IsRectEmpty(&mbp.box))return FALSE;
     if(msg==WM_RBUTTONDOWN&&mbp.menu){mbClose(w);return TRUE;}
     if(msg==WM_LBUTTONUP&&mbp.pressed){
-        if(mbp.drag==MBP_SLIDER){mbDragTo(p,s);sliderRelease(SL_MARK,FALSE);mbRefresh(w);}
+        if(mbp.drag){
+            mbDragTo(p,s);
+            if(mbp.drag==MBP_SLIDER)sliderRelease(SL_MARK,FALSE);
+            mbRefresh(w);
+        }
         mbp.pressed=FALSE;mbp.drag=0;if(lb.raised)mbRefresh(w);return TRUE;
     }
     if(mbp.sampler){

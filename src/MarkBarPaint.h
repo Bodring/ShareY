@@ -106,10 +106,11 @@ static void mbDrawColors(HDC dc,MarkStyle *s,COLORREF bg,COLORREF fg,COLORREF ac
             if(rgb==color||mbp.hover==MBP_ITEM+j){
                 COLORREF contrast=cdInk(color);
                 InflateRect(&r,-1,-1);
-                barBox(dc,r,max(0,rad-1),color,contrast);
+                // Selection is state information even in borderless themes.
+                smoothBoxStep(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,max(0,rad-1),color,contrast,barPixelStep());
                 if(rgb==color){
                     InflateRect(&r,-1,-1);
-                    barBox(dc,r,max(0,rad-2),color,contrast);
+                    smoothBoxStep(dc,r.left,r.top,r.right-r.left,r.bottom-r.top,max(0,rad-2),color,contrast,barPixelStep());
                 }
             }
         }

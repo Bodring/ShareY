@@ -20,7 +20,7 @@ static LPCWSTR scaleTip(void){
     if(windowArea()){
         static const LPCWSTR original[]={L"Исходное разрешение",L"Original resolution",L"Originalauflösung",L"Resolución original",L"Résolution originale",L"原始分辨率"};
         if(nativeDensity()){
-            static const LPCWSTR native[]={L"1× · логический размер, Alt + 2 · все пиксели",L"1× logical · Alt + 2 native pixels",
+            static const LPCWSTR native[]={L"1× по DPI · Alt + 2 все пиксели",L"1× logical · Alt + 2 native pixels",
                 L"1× logisch · Alt + 2 Originalpixel",L"1× lógico · Alt + 2 píxeles reales",L"1× logique · Alt + 2 pixels natifs",L"1× 逻辑大小 · Alt + 2 原始像素"};
             return native[currentLanguage];
         }
@@ -226,7 +226,11 @@ static void scalePaint(HDC dc,RECT clip){
         if(build){WCHAR version[32];buildLabel(build,version);StringCchPrintfW(edition,40,L"v%s",version);}
     }
     if(edition[0]){
-        RECT side=line;side.left=right-scalePixel(46);
+        SIZE size={0};
+        HGDIOBJ prior=SelectObject(dc,zoomPick.small?zoomPick.small:GetStockObject(DEFAULT_GUI_FONT));
+        GetTextExtentPoint32W(dc,edition,lstrlenW(edition),&size);
+        SelectObject(dc,prior);
+        RECT side=line;side.left=right-min(size.cx+1,scalePixel(102));
         scaleText(dc,side,zoomPick.small,dim,edition,DT_RIGHT);
         line.right=side.left-scalePixel(3);
     }
@@ -254,7 +258,7 @@ static void scalePaint(HDC dc,RECT clip){
         COLORREF ink=active&&!lb.raised?cdInk(bg):fg;
         barButton(dc,r,min(lb.radius,(r.bottom-r.top)/2),bg,hot||(active&&lb.raised)?shot.accent:active?bg:mix(bg,fg,10),zoomPick.pressed==i+1);
         WCHAR name[16];scaleName(name,scaleOption(i));
-        scaleText(dc,r,zoomPick.font,ink,name,DT_CENTER);
+        scaleText(dc,r,zoomPick.unit<lb.tipScale?zoomPick.small:zoomPick.font,ink,name,DT_CENTER);
     }
     line.top=b.top+scalePixel(133);line.bottom=b.top+scalePixel(159);
     scaleText(dc,line,zoomPick.small,tooLarge?fg:dim,scaleHint(tooLarge),0);

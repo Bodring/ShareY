@@ -10,6 +10,7 @@ static struct {
     HFONT font,zoomFont;
     WCHAR heading[160];LPCWSTR detail;int lineHeight;BOOL swatch;
     int order[LB_TOOLS],count;
+    int dividerOffset[LB_BODY];
     ULONGLONG clickTime;
     POINT click;
 } lb;
@@ -22,6 +23,12 @@ static void endLaunchBar(void){
 static void readBarLayout(void){
     BarPrefs p;barRead(&p);lb.raised=cfg.raised&&!highContrast();lb.radius=p.radius;lb.contrast=p.contrast;lb.count=0;
     for(int i=0;i<LB_TOOLS;i++)if(p.on[p.order[i]])lb.order[lb.count++]=p.order[i];
+}
+// Selection, drawing, labels, inserts, effects, output/history, confirmation.
+static int barGroup(int id){
+    if(id==LB_MOVE)return 0;
+    if(id<=LB_TOOLS)return id<=4?1:id<=9?2:id<=12?3:id<=16?4:5;
+    return id==LB_OK||id==LB_CANCEL?7:6;
 }
 static void arrangeLaunchBar(RECT bounds,int scale){
     int compact=cfg.v[COMPACT],step=MulDiv(compact?28:40,scale,100);
@@ -44,24 +51,64 @@ static void arrangeLaunchBar(RECT bounds,int scale){
     if(cols<1)return;
     int rows=(count+cols-1)/cols;
     if(rows>1)cols=(count+rows-1)/rows;
-    int width=cols*step+extra+2*gap,height=rows*step+2*gap;
+    int height=rows*step+2*gap;
     if(height>bounds.bottom-bounds.top)return;
+    int slot=lb.count+1,ids[LB_BODY],cuts[LB_BODY+1]={0},ends[LB_BODY+1]={0};
+    // Custom interleaved tools stay together instead of drawing a rule
+    // between every pair. Fixed commands still form their own groups.
+    BOOL grouped=TRUE;
+    for(int j=1;j<lb.count;j++)
+        if(barGroup(lb.order[j])<barGroup(lb.order[j-1]))grouped=FALSE;
+    for(int j=0;j<count;j++){
+        int id=j==0?LB_MOVE:j<=lb.count?lb.order[j-1]:scaling&&j==slot?LB_SCALE:
+               history&&j==slot+1?LB_UNDO:history&&j==slot+2?LB_REDO:
+               j==count-1&&(actions&2)?LB_CANCEL:LB_OK;
+        ids[j]=id;
+        BOOL split=j>1&&(grouped||id>LB_TOOLS)&&barGroup(ids[j-1])!=barGroup(id);
+        cuts[j+1]=cuts[j]+split;
+    }
+    for(int line=1;line<=rows;line++)ends[line]=min(count,line*cols);
+    int spacing=MulDiv(compact?6:10,scale,100),available=maxWidth-2*gap;
+    // Balance a wrapped pair at a group boundary if both lines fit.
+    if(rows==2){
+        int best=INT_MAX;
+        for(int j=2;j<count;j++)if(cuts[j+1]!=cuts[j]){
+            int a=j*step+(slot<j?extra:0)+cuts[j]*spacing;
+            int b=(count-j)*step+(slot>=j?extra:0)+(cuts[count]-cuts[j+1])*spacing;
+            if(max(a,b)<=available&&abs(a-b)<best){best=abs(a-b);ends[1]=j;}
+        }
+    }
+    // Preserve hit targets and the original number of rows on narrow screens.
+    int widths[LB_BODY],rules[LB_BODY],width=0;
+    for(int line=0;line<rows;line++){
+        int start=ends[line],end=ends[line+1];
+        widths[line]=(end-start)*step+(start<=slot&&slot<end?extra:0);
+        rules[line]=cuts[end]-cuts[start+1];
+        if(rules[line])spacing=min(spacing,(available-widths[line])/rules[line]);
+    }
+    if(spacing<4)spacing=0;
+    for(int line=0;line<rows;line++){
+        widths[line]+=rules[line]*spacing;
+        width=max(width,widths[line]+2*gap);
+    }
     int x=bounds.left+(bounds.right-bounds.left-width)/2,y=bounds.top;
     lb.box=(RECT){x,y,x+width,y+height};lb.step=step;lb.gap=gap;
     lb.icon=min(128,MulDiv(step,compact?16:20,compact?28:40));
     lb.radius=min(step/2,MulDiv(lb.radius,scale,100));
     lb.tipScale=max(75,min(240,scale));lb.work=bounds;
     int inset=max(1,gap/3);
-    for(int j=0;j<count;j++){
-        int slot=lb.count+1;
-        int id=j==0?LB_MOVE:j<=lb.count?lb.order[j-1]:scaling&&j==slot?LB_SCALE:
-               history&&j==slot+1?LB_UNDO:history&&j==slot+2?LB_REDO:
-               j==count-1&&(actions&2)?LB_CANCEL:LB_OK;
-        int line=j/cols,items=min(cols,count-line*cols);
-        BOOL wide=scaling&&line==slot/cols;
-        int left=x+gap+(cols*step+extra-items*step-(wide?extra:0))/2;
-        int tx=left+(j%cols)*step+(wide&&j>slot?extra:0),ty=y+gap+line*step;
-        lb.key[id]=(RECT){tx+inset,ty+inset,tx+step+(id==LB_SCALE?extra:0)-inset,ty+step-inset};
+    ZeroMemory(lb.key,sizeof(lb.key));
+    ZeroMemory(lb.dividerOffset,sizeof(lb.dividerOffset));
+    for(int line=0;line<rows;line++){
+        int tx=x+(width-widths[line])/2,ty=y+gap+line*step;
+        for(int j=ends[line];j<ends[line+1];j++){
+            int id=ids[j],span=step+(id==LB_SCALE?extra:0);
+            if(spacing&&j>ends[line]&&cuts[j+1]!=cuts[j]){
+                tx+=spacing;lb.dividerOffset[id]=inset+(spacing+1)/2;
+            }
+            lb.key[id]=(RECT){tx+inset,ty+inset,tx+span-inset,ty+step-inset};
+            tx+=span;
+        }
     }
     lb.visible=TRUE;
 }
@@ -107,7 +154,7 @@ static void redrawBarConfirm(HWND w){
         BOOL show=inProject()||shot.review||!autoCompleteShot()||shot.ctl->tool>3;
         if(show==IsRectEmpty(&lb.key[LB_OK])){
             RECT old=lb.box;int radius=lb.radius;
-            ZeroMemory(lb.key,sizeof(lb.key));arrangeLaunchBar(lb.work,lb.layoutScale);
+            arrangeLaunchBar(lb.work,lb.layoutScale);
             lb.radius=radius;
             int dx=max(lb.work.left-lb.box.left,min(old.left-lb.box.left,lb.work.right-lb.box.right));
             int dy=max(lb.work.top-lb.box.top,min(old.top-lb.box.top,lb.work.bottom-lb.box.bottom));
@@ -158,7 +205,11 @@ static LPCWSTR barLabel(int id){
     if(id==LB_REDO)return L"Ctrl + Y";
     if(id>0&&id<=LB_TOOLS)return roleText(35+id);
     if(id==LB_MOVE&&shot.ctl&&shot.ctl->cmd==SCROLL_REGION)return captureLabel(PLAIN_SCROLL);
-    if(id==LB_MOVE)return currentLanguage?L"Right-click to customize":L"Правая кнопка — настроить панель";
+    if(id==LB_MOVE){
+        static const WCHAR *const labels[LANG_COUNT]={L"Правая кнопка — настроить панель",L"Right-click to customize",
+            L"Rechtsklick zum Anpassen",L"Clic derecho para personalizar",L"Clic droit pour personnaliser",L"右键自定义工具栏"};
+        return labels[currentLanguage];
+    }
     if(id==LB_OK)return L"Enter";
     if(id==LB_CANCEL)return L"Esc";
     return L"";
@@ -243,6 +294,12 @@ static void paintSolidBar(HDC dc,RECT clip){
         if(lb.raised)barRestingKeys(dc,rest,mix(bg,shot.ink,11),active);
         for(int i=1;i<LB_BODY;i++){
             RECT k=lb.key[i];
+            if(lb.dividerOffset[i]){
+                int x=k.left-lb.dividerOffset[i],y=(k.top+k.bottom-lb.icon)/2;
+                RECT rule={x,y,x+1,y+lb.icon};
+                SetDCBrushColor(dc,mix(bg,shot.ink,24));
+                FillRect(dc,&rule,GetStockObject(DC_BRUSH));
+            }
             if(IsRectEmpty(&k)||!RectVisible(dc,&k))continue;
             if(i==LB_SCALE){scaleButtonPaint(dc,k,bg);continue;}
             BOOL selected=i==active,hot=i==lb.hover||i==lb.press;
