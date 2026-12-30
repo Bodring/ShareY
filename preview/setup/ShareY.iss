@@ -1,4 +1,7 @@
 ; Build with build.ps1 from the pinned release archive. No user profile is packaged.
+#if (PREPROCVER < 0x07010100) || (PREPROCVER >= 0x07010200)
+  #error Inno Setup 7.1.1 is required
+#endif
 #ifndef SourceRoot
   #error Pass the extracted release directory through build.ps1
 #endif

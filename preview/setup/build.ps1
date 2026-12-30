@@ -37,14 +37,12 @@ Write-Output "Verified $($items.Count) files, $longest characters in the longest
 if ($VerifyOnly) { return }
 if (!$ISCC) { throw 'Supply -ISCC with the path to the Inno Setup 7.1.1 x64 compiler.' }
 $compiler = (Get-Item -LiteralPath $ISCC).FullName
-if ([Diagnostics.FileVersionInfo]::GetVersionInfo($compiler).FileVersion -notmatch '^7\.1\.1\b') {
-    throw 'Use the same Inno Setup 7.1.1 compiler as the release build.'
-}
+# The script checks PREPROCVER from the compiler engine, not the ISCC launcher.
 $null = [IO.Directory]::CreateDirectory($out)
-& $compiler '/Qp' "/DSourceRoot=$source" "/O$out" "$PSScriptRoot\ShareY.iss"
+& $compiler '/Q' "/DSourceRoot=$source" "/O$out" "$PSScriptRoot\ShareY.iss"
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installer compilation failed.' }
 $check = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-if ($check.FileVersion -notmatch '^1\.0\.0(\.0)?$' -or $check.ProductName -ne 'ShareY') {
+if ("$($check.FileMajorPart).$($check.FileMinorPart).$($check.FileBuildPart)" -ne '1.0.0' -or $check.ProductName -ne 'ShareY') {
     throw "Incorrect installer version or product name ($($check.FileVersion), $($check.ProductName))."
 }
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
